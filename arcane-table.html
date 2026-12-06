@@ -241,6 +241,23 @@ label{color:var(--dim)}
 .opp .bf{flex-direction:column-reverse}
 .opp .bfrow{flex-direction:row-reverse}
 .opp .bfrow.land{border-top:0;padding-top:0;border-bottom:1px dashed #ffffff0d;padding-bottom:6px}
+/* Opponents show their life and hand the way you see your own, turned around: a curve of card backs hanging in
+   from their far (top) edge and a round life total just inside it. Their header row returns with changes by hand. */
+.opp{position:relative}
+#boards.split.nohand .opp .phead{display:none}
+.opp.mini>.oppLife,.opp.mini>.oppHand{display:none}
+.oppHand{position:absolute;left:50%;top:0;transform:translateX(-50%);z-index:3;display:flex;justify-content:center;pointer-events:none;--cw:58px;height:30px}
+.oppHand .ci{margin-top:calc(var(--cw)*-1.4 + 30px);transform-origin:50% 0;cursor:default}
+.oppHand .ci+.ci{margin-left:calc(var(--ostep) - var(--cw))}
+.oppLife{position:absolute;left:50%;top:38px;transform:translateX(-50%);z-index:3;display:flex;align-items:center;gap:8px;pointer-events:none;white-space:nowrap}
+.oppLife>*{pointer-events:auto}
+.oppLife .lv{min-width:46px;height:46px;box-sizing:border-box;padding:0 7px;display:flex;align-items:center;justify-content:center;border-radius:23px;font:700 22px Georgia,serif;color:#fff;background:radial-gradient(circle at 50% 35%,#232a3a,#10141c);border:2px solid #8fa3c4;box-shadow:0 0 0 3px #0008}
+.oppLife.turn .lv{border-color:var(--gold);box-shadow:0 0 0 3px #0008,0 0 18px #d8b35a77}
+.oppLife.low .lv{border-color:var(--red);color:#ffd0d0}
+.oppLife .on{font:600 14px Georgia,serif;text-shadow:0 1px 3px #000}
+.oppLife.turn .on{color:var(--gold)}
+.oppLife .mp{font-weight:700;color:#b5f08a;background:#000a;border-radius:10px;padding:1px 8px}
+.oppLife .cmddmg{background:#000a;border-radius:10px;padding:1px 8px;font-size:12px}
 #boards.tv{overflow:hidden;flex-direction:row}
 #boards.tv .pboard{flex:1 1 0;min-width:0;min-height:0}
 #boards.tv .pbody{flex-direction:column}
@@ -2163,13 +2180,22 @@ function splitRender(boardHTML) {
   const me = G.viewHand, opps = G.players.map((_, i) => i).filter(i => i !== me), f = splitFocus();
   $('#boards').innerHTML = `<div class="splitTop">${opps.map(i => { const pl = G.players[i]; return `<div class="opp ${f == null ? '' : f === i ? 'big' : 'mini'}" data-opp="${i}">` +
     `<div class="oppTab ${i === G.active ? 'turn' : ''} ${pl.lost ? 'out' : ''}" title="Point here to see ${esc(pl.name)}'s board">${esc(pl.name)}${pl.bot ? ' 🤖' : ''}${i === G.active ? ' · TURN' : ''}<span class="ol ${pl.life <= 5 ? 'low' : ''}" data-life="${i}">${pl.lost ? 'OUT' : '♥ ' + pl.life}</span></div>` +
-    boardHTML(pl, i) + `</div>`; }).join('')}</div><div class="splitBot">${G.players[me] ? myLifeHTML(me) + boardHTML(G.players[me], me) : ''}</div>`;
+    oppTopHTML(i) + boardHTML(pl, i) + `</div>`; }).join('')}</div><div class="splitBot">${G.players[me] ? myLifeHTML(me) + boardHTML(G.players[me], me) : ''}</div>`;
 }
 // Your own life at the bottom middle, with poison, commander damage and floating mana beside it only when there is any
 function myLifeHTML(me) {
   const pl = G.players[me], floating = Object.values(pl.pool || {}).some(v => v > 0);
   return `<div id="myLife" data-p="${me}" class="${pl.life <= 5 ? 'low' : ''}" title="${esc(pl.name)}: your life total"><span class="lv" data-life="${me}">${pl.life}</span>` +
     (pl.poison ? `<span class="mp" title="Poison counters: 10 and you lose">☠ ${pl.poison}</span>` : '') + (G.rules && floating ? poolHTML(pl) : '') + cmdDmgHTML(pl) + `</div>`;
+}
+// An opponent's hand (card backs in a curve, hanging in from the top) and life total, like your own turned around
+function oppTopHTML(i) {
+  const pl = G.players[i], n = pl.z.hand.length, shown = Math.min(n, 14);
+  const spread = Math.min(28, 3.4 * shown), dip = Math.min(16, 1.6 * shown), step = shown > 1 ? Math.min(34, 190 / (shown - 1)) : 34;
+  const backs = Array.from({ length: shown }, (_, k) => { const t = shown > 1 ? (k / (shown - 1)) * 2 - 1 : 0; return `<div class="ci" style="transform:translateY(${(-t * t * dip).toFixed(1)}px) rotate(${(-t * spread / 2).toFixed(2)}deg)"><div class="cback"></div></div>`; }).join('');
+  return `<div class="oppHand" style="--ostep:${step.toFixed(1)}px" title="${esc(pl.name)} has ${n} card${n === 1 ? '' : 's'} in hand">${backs}</div>` +
+    `<div class="oppLife ${i === G.active ? 'turn' : ''} ${pl.life <= 5 ? 'low' : ''}" data-p="${i}"><span class="on">${esc(pl.name)}${pl.bot ? ' 🤖' : ''}</span><span class="lv" data-life="${i}" title="${esc(pl.name)}'s life total${i === G.active ? ' · their turn' : ''}">${pl.lost ? 'OUT' : pl.life}</span>` +
+    (pl.poison ? `<span class="mp" title="Poison counters">☠ ${pl.poison}</span>` : '') + cmdDmgHTML(pl) + `</div>`;
 }
 function splitApply() {
   const f = splitFocus();

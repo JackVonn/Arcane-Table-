@@ -244,6 +244,10 @@ THE TABLE
   covers it when it comes up). Poison, commander damage and floating mana
   show beside it only when you have any. The row with your name, mana and
   hand count is gone; it returns with "Allow changes by hand".
+- Opponents show their life and hand the way you see your own, turned
+  around: a curve of card backs (one for each card they hold) hanging in
+  from the top, and a round life total with their name just inside it.
+  The player whose turn it is has a gold ring.
 - An opponent's board is yours turned around, with the cards still the
   right way up: name and life at their far edge, lands at the back,
   creatures towards the middle, piles on the other side.

@@ -65,7 +65,7 @@ window.addEventListener('load', () => setTimeout(async () => {
     await runTrigger(src, 0, 'Each opponent gets two poison counters.'); for (let i = 0; i < 40 && (stackItems().length || resolving || tickBusy); i++) await wait(250);
     render(); await wait(50);
     ok('a card effect gives the poison counters by itself', G.players[1].poison === 2 && G.players[2].poison === 2 && G.players[0].poison === 0, G.players.map(p => p.poison).join());
-    ok('…and then the count shows on that player\'s board, with no buttons to change it', vis(opp(1).querySelector('.poison')) && /2/.test(opp(1).querySelector('.poison').textContent) && !vis(opp(1).querySelector('[data-act="poison"]')));
+    ok('…and then the count shows on that player\'s board, with no buttons to change it', vis(opp(1).querySelector('.oppLife .mp')) && /2/.test(opp(1).querySelector('.oppLife .mp').textContent) && !vis(opp(1).querySelector('[data-act="poison"]')));
     G.players[3].poison = 10; checkState(); render(); await wait(50);
     ok('ten poison counters and that player is out', G.players[3].lost === true);
     pickOption = pick0;
@@ -89,7 +89,7 @@ window.addEventListener('load', () => setTimeout(async () => {
     ok('your life total is at the bottom middle of the table, where the hand is', vis(ml) && ml.querySelector('.lv').textContent === '40' && Math.abs(mr.left + mr.width / 2 - (tb.left + tb.width / 2)) < 30 && tb.bottom - mr.bottom < 70 && tb.bottom - mr.bottom > 30, `${Math.round(mr.left + mr.width / 2)} of ${Math.round(tb.left + tb.width / 2)}, ${Math.round(tb.bottom - mr.bottom)} from the bottom`);
     ok('…the hand covers it when the hand comes up', +getComputedStyle($('#handbar')).zIndex > +getComputedStyle(ml).zIndex);
     ok('the row with your name, mana and hand count is gone from the middle', !vis($('#boards .splitBot .phead')) && !vis($('#boards .splitBot .phead b')) && !vis($('#boards .splitBot .cnt')));
-    ok('opponents still show their name and life at the top', vis(opp(1).querySelector('.phead')) && /Ana/.test(opp(1).querySelector('.phead').textContent) && /40/.test(opp(1).querySelector('.phead').textContent));
+    ok('opponents show their name and a round life total at the top, like yours at the bottom', vis(opp(1).querySelector('.oppLife')) && !vis(opp(1).querySelector('.phead')) && /Ana/.test(opp(1).querySelector('.oppLife .on').textContent) && opp(1).querySelector('.oppLife .lv').textContent === '40' && opp(1).querySelector('.oppLife .lv').dataset.life === '1');
     ok('poison and floating mana only show beside your life when you have any', !ml.querySelector('.mp') && !ml.querySelector('.pool'));
     G.players[0].poison = 2; G.players[0].pool = { G: 2 }; G.players[0].life = 4; render(); await wait(50);
     ok('…then they do, and a low life total turns red', /☠ 2/.test($('#myLife .mp').textContent) && !!$('#myLife .pool') && /G/.test($('#myLife .pool').textContent) && $('#myLife').classList.contains('low') && $('#myLife .lv').textContent === '4');
@@ -108,9 +108,18 @@ window.addEventListener('load', () => setTimeout(async () => {
     ok('my piles are on my right; theirs are on the other side', mine1('.piles').left > mine1('.bf').left && top1('.piles').left < top1('.bf').left);
     const oc = [...opp(1).querySelectorAll('.bfrow.land .ci')].map(c => c.getBoundingClientRect().left), mc2 = [...document.querySelectorAll('#boards .splitBot .bfrow.land .ci')].map(c => c.getBoundingClientRect().left);
     ok('my rows fill from the left; theirs fill from the right', mc2[1] > mc2[0] && oc[1] < oc[0] && top1('.bfrow.land').right - (oc[0] + 40) < top1('.bfrow.land').width / 2, `${mc2.join()} | ${oc.join()}`);
-    const ph1 = top1('.phead'), nm1 = top1('.phead b'), ob1 = opp(1).getBoundingClientRect();
-    ok('their name and life are at their far edge, in the middle, as mine are at my edge', ph1.top - ob1.top < 4 && Math.abs((nm1.left + top1('.phead .lv').right) / 2 - (ob1.left + ob1.width / 2)) < ob1.width * 0.3, `${Math.round((nm1.left + top1('.phead .lv').right) / 2)} of ${Math.round(ob1.left + ob1.width / 2)}`);
-    ok('their cards are still the right way up', getComputedStyle(opp(1).querySelector('.ci')).transform === 'none' && getComputedStyle(opp(1).querySelector('.pboard')).transform === 'none');
+    const ol1 = top1('.oppLife .lv'), ob1 = opp(1).getBoundingClientRect();
+    ok('their life is at their far edge, in the middle, as mine is at my edge', ol1.top - ob1.top < 60 && ol1.top - ob1.top > 20 && Math.abs((top1('.oppLife').left + top1('.oppLife').right) / 2 - (ob1.left + ob1.width / 2)) < 6, `${Math.round(ol1.top - ob1.top)} from the top`);
+    const backs = i => [...opp(i).querySelectorAll('.oppHand .ci')], rotOf = el => { const m = new DOMMatrix(getComputedStyle(el).transform); return Math.atan2(m.b, m.a) * 180 / Math.PI; };
+    ok('their hand is a curve of card backs hanging in from the top: one back for each card', backs(1).length === G.players[1].z.hand.length && backs(1).every(c => c.querySelector('.cback') && !c.dataset.uid && !c.dataset.prev) && backs(1)[0].getBoundingClientRect().top < ob1.top, backs(1).length);
+    ok('…curved the other way round from mine, and only peeking in', rotOf(backs(1)[0]) > 4 && rotOf(backs(1)[backs(1).length - 1]) < -4 && backs(1)[3].getBoundingClientRect().bottom - ob1.top < 45 && backs(1)[3].getBoundingClientRect().bottom - ob1.top > 10, `${rotOf(backs(1)[0]).toFixed(1)} ${Math.round(backs(1)[3].getBoundingClientRect().bottom - ob1.top)}`);
+    G.players[1].z.hand.length = 2; G.players[1].poison = 3; G.players[1].life = 3; G.active = 1; render(); await wait(50);
+    ok('the backs follow the hand size; poison shows beside the life; low life is red; the player on turn is gold', backs(1).length === 2 && /☠ 3/.test(opp(1).querySelector('.oppLife .mp').textContent) && opp(1).querySelector('.oppLife').classList.contains('low') && opp(1).querySelector('.oppLife').classList.contains('turn'));
+    over(opp(2).querySelector('.pboard')); await wait(50);
+    ok('a player shrunk to a name tab shows neither', !vis(opp(1).querySelector('.oppLife')) && !vis(opp(1).querySelector('.oppHand')) && vis(opp(1).querySelector('.oppTab')));
+    $('#boards').dispatchEvent(new MouseEvent('mouseleave')); G.active = 0; G.players[1].life = 40; G.players[1].poison = 0; render(); await wait(50);
+    ok('life-change effects find an opponent\'s total', (() => { const r = fxLifeRect(1); return !!r && r.width > 20 && r.top - ob1.top < 70; })());
+    ok('their cards are still the right way up', getComputedStyle(opp(1).querySelector('.pboard .ci')).transform === 'none' && getComputedStyle(opp(1).querySelector('.pboard')).transform === 'none');
 
     // --- one button on the table; the rest is in the game menu; tabs are put away during a match ---
     game(3); await wait(100);
