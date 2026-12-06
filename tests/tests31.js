@@ -18,7 +18,9 @@ window.addEventListener('load', () => setTimeout(async () => {
     const cw = () => cards()[0].offsetWidth;
     ok('the hand is a fanned row with bigger cards than before', hand().classList.contains('fan') && cw() >= 115, cw());
     ok('the hand bar is taller, to make room', $('#handbar').getBoundingClientRect().height >= 185, $('#handbar').getBoundingClientRect().height);
-    ok('the commander sits first in the row, then the 7 cards', cards().length === 8 && cards()[0].classList.contains('cmdr'));
+    ok('the 7 cards come first and the commander waits at the right end of the hand', cards().length === 8 && cards()[7].classList.contains('cmdr') && !cards()[0].classList.contains('cmdr') && cards()[7].getBoundingClientRect().left > cards()[6].getBoundingClientRect().left);
+    ok('…and there is no command zone pile on the table any more', [...document.querySelectorAll('#boards .pile[data-zone="command"]')].every(p => getComputedStyle(p).display === 'none') && getComputedStyle(document.querySelector('#boards .pile[data-zone="library"]')).display !== 'none');
+    ok('the commander of an opponent shows face up at the end of their hand of card backs', (() => { const o = [...document.querySelectorAll('#boards .opp .oppHand .ci')]; return o.length === 8 && o[7].classList.contains('cmdr') && o[7].dataset.prev === boss.id && !o[7].querySelector('.cback') && o.slice(0, 7).every(c => c.querySelector('.cback')); })());
     ok('everything fits in the bar: no scrolling sideways', fits(), `${hand().scrollWidth} ${hand().clientWidth}`);
     const s7 = step();
     draw(0, 3); render(); await wait(100);

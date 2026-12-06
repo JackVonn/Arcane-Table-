@@ -264,7 +264,7 @@ THE TABLE
   what it hits, one after another, with a flash and the damage number.
 - One red arrow for each group of attackers shows who that group attacks.
 - Steps where there is nothing you could do are skipped by themselves, as
-  in Arena: with nothing to play, use or attack with, the game walks on
+  in Arena and practically at once: with nothing to play, use or attack with, the game walks on
   and passes the turn. "Skip steps where I can't do anything" in the game
   menu turns this off.
 - The hand is only redrawn when a card in it changes, so it no longer
@@ -275,7 +275,10 @@ THE TABLE
   stays up while the mouse is anywhere over the raised hand.
 - Lands and mana rocks of the same name are kept in one pile with a count
   (×3); tapped ones form their own pile.
-- Your library, graveyard, exile and command zone are in your lower left
+- There is no command zone pile on the table. Your commander waits at the
+  right end of your hand; an opponent's shows face up at the end of their
+  hand of card backs.
+- Your library, graveyard and exile are in your lower left
   corner beside the hand (the hand goes over them). An opponent's are in
   the upper right corner of their side.
 - The hand is only the cards, held in a curve like a real hand. The card

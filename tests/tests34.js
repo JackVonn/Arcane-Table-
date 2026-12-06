@@ -101,8 +101,9 @@ window.addEventListener('load', () => setTimeout(async () => {
     ok('there is a switch for it in the game menu, on by default', !!$('#tside #autoStep'));
     ok('with one card you can\'t pay for and nothing on the table, there is nothing you could do', canDoSomething(0) === false);
     const t0 = G.turn, a0 = G.active;
-    await wait(9000);
+    const tA = Date.now(); for (let k = 0; k < 60 && G.active === a0 && G.turn === t0; k++) await wait(100); const took = Date.now() - tA;
     ok('…so the game walks through the steps and passes the turn by itself', G.active !== a0 || G.turn !== t0, `${G.active} ${G.turn} ${phase()}`);
+    ok('…practically at once: four steps in well under three seconds', took < 2800, took + ' ms');
     game(2); G.players[0].z.hand.length = 0; G.players[0].z.hand.push(inst(forest, 0)); render();
     ok('a land you could play counts as something to do', canDoSomething(0) === true);
     await wait(3000);
