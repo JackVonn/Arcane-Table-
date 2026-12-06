@@ -25,7 +25,7 @@ window.addEventListener('load', () => setTimeout(async () => {
     await click(el(b1.uid));
     ok('clicking my creature picks it up: it is marked and nothing is attacked yet', atkSel === b1.uid && b1.atkP == null && el(b1.uid).classList.contains('atksel') && document.body.classList.contains('atkpick') && /Bear attacks… click the player or planeswalker/.test($('#atkBox').textContent));
     await click(opp(1).querySelector('.oppLife .lv'));
-    ok('clicking a player then sends it at that player', b1.atkP === 1 && b1.tapped && atkSel == null && !document.body.classList.contains('atkpick'), `${b1.atkP}`);
+    ok('clicking a player then sends it at that player', b1.atkP === 1 && atkSel == null && !document.body.classList.contains('atkpick'), `${b1.atkP}`);
     await click(el(b2.uid)); await click(opp(1).querySelector('.pboard'));
     ok('anywhere on that player\'s side counts as clicking them', b2.atkP === 1);
     await click(el(b3.uid)); await click(el(pw.uid));
@@ -111,6 +111,32 @@ window.addEventListener('load', () => setTimeout(async () => {
     ok('nothing to play but a creature that can attack: it stops at the attack step', G.active === 0 && phase() === 'attack', phase());
     G.phase = 'main1'; $('#autoStep').checked = false; G.players[0].z.battlefield.length = 0; render(); await wait(3000);
     ok('with the switch off nothing is skipped', G.active === 0 && phase() === 'main1');
+
+
+    // --- combat like Arena: lean until declared, then tap; hits are animated ---
+    game(2, false); const c1 = put(bear, 0), c2 = put(mk('Guard', 'Creature — Soldier', '{W}', 'Vigilance', '2/2'), 0), blocker = put(bear, 1); G.phase = 'attack'; render(); await wait(50);
+    await click(el(c1.uid)); await click(el(c2.uid));
+    const tfm = u => new DOMMatrix(getComputedStyle(el(u)).transform), ang = u => Math.round(Math.atan2(tfm(u).b, tfm(u).a) * 180 / Math.PI);
+    ok('a creature chosen to attack is not tapped yet: it leans and steps forward', c1.atkP === 1 && !c1.tapped && c1.atkPend === true && el(c1.uid).classList.contains('atkpend') && ang(c1.uid) > 10 && ang(c1.uid) < 40 && tfm(c1.uid).m42 < -10, `${ang(c1.uid)}° ${tfm(c1.uid).m42}`);
+    ok('…a creature with vigilance only steps forward', !c2.tapped && !c2.atkPend && ang(c2.uid) === 0 && tfm(c2.uid).m42 < -10);
+    await click(el(c1.uid));
+    ok('…taking it back stands it up again, untapped', c1.atkP == null && !c1.tapped && !c1.atkPend && !el(c1.uid).classList.contains('atking'));
+    await click(el(c1.uid));
+    FXS.played.length = 0;
+    nextPhase(); await wait(200);
+    ok('declaring the attack taps the attackers (not the one with vigilance)', phase() === 'block' && c1.tapped && c1.atkTapped && !c1.atkPend && !c2.tapped && ang(c1.uid) === 90, `${phase()} ${c1.tapped} ${ang(c1.uid)}`);
+    ok('…and they stay stepped forward', tfm(c1.uid).m42 < -10 && tfm(c2.uid).m42 < -10);
+    blocker.blk = c1.uid; render(); await wait(50);
+    ok('a blocker steps forward to meet its attacker', el(blocker.uid).classList.contains('blking') && tfm(blocker.uid).m42 > 10, tfm(blocker.uid).m42);
+    const lifeBefore = G.players[1].life;
+    nextPhase(); await wait(300);
+    const hits = FXS.played.filter(e => e.t === 'hit');
+    ok('combat damage plays a hit for each strike: attacker on blocker, blocker on attacker, and the unblocked one on the player', hits.length === 3 && hits.some(e => e.uid === c1.uid && e.toU === blocker.uid && e.n === 2) && hits.some(e => e.uid === blocker.uid && e.toU === c1.uid) && hits.some(e => e.uid === c2.uid && e.toP === 1 && e.toU == null), JSON.stringify(hits));
+    ok('…one after another, not all at once', new Set(hits.map(e => e.d)).size === 3);
+    ok('…and the damage is still dealt', G.players[1].life === lifeBefore - 2 && (findInst(c1.uid) || {}).zone === 'graveyard' && (findInst(blocker.uid) || {}).zone === 'graveyard');
+    const before = document.querySelectorAll('#fxLayer > *').length; const ra = { left: 100, top: 300, width: 80, height: 110 }, rb = { left: 400, top: 60, width: 50, height: 50 };
+    fxHit(c2.uid, ra, rb, 3, 0, true); await wait(30);
+    ok('a hit is a copy of the card lunging at its target, with a flash and the damage number', !!document.querySelector('#fxLayer .fxhit .ci') && document.querySelectorAll('#fxLayer > *').length >= before + 3 && [...document.querySelectorAll('#fxLayer > *')].some(n => n.textContent === '−3'));
 
     // --- the hand is not redrawn when nothing in it changed (no flicker as the steps pass) ---
     $('#autoStep').checked = false; game(2); put(bear, 0); render(); await wait(100);

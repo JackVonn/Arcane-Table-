@@ -255,6 +255,11 @@ THE TABLE
   player or planeswalker it attacks (anywhere on that player's side
   counts). With only one thing to attack, the creature goes straight in.
   Click an attacking creature again to take it back; Esc lets go.
+- Combat looks more like Arena. A creature you choose to attack leans and
+  steps forward but is not tapped yet; it taps when you press "Attack with
+  N" (a creature with vigilance only steps forward). Blockers step forward
+  to meet their attacker. When damage is dealt, each creature lunges at
+  what it hits, one after another, with a flash and the damage number.
 - One red arrow for each group of attackers shows who that group attacks.
 - Steps where there is nothing you could do are skipped by themselves, as
   in Arena: with nothing to play, use or attack with, the game walks on

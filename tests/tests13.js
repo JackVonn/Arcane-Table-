@@ -29,7 +29,7 @@ window.addEventListener('load', () => setTimeout(async () => {
     ok('clicking a land still taps it for mana', land.tapped && G.players[0].pool.W === 1);
     G.players[0].pool = null; land.tapped = false;
     G.phase = 'attack'; atkTarget = 1; render(); await click(bear);          // (P1 already picked with the Attack button)
-    ok('in the attack step a click still attacks (and taps)', bear.atkP != null && bear.tapped);
+    ok('in the attack step a click still attacks (it leans forward; tapping waits for the declaration)', bear.atkP != null && !bear.tapped && bear.atkPend === true);
     await click(bear); G.phase = 'main1'; render();
     ok('clicking again takes the attack back and untaps', bear.atkP == null && !bear.tapped);
     // right-click → Tap / untap is there for card effects once "Allow changes by hand" is ticked, and is written in the log

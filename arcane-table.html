@@ -188,6 +188,17 @@ label{color:var(--dim)}
 .ci.cmdr[data-tax]::before{content:"tax " attr(data-tax);position:absolute;top:-9px;left:50%;transform:translateX(-50%);background:#5b4bd6;color:#fff;font-size:10px;padding:0 6px;border-radius:8px;white-space:nowrap;z-index:2}
 @keyframes cmdrGlow{50%{box-shadow:0 0 0 2px #b3a6ff,0 0 22px 9px #7f9bffee}}
 .ci.atking{box-shadow:0 0 0 2px var(--red);border-radius:5%}
+/* Combat, like Arena: a creature chosen to attack steps forward and leans (it is only tapped when the attack
+   is declared); once declared it stays forward, tapped. Blockers step forward to meet it. */
+#boards.split .ci.atking{transform:translateY(-18px);z-index:2}
+#boards.split .ci.atkpend{transform:translateY(-18px) rotate(22deg)}
+#boards.split .ci.tapped.atking{transform:translateY(-18px) rotate(90deg)}
+#boards.split .opp .ci.atking{transform:translateY(18px)}
+#boards.split .opp .ci.atkpend{transform:translateY(18px) rotate(22deg)}
+#boards.split .opp .ci.tapped.atking{transform:translateY(18px) rotate(90deg)}
+#boards.split .ci.blking{transform:translateY(-14px);z-index:2;box-shadow:0 0 0 2px #5aa9ff;border-radius:5%}
+#boards.split .opp .ci.blking{transform:translateY(14px)}
+#fxLayer .fxhit .ci{position:absolute;left:0;top:0;margin:0}
 .atkb.blk{background:#1f4f7ae6;top:16px}
 .atkb.att{background:#3d3d3de6;top:16px}
 .pool{display:inline-flex;gap:4px;align-items:center;background:#0008;border-radius:8px;padding:1px 7px;cursor:pointer}
@@ -1807,7 +1818,8 @@ function ciHTML(x, hidden = false, bp = -1) {
       badges += `<div class="ptb ${x.dmg ? 'hurt' : (a !== base[0] || b !== (base[1] || 0)) ? 'up' : ''}" title="${esc([...k].join(', ') || 'no keywords')}">${a}/${b}${x.dmg ? ' −' + x.dmg : ''}</div>`;
       if (x.sick && !k.has('haste')) cls += ' sick';
     }
-    if (x.atkP != null) cls += ' atking';
+    if (x.atkP != null) cls += ' atking' + (x.atkPend ? ' atkpend' : '');
+    if (x.blk != null) cls += ' blking';
     if (x.blk != null) { const a = findInst(x.blk); if (a) badges += `<div class="atkb blk" title="Blocking ${esc(a.x.card.name)}">🛡 ${esc(a.x.card.name)}</div>`; }
     if (x.att != null) { const h = findInst(x.att); if (h) badges += `<div class="atkb att" title="Attached to ${esc(h.x.card.name)}">↪ ${esc(h.x.card.name)}</div>`; }
     if (x.uid === selBlk) cls += ' sel';
@@ -2469,6 +2481,7 @@ function fxPlay() {
     const from = e.uid != null ? fxCardRect(e.uid) : null;
     if (e.t === 'glow' && from) fxGlow(from, e.c === 'fire' ? '#ff6a1a' : '#6dffa0');
     if (e.t === 'point' && from) { fxGlow(from, '#ffffff'); fxGlow(from, '#ffe27a', 500); fxFloat(from, '👉 ' + (e.by || ''), '#fff3b0'); chime('point'); }
+    if (e.t === 'hit' && from) { const to = e.toU != null ? fxCardRect(e.toU) : fxLifeRect(e.toP); if (to) fxHit(e.uid, from, to, e.n, e.d || 0, e.toU != null); }
     if (e.t === 'ball') { const to = fxLifeRect(e.to); if (from && to) { fxBall(from, to, e.c, e.d || 0); late[e.to] = Math.max(late[e.to] || 0, (e.d || 0) + 450); } }
   }
   G.players.forEach((pl, i) => {
@@ -2480,6 +2493,23 @@ function fxPlay() {
   });
 }
 // Lifelink that just happened: the creature glows and a light flies to its controller's life total
+// A creature striking in combat: a copy of the card lunges at what it hits and springs back; the target flashes,
+// and a creature that is hit shows the damage.
+function fxHit(uid, a, b, n, delay, onCard) {
+  const el = document.querySelector(`#table .ci[data-uid="${uid}"]`);
+  const w = el ? el.offsetWidth : a.width, h = el ? el.offsetHeight : a.height, ax = a.left + a.width / 2, ay = a.top + a.height / 2;
+  const dx = b.left + b.width / 2 - ax, dy = b.top + b.height / 2 - ay, len = Math.hypot(dx, dy) || 1, go = Math.max(0, len - Math.min(b.width, b.height) / 2 - h * .3) / len;
+  const d = fxEl(`left:${ax - w / 2}px;top:${ay - h / 2}px;width:${w}px;height:${h}px;filter:drop-shadow(0 10px 14px #000c)`,
+    [{ transform: 'translate(0,0) scale(1)', opacity: 1 }, { transform: `translate(${(-dx / len * 16).toFixed(1)}px,${(-dy / len * 16).toFixed(1)}px) scale(1.06)`, opacity: 1, offset: .28 },
+     { transform: `translate(${(dx * go).toFixed(1)}px,${(dy * go).toFixed(1)}px) scale(1.12)`, opacity: 1, offset: .56 }, { transform: 'translate(0,0) scale(1)', opacity: 1, offset: .95 }, { transform: 'translate(0,0) scale(1)', opacity: 0 }], 560, delay);
+  d.className = 'fxhit';
+  if (el) d.innerHTML = `<div class="ci" style="--cw:${w}px;width:${w}px;${el.classList.contains('tapped') ? 'transform:rotate(90deg)' : ''}">${el.innerHTML}</div>`;
+  const at = delay + 300;
+  fxGlow(b, '#ff4d3d', at, !onCard);
+  fxEl(`left:${b.left + b.width / 2 - 26}px;top:${b.top + b.height / 2 - 26}px;width:52px;height:52px;border-radius:50%;background:radial-gradient(circle,#fff 0,#ffd27a 30%,#ff5a1e 55%,#ff5a1e00 72%)`,
+    [{ transform: 'scale(.2)', opacity: 0 }, { transform: 'scale(1.1)', opacity: 1, offset: .3 }, { transform: 'scale(1.7)', opacity: 0 }], 360, at);
+  if (onCard) fxFloat(b, '−' + n, '#ff6b5e', at);
+}
 function lifelinkFx(uid, p) { fxAdd({ t: 'glow', uid, c: 'life' }); fxAdd({ t: 'ball', uid, to: p, c: 'life' }); }
 // Kediss, Emberclaw Familiar's ability resolving: a fireball for each opponent the commander did not hit, then the damage
 async function kedissResolve(a, q, src) {
@@ -2558,7 +2588,7 @@ function endCombat() {
     const before = pl.z.battlefield.length;
     pl.z.battlefield = pl.z.battlefield.filter(x => !x.eoc);
     n += before - pl.z.battlefield.length;
-    pl.z.battlefield.forEach(x => { delete x.atk; delete x.atkP; delete x.atkTapped; delete x.blk; });
+    pl.z.battlefield.forEach(x => { delete x.atk; delete x.atkP; delete x.atkTapped; delete x.atkPend; delete x.blk; });
   }
   selBlk = null; atkPick = false; atkTarget = null; atkSel = null;
   if (n) log(`End of combat: ${n} myriad token${n > 1 ? 's' : ''} exiled`);
@@ -3406,7 +3436,7 @@ async function castTriggers(uid, p) {
 }
 // Called by moveInst: a permanent left the battlefield, or (stays = true) changed controller
 function leaveBattlefield(x, stays) {
-  delete x.atk; delete x.atkP; delete x.atkTapped; delete x.blk;
+  delete x.atk; delete x.atkP; delete x.atkTapped; delete x.atkPend; delete x.blk;
   if (stays) { x.sick = true; return; }
   for (const k of ['dmg', 'dt', 'bonP', 'bonT', 'kwP', 'kwT', 'att', 'sick', 'orphan', 'legOK', 'kwW', 'loyT', 'chosen', 'chosenCol', 'chosenMode', 'onceT', 'protT', 'crewT', 'mt', 'attackedT', 'omHit', 'omEnt', 'omDis', 'lossT']) delete x[k];
   if (x.noCr) { x.wasNoCr = true; delete x.noCr; }
@@ -5550,6 +5580,7 @@ function nextPhase() {
     const must = G.players[G.active].z.battlefield.filter(x => x.goad && canAttackNow(x, G.active));      // goaded creatures attack if able (rule 701.38)
     if (must.length) { if (G.players[G.active].bot) must.forEach(x => { const o = opponentsOf(G.active).filter(i => !G.players[i].lost), d = o.find(i => i !== x.goad.by); toggleAttack(x, G.active, d != null ? d : o[0]); }); else { toast(`${must[0].card.name} is goaded: it has to attack this turn`, 3400); return; } }
     const at = attackers();
+    for (const a of at) if (a.x.atkPend) { delete a.x.atkPend; a.x.tapped = true; a.x.atkTapped = true; }      // declared: now they tap
     if (!at.length) { log('No attackers'); G.phase = 'main2'; }
     else {
       G.phase = 'block';
@@ -5640,7 +5671,7 @@ const pwTarget = d => { if (typeof d !== 'string') return null; const f = findIn
 async function toggleAttack(x, p, defArg) {
   if (x.atkP != null) {
     if (x.atkTapped) x.tapped = false;
-    delete x.atk; delete x.atkP; delete x.atkTapped; delete x.atkPW;
+    delete x.atk; delete x.atkP; delete x.atkTapped; delete x.atkPend; delete x.atkPW;
     log(`${x.card.name} no longer attacks`); return render();
   }
   const k = kws(x, p);
@@ -5674,7 +5705,8 @@ async function toggleAttack(x, p, defArg) {
     log(`${G.players[p].name} pays {${tax}} so ${x.card.name} can attack ${G.players[seat].name} (${taxNames.join(', ')}): ${applyPlan(p, plan) || 'mana from the pool'}`, 't');
   }
   if (!pw && hasMyriad(x, p) && opp.length > 1) return myriadAttack(x, p, def);
-  if (!k.has('vigilance')) { x.tapped = true; x.atkTapped = true; }
+  // Attackers are tapped when the attack is declared (rule 508.1f): while they are still being chosen they only lean forward
+  if (!k.has('vigilance')) { if (G.rules && phase() === 'attack') x.atkPend = true; else { x.tapped = true; x.atkTapped = true; } }
   x.atkP = seat; x.attackedT = turnKey();
   if (pw) { x.atkPW = pw.x.uid; x.atk = pw.x.card.name; } else { delete x.atkPW; x.atk = G.players[seat].name; }
   log(`${x.card.name} attacks ${pw ? `${pw.x.card.name} (${G.players[seat].name}'s planeswalker)` : G.players[seat].name}`);
@@ -5732,7 +5764,9 @@ function combatDamageStep() {
     log(anyFirst ? (step === 'first' ? 'First-strike combat damage' : 'Regular combat damage') : 'Combat damage', 't');
     sbaBusy = true;                    // all of this damage lands at once: nothing dies until it has all been dealt
     try {
+      let hitN = 0;
       for (const e of ev) {
+        fxAdd({ t: 'hit', uid: e.s.x.uid, toU: e.to ? e.to.x.uid : e.pw != null ? e.pw : null, toP: e.to || e.pw != null ? null : e.player, n: e.n, d: Math.min(hitN++, 8) * 130 });
         const k = K.get(e.s.x.uid);
         if (e.to) {
           const prot = protectedFrom(e.to.x, e.to.p, e.s.x);
