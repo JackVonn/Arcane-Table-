@@ -50,7 +50,8 @@ window.addEventListener('load', () => setTimeout(async () => {
     ok('the hand lies over the bottom of the table instead of taking its own strip', hcs.position === 'absolute' && Math.abs($('#boards').getBoundingClientRect().bottom - tm.bottom) < 2, `${hcs.position} ${$('#boards').getBoundingClientRect().bottom} ${tm.bottom}`);
     const shift = () => new DOMMatrix(getComputedStyle(hb).transform).m42;
     document.head.insertAdjacentHTML('beforeend', '<style>#handbar{transition:none!important}</style>');
-    ok('when the mouse is not on it, it slides down so only the tops of the cards show', shift() > 100 && Math.abs(hb.offsetHeight - shift() - 40) < 3, `${shift()} of ${hb.offsetHeight}`);
+    const hcards = [...hb.querySelectorAll('.hand > .ci')], front = hcards[Math.floor(hcards.length / 2)].getBoundingClientRect(), seen = (tm.bottom - front.top) / front.height;
+    ok('when the mouse is not on it, it slides down so about a third of the front card shows', shift() > 80 && seen > 0.28 && seen < 0.4, `${seen.toFixed(2)} of the card, moved ${shift()}`);
     hb.classList.add('open');
     ok('…and it comes all the way up when it is opened', shift() === 0);
     hb.classList.remove('open');
@@ -86,7 +87,7 @@ window.addEventListener('load', () => setTimeout(async () => {
     // --- your life at the bottom middle; nothing else in the middle of the table ---
     game(4); await wait(100);
     const ml = $('#myLife'), mr = ml.getBoundingClientRect(), tb = $('#tmain').getBoundingClientRect();
-    ok('your life total is at the bottom middle of the table, where the hand is', vis(ml) && ml.querySelector('.lv').textContent === '40' && Math.abs(mr.left + mr.width / 2 - (tb.left + tb.width / 2)) < 30 && tb.bottom - mr.bottom < 70 && tb.bottom - mr.bottom > 30, `${Math.round(mr.left + mr.width / 2)} of ${Math.round(tb.left + tb.width / 2)}, ${Math.round(tb.bottom - mr.bottom)} from the bottom`);
+    ok('your life total is at the bottom middle of the table, where the hand is', vis(ml) && ml.querySelector('.lv').textContent === '40' && Math.abs(mr.left + mr.width / 2 - (tb.left + tb.width / 2)) < 30 && tb.bottom - mr.bottom < 100 && tb.bottom - mr.bottom > 30, `${Math.round(mr.left + mr.width / 2)} of ${Math.round(tb.left + tb.width / 2)}, ${Math.round(tb.bottom - mr.bottom)} from the bottom`);
     ok('…the hand covers it when the hand comes up', +getComputedStyle($('#handbar')).zIndex > +getComputedStyle(ml).zIndex);
     ok('the row with your name, mana and hand count is gone from the middle', !vis($('#boards .splitBot .phead')) && !vis($('#boards .splitBot .phead b')) && !vis($('#boards .splitBot .cnt')));
     ok('opponents show their name and a round life total at the top, like yours at the bottom', vis(opp(1).querySelector('.oppLife')) && !vis(opp(1).querySelector('.phead')) && /Ana/.test(opp(1).querySelector('.oppLife .on').textContent) && opp(1).querySelector('.oppLife .lv').textContent === '40' && opp(1).querySelector('.oppLife .lv').dataset.life === '1');

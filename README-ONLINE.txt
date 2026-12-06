@@ -254,7 +254,8 @@ THE TABLE
 - The hand is only the cards, held in a curve like a real hand. The card
   under the mouse straightens and lifts. The battlefield runs all the way
   to the bottom underneath it.
-- The hand lies over the bottom of the table and tucks itself away: only
+- The hand lies over the bottom of the table and tucks itself away: about
+  a third of the front card shows (the cards at the ends a little less)
   the tops of the cards show until you put the mouse on it, then it slides
   up over the battlefield. Move away and it slides back down.
 - The table is one surface, not separate boxes: thin lines mark the sides.
