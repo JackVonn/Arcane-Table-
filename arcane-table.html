@@ -79,6 +79,7 @@ label{color:var(--dim)}
 #gridWrap{position:relative;flex:1;display:flex;min-height:0}
 .pgArrow{position:absolute;top:50%;transform:translateY(-50%);z-index:5;width:46px;height:74px;border-radius:12px;font-size:24px;padding:0;background:#161a23cc;border:1px solid var(--line);color:var(--gold);opacity:.55;box-shadow:0 6px 18px #000a;transition:opacity .15s,transform .15s}
 .pgArrow:hover{opacity:1;transform:translateY(-50%) scale(1.08);border-color:var(--gold)}
+.pgArrow[hidden]{display:none}
 #pgPrev{left:6px}
 #pgNext{right:22px}
 
@@ -271,8 +272,20 @@ label{color:var(--dim)}
 .pick{display:flex;flex-direction:column;gap:4px;max-height:220px;overflow:auto}
 .pick label{color:var(--text)}
 .ctr{background:#000d;border:1px solid var(--gold);color:var(--gold);font-size:10px;font-weight:700;padding:0 4px;border-radius:7px}
-#handbar{flex:none;border-top:1px solid var(--line);background:#0b0d12;padding:6px 8px;display:flex;gap:10px;align-items:center;min-height:calc(var(--cw)*1.5 + 16px)}
-#handbar .hand{flex:1;display:flex;gap:6px;overflow-x:auto;padding:4px;min-height:calc(var(--cw)*1.45);--cw:92px}
+/* A fanned row of cards (your hand, the opening hand): they overlap to fit, and the cards after the one
+   under the mouse slide aside so that card shows in full. --step is set by fanRows() to fit the row. */
+.fan{display:flex;flex-wrap:nowrap!important;gap:0!important;justify-content:flex-start;--step:calc(var(--cw) + 6px)}
+.fan>.ci+.ci{margin-left:calc(var(--step) - var(--cw))}
+.fan>.ci:hover{z-index:4}
+.fan>.ci:hover img,.fan>.ci:hover .frame{box-shadow:0 0 0 2px var(--gold),0 6px 18px #000}
+.fan>.ci:hover+.ci{margin-left:6px}
+.fan>.ci.cmdr{margin-right:0}
+.fan>.ci.cmdr+.ci:not(.cmdr){margin-left:max(12px,calc(var(--step) - var(--cw)))}
+/* piles of overlapping cards on the table (the command zone): the same sliding aside */
+.bfseat .bfcmd .ci:hover{z-index:4}
+.bfseat .bfcmd .ci:hover+.ci{margin-left:4px}
+#handbar{flex:none;border-top:1px solid var(--line);background:#0b0d12;padding:6px 8px;display:flex;gap:10px;align-items:center;min-height:190px}
+#handbar .hand{flex:1;display:flex;gap:6px;overflow-x:auto;overflow-y:hidden;padding:8px 6px;min-height:calc(var(--cw)*1.4 + 16px);--cw:122px;min-width:0}
 #handbar .hinfo{display:flex;flex-direction:column;gap:4px;width:150px;flex:none}
 #handbar .hinfo button{font-size:12px;padding:3px 6px}
 #tside{width:230px;flex:none;border-left:1px solid var(--line);background:#0b0d12;padding:8px;display:flex;flex-direction:column;gap:7px;min-height:0}
@@ -281,7 +294,7 @@ label{color:var(--dim)}
 #log .t{color:var(--gold);margin-top:4px}
 
 /* ---------- Floating UI ---------- */
-#preview{position:fixed;right:14px;bottom:14px;width:300px;pointer-events:none;z-index:50;display:none;filter:drop-shadow(0 10px 30px #000)}
+#preview{position:fixed;right:14px;bottom:14px;width:300px;pointer-events:none;z-index:90;display:none;filter:drop-shadow(0 10px 30px #000)}
 #preview img,#preview .frame{width:100%;border-radius:4.75%;display:block}
 #preview.left{right:auto;left:14px}
 #ctx{position:fixed;z-index:60;background:#12151d;border:1px solid var(--gold);border-radius:8px;padding:4px;display:none;min-width:190px;box-shadow:0 10px 30px #000c;max-height:80vh;overflow:auto}
@@ -294,7 +307,7 @@ label{color:var(--dim)}
 #viewer .vb{overflow:auto;padding:10px;display:flex;flex-wrap:wrap;gap:8px;--cw:96px}
 #overlay{position:fixed;inset:0;background:#000a;z-index:70;display:none;align-items:center;justify-content:center}
 #overlay .box{background:var(--panel);border:1px solid var(--gold);border-radius:10px;padding:16px 18px;min-width:340px;max-width:560px;display:flex;flex-direction:column;gap:10px}
-#overlay .box:has(.adv),#overlay .box:has(#dImport),#overlay .box:has(#dExport){max-width:96vw}
+#overlay .box:has(.adv),#overlay .box:has(.mullhand),#overlay .box:has(#dImport),#overlay .box:has(#dExport){max-width:96vw}
 #overlay .box .row{justify-content:flex-end}
 .form{display:grid;grid-template-columns:110px 1fr;gap:6px 10px;align-items:center}
 .form textarea{height:90px;font-family:inherit;font-size:13px}
@@ -1722,14 +1735,14 @@ function render() {
     const me = NET ? NET.me : -1;
     $('#handbar').innerHTML = me >= 0
       ? `<div class="hinfo" data-p="${me}"><b style="font-family:Georgia,serif">Your hand (${hp.z.hand.length})</b><span class="dim" style="font-size:12px">Room ${esc(NET.room)} · ${G.active === me ? '<span style="color:var(--gold)">your turn</span>' : esc(G.players[G.active].name) + "'s turn"}</span>
-          <span class="dim" style="font-size:11px">${netStatus()}</span></div><div class="hand drop" data-zone="hand" data-p="${me}">${handHTML(hp, G.viewHand)}</div>`
+          <span class="dim" style="font-size:11px">${netStatus()}</span></div><div class="hand fan drop" data-zone="hand" data-p="${me}">${handHTML(hp, G.viewHand)}</div>`
       : `<div class="hinfo"><b>Watching room ${esc(NET ? NET.room : '')}</b><span class="dim" style="font-size:11px">${netStatus()}</span></div><div class="hand dim" style="align-items:center">You're watching this game. Hands are hidden.</div>`;
   } else
   $('#handbar').innerHTML = `<div class="hinfo" data-p="${G.viewHand}"><b style="font-family:Georgia,serif">${esc(hp.name)}'s hand (${hp.z.hand.length})</b>
       ${G.revealed ? '<button data-act="hide">Hide hand</button>' : ''}
       <div class="row">${G.players.map((p, i) => i === G.viewHand ? '' : `<button data-act="viewhand" data-i="${i}">${esc(p.name)}</button>`).join('')}</div></div>` +
     (G.revealed
-      ? `<div class="hand drop" data-zone="hand" data-p="${G.viewHand}">${handHTML(hp, G.viewHand)}</div>`
+      ? `<div class="hand fan drop" data-zone="hand" data-p="${G.viewHand}">${handHTML(hp, G.viewHand)}</div>`
       : `<div class="hand" data-p="${G.viewHand}" style="align-items:center"><button class="primary" data-act="reveal">Show ${esc(hp.name)}'s hand</button><span class="dim" style="margin-left:10px">(${esc(hp.name)} only — others look away)</span></div>`);
   $('#turnInfo').textContent = `Turn ${G.turn} · ${G.players[G.active].name}`;
   renderRulesUI();
@@ -1738,6 +1751,20 @@ function render() {
   if (G.view) renderViewer();
   if (G.online) netChanged(); else saveGame();
 }
+// Fits every fanned row of cards to its width: the fewer the cards, the less they overlap (none at all when they fit).
+// One card's width is kept free so the card under the mouse can show in full.
+function fanRows() {
+  for (const row of document.querySelectorAll('.fan')) {
+    const cards = [...row.children].filter(el => el.classList.contains('ci')), n = cards.length;
+    if (n < 2) { row.style.removeProperty('--step'); continue; }
+    const cw = cards[0].getBoundingClientRect().width || 92, cs = getComputedStyle(row), W = row.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    if (!W) continue;
+    const cmd = cards.filter(el => el.classList.contains('cmdr')).length, m = n - cmd, W2 = W - cmd * (cw + 12);      // commanders stand apart at the front
+    const free = cw + 6, all = m * free <= W2, fit = (W2 - 2 * cw - 14) / Math.max(1, m - 1);          // all side by side when they fit; else overlap, keeping room for one fully shown card
+    row.style.setProperty('--step', (all ? free : Math.max(Math.min(14, free), Math.min(free, fit))).toFixed(1) + 'px');
+  }
+}
+addEventListener('resize', () => { try { fanRows(); } catch (e) { } });
 function renderPlay() { render(); }
 
 /* ---------- Table view ----------
@@ -6139,7 +6166,7 @@ const HINT = { sig: '', play: new Set(), act: new Set() };
   .ci.canact{box-shadow:0 0 0 2px #ffd166cc,0 0 11px 3px #ffd16688;border-radius:6%}
   #arrowLayer{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:850}
   #tmrPill{position:fixed;left:50%;top:8px;transform:translateX(-50%);z-index:950;background:#3a1d1d;border:1px solid #e5484d;color:#ffd7d7;border-radius:16px;padding:4px 14px;font-size:13px;font-weight:600;display:none}
-  .mullhand{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;--cw:104px;max-width:820px}`; document.head.appendChild(st); })();
+  .mullhand{--cw:150px;width:min(900px,88vw);padding:6px 4px 10px;box-sizing:border-box}`; document.head.appendChild(st); })();
 // Arrows: a spell or ability on the stack → what it targets (gold), attackers → who they attack (red), blockers → what they block (blue)
 function drawArrows() {
   let svg = document.getElementById('arrowLayer');
@@ -6198,8 +6225,9 @@ async function mullCheck() {
     const next = Math.max(0, taken + 1 - (G.players.length > 2 ? 1 : 0));
     const choice = taken >= 6 ? 'keep' : await new Promise(res => {
       overlay(`<b>${esc(pl.name)}: your opening hand</b><div class="dim">${hand.length} cards, ${lands} land${lands === 1 ? '' : 's'}${taken ? ` · mulligans taken: ${taken}` : ''}</div>
-        <div class="mullhand">${hand.map(x => `<div class="ci" data-prev="${esc(x.card.id)}">${faceHTML(x.card, false)}</div>`).join('')}</div>
+        <div class="mullhand fan">${hand.map(x => `<div class="ci" data-prev="${esc(x.card.id)}">${faceHTML(x.card, false)}</div>`).join('')}</div>
         <div class="row" style="justify-content:center"><button class="primary" id="mlKeep" style="font-size:15px;padding:8px 22px">Keep</button><button id="mlMull" style="font-size:15px;padding:8px 22px">Mulligan${next ? ` (then put ${next} on the bottom)` : ' (free)'}</button></div>`);
+      fanRows();
       $('#mlKeep').onclick = () => { closeOverlay(); res('keep'); };
       $('#mlMull').onclick = () => { closeOverlay(); res('mull'); };
     });
@@ -6379,7 +6407,7 @@ const renderPlain = withBonusCache(render);
 botAttack = withBonusCache(botAttack); botBlocks = withBonusCache(botBlocks);
 render = function () {
   const r = renderPlain.apply(this, arguments);
-  for (const fn of [fxPlay, chatRender, chatBubbles, hintPlayable, drawArrows, endCard, turnNudge]) { try { fn(); } catch (e) { console.warn(e); } }
+  for (const fn of [fanRows, fxPlay, chatRender, chatBubbles, hintPlayable, drawArrows, endCard, turnNudge]) { try { fn(); } catch (e) { console.warn(e); } }
   if (G && G.mull && mullPending()) Promise.resolve().then(mullCheck).catch(e => console.warn(e));
   return r;
 };

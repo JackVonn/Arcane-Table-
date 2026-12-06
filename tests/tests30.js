@@ -1,5 +1,5 @@
 // @memory-storage
-// Cards tab: custom cards live here, the format says "Commander", and the Gatherer-style advanced search.   bash run.sh tests30.js
+// Cards tab: custom cards live here, the format says "Commander", and the Gatherer-style advanced search.   bash run.sh tests30.js 400000
 window.addEventListener('load', () => setTimeout(async () => {
   const out = [];
   const ok = (name, cond, extra = '') => out.push((cond ? 'PASS ' : 'FAIL ') + name + (extra !== '' ? ' :: ' + extra : ''));

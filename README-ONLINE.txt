@@ -216,6 +216,17 @@ MORE CARDS THE GAME NOW PLAYS BY ITSELF
 - Still by hand: Class levels, copying spells, changing targets, evoke,
   extort, dash, Bolas's Citadel paying life, sacrificing for mana (altars).
 
+YOUR HAND
+- Your hand is a fanned row of bigger cards along the bottom. With few
+  cards they sit side by side; with more they overlap so the whole hand
+  fits without scrolling.
+- Point at a card and the cards after it slide aside, so that card shows
+  in full. The large preview still appears in the corner as well.
+- The opening hand (Keep / Mulligan) is the same kind of row, and hovering
+  a card there now shows the large preview too.
+- Piles of overlapping cards on the table (the command zone) slide aside
+  the same way.
+
 LIKE ARENA
 - Cards you can play right now glow light blue in your hand; permanents with
   an ability you can use glow gold.
