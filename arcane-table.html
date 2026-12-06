@@ -50,8 +50,16 @@ label{color:var(--dim)}
 .advrow{display:flex;gap:8px;align-items:center}
 .advrow.wrap{flex-wrap:wrap}
 .advrow>input:not([type=checkbox]){flex:1}
-.advrow input[type=number]{flex:0 0 72px;width:72px}
-.advrow .lbl{color:var(--dim);font-size:13px;margin-left:8px}
+.rng{display:flex;align-items:center;gap:12px}
+.rng .rtrack{position:relative;flex:1;height:26px;min-width:180px}
+.rng .rtrack::before{content:"";position:absolute;left:0;right:0;top:11px;height:4px;border-radius:2px;background:var(--line)}
+.rng .rfill{position:absolute;top:11px;height:4px;border-radius:2px;background:var(--gold)}
+.rng input[type=range]{position:absolute;left:0;top:0;width:100%;height:26px;margin:0;padding:0;border:0;background:none;pointer-events:none;-webkit-appearance:none;appearance:none}
+.rng input[type=range]::-webkit-slider-runnable-track{background:none;height:26px}
+.rng input[type=range]::-moz-range-track{background:none}
+.rng input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;pointer-events:auto;width:16px;height:16px;margin-top:5px;border-radius:50%;background:var(--gold);border:2px solid #0e1117;cursor:grab}
+.rng input[type=range]::-moz-range-thumb{pointer-events:auto;width:13px;height:13px;border-radius:50%;background:var(--gold);border:2px solid #0e1117;cursor:grab}
+.rng .rtxt{flex:0 0 96px;font-size:13px;color:var(--text);white-space:nowrap}
 .adv .chk{color:var(--text);font-size:13px;display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
 .tile{position:relative;cursor:pointer;border-radius:5%;transition:transform .12s}
 .tile:hover{transform:translateY(-3px)}
@@ -1134,7 +1142,10 @@ function renderCustoms() {
 }
 /* ---------- Advanced search: a form like Gatherer's, turned into one search ---------- */
 const ADV = { v: null };
-const ADV_EMPTY = () => ({ name: '', text: '', textMode: 'all', type: '', sub: '', cols: [], colMode: 'exact', ident: false, mana: '', mvOp: '=', mv: '', powOp: '=', pow: '', touOp: '=', tou: '', rar: [], set: '', artist: '', flavor: '', fmt: 'commander' });
+const ADV_MAX = 16;                                           // the top of the sliders means "this or more"
+const ADV_EMPTY = () => ({ name: '', text: '', textMode: 'all', type: '', sub: '', cols: [], colMode: 'exact', ident: false, mana: '', mv: [0, ADV_MAX], pow: [0, ADV_MAX], tou: [0, ADV_MAX], rar: [], set: '', artist: '', flavor: '', fmt: 'commander' });
+// A range chosen with the two sliders, in words: "Any", "2 to 5", "exactly 3", "3 or more", "up to 4"
+const advRangeText = ([lo, hi]) => lo <= 0 && hi >= ADV_MAX ? 'Any' : lo === hi ? (hi >= ADV_MAX ? `${ADV_MAX} or more` : `exactly ${lo}`) : hi >= ADV_MAX ? `${lo} or more` : lo <= 0 ? `up to ${hi}` : `${lo} to ${hi}`;
 // The form's values as one Scryfall search (the format is set with the Format box, not written into the text)
 function advQuery(v) {
   const out = [], words = s => String(s || '').trim().split(/\s+/).filter(Boolean), qq = w => /[^\w'-]/.test(w) ? `"${w.replace(/"/g, '')}"` : w;
@@ -1150,7 +1161,13 @@ function advQuery(v) {
   if ((v.cols || []).includes('C') && !cols) out.push(k + '=c');
   else if (cols) out.push(k + (v.ident ? (v.colMode === 'include' ? '>=' : v.colMode === 'exact' ? '=' : '<=') : (v.colMode === 'include' ? '>=' : v.colMode === 'atmost' ? '<=' : '=')) + cols.toLowerCase());
   if (String(v.mana || '').trim()) out.push('m:' + String(v.mana).trim().replace(/\s+/g, ''));
-  for (const [key, op, val] of [['mv', v.mvOp, v.mv], ['pow', v.powOp, v.pow], ['tou', v.touOp, v.tou]]) if (String(val ?? '').trim() !== '' && /^-?\d+$/.test(String(val).trim())) out.push(key + opOf(op) + String(val).trim());
+  for (const [key, r] of [['mv', v.mv], ['pow', v.pow], ['tou', v.tou]]) {      // the whole bar = no limit; the top end = "or more"
+    if (!Array.isArray(r)) continue;
+    const lo = Math.max(0, Math.min(ADV_MAX, +r[0] || 0)), hi = Math.max(lo, Math.min(ADV_MAX, r[1] == null ? ADV_MAX : +r[1]));
+    if (lo <= 0 && hi >= ADV_MAX) continue;
+    if (lo === hi && hi < ADV_MAX) out.push(`${key}=${lo}`);
+    else { if (lo > 0) out.push(`${key}>=${lo}`); if (hi < ADV_MAX) out.push(`${key}<=${hi}`); }
+  }
   const rar = (v.rar || []).filter(r => ['common', 'uncommon', 'rare', 'mythic'].includes(r));
   if (rar.length === 1) out.push('r:' + rar[0]); else if (rar.length > 1 && rar.length < 4) out.push('(' + rar.map(r => 'r:' + r).join(' or ') + ')');
   if (String(v.set || '').trim()) out.push('e:' + String(v.set).trim().toLowerCase().replace(/[^a-z0-9]/g, ''));
@@ -1159,7 +1176,8 @@ function advQuery(v) {
   return out.join(' ');
 }
 function openAdvanced() {
-  const v = ADV.v || { ...ADV_EMPTY(), fmt: $('#fmt').value }, op = (id, cur) => `<select id="${id}">${['=', '≤', '≥', '<', '>'].map(o => `<option ${o === cur ? 'selected' : ''}>${o}</option>`).join('')}</select>`;
+  const v = ADV.v || { ...ADV_EMPTY(), fmt: $('#fmt').value };
+  const range = (key, r) => `<div class="rng" data-rng="${key}"><div class="rtrack"><div class="rfill"></div><input type="range" class="rlo" min="0" max="${ADV_MAX}" step="1" value="${r[0]}" aria-label="lowest"><input type="range" class="rhi" min="0" max="${ADV_MAX}" step="1" value="${r[1]}" aria-label="highest"></div><span class="rtxt"></span></div>`;
   const COLS = [['W', 'White'], ['U', 'Blue'], ['B', 'Black'], ['R', 'Red'], ['G', 'Green'], ['C', 'Colourless']];
   overlay(`<b>Advanced search</b>
     <div class="adv">
@@ -1171,8 +1189,9 @@ function openAdvanced() {
         <select id="avColMode"><option value="exact" ${v.colMode === 'exact' ? 'selected' : ''}>exactly these</option><option value="include" ${v.colMode === 'include' ? 'selected' : ''}>these, and maybe more</option><option value="atmost" ${v.colMode === 'atmost' ? 'selected' : ''}>only from these</option></select>
         <label class="chk" title="Colour identity also counts mana symbols in the rules text: what decides whether a card may go in a Commander deck"><input type="checkbox" id="avIdent" ${v.ident ? 'checked' : ''}> use colour identity</label></div>
       <label>Mana cost</label><input id="avMana" value="${esc(v.mana)}" placeholder="e.g. {2}{W}{W}">
-      <label>Mana value</label><div class="advrow">${op('avMvOp', v.mvOp)}<input id="avMv" type="number" min="0" value="${esc(v.mv)}"></div>
-      <label>Power</label><div class="advrow">${op('avPowOp', v.powOp)}<input id="avPow" type="number" value="${esc(v.pow)}"><span class="lbl">Toughness</span>${op('avTouOp', v.touOp)}<input id="avTou" type="number" value="${esc(v.tou)}"></div>
+      <label>Mana value</label>${range('mv', v.mv)}
+      <label>Power</label>${range('pow', v.pow)}
+      <label>Toughness</label>${range('tou', v.tou)}
       <label>Rarity</label><div class="advrow wrap">${['common', 'uncommon', 'rare', 'mythic'].map(r => `<label class="chk"><input type="checkbox" data-rar="${r}" ${v.rar.includes(r) ? 'checked' : ''}> ${r[0].toUpperCase() + r.slice(1)}</label>`).join('')}</div>
       <label>Set code</label><input id="avSet" value="${esc(v.set)}" placeholder="e.g. MH3, LTR, CMM">
       <label>Artist</label><input id="avArtist" value="${esc(v.artist)}">
@@ -1182,11 +1201,21 @@ function openAdvanced() {
     <div id="avQ" class="dim" style="font-size:12px;max-width:min(620px,84vw);word-break:break-word"></div>
     <div class="row"><button id="avClose">Close</button><button id="avClear">Clear</button><button id="avGo" class="primary">Search</button></div>`);
   const val = id => $('#' + id).value;
+  const rng = key => { const el = $(`#ovBox [data-rng="${key}"]`); return [+$('.rlo', el).value, +$('.rhi', el).value]; };
   const read = () => ({ name: val('avName'), text: val('avText'), textMode: val('avTextMode'), type: val('avType'), sub: val('avSub'), cols: $$('#ovBox [data-col]').filter(b => b.checked).map(b => b.dataset.col), colMode: val('avColMode'), ident: $('#avIdent').checked,
-    mana: val('avMana'), mvOp: val('avMvOp'), mv: val('avMv'), powOp: val('avPowOp'), pow: val('avPow'), touOp: val('avTouOp'), tou: val('avTou'), rar: $$('#ovBox [data-rar]').filter(b => b.checked).map(b => b.dataset.rar), set: val('avSet'), artist: val('avArtist'), flavor: val('avFlavor'), fmt: val('avFmt') });
+    mana: val('avMana'), mv: rng('mv'), pow: rng('pow'), tou: rng('tou'), rar: $$('#ovBox [data-rar]').filter(b => b.checked).map(b => b.dataset.rar), set: val('avSet'), artist: val('avArtist'), flavor: val('avFlavor'), fmt: val('avFmt') });
+  // the two sliders of one bar can't cross; the gold part of the bar and the words beside it show the range
+  const paint = moved => $$('#ovBox .rng').forEach(el => {
+    const lo = $('.rlo', el), hi = $('.rhi', el);
+    if (+lo.value > +hi.value) { if (moved === lo) hi.value = lo.value; else lo.value = hi.value; }
+    const fill = $('.rfill', el); fill.style.left = (+lo.value / ADV_MAX * 100) + '%'; fill.style.right = (100 - +hi.value / ADV_MAX * 100) + '%';
+    lo.style.zIndex = +lo.value >= ADV_MAX - 1 ? 3 : 2;      // keep the low handle reachable when both sit at the top
+    $('.rtxt', el).textContent = advRangeText([+lo.value, +hi.value]);
+  });
   const show = () => { ADV.v = read(); const q = advQuery(ADV.v); $('#avQ').textContent = q ? 'Search: ' + q : 'Fill in any of the boxes, then press Search.'; };
-  $('#ovBox').oninput = show; $('#ovBox').onchange = show; show();
-  $('#ovBox').onkeydown = e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); $('#avGo').click(); } };
+  // these sit on the shared window box, so they check the form is still the one that is open
+  $('#ovBox').oninput = e => { if (!$('#avGo')) return; paint(e.target); show(); }; $('#ovBox').onchange = () => { if ($('#avGo')) show(); }; paint(); show();
+  $('#ovBox').onkeydown = e => { if ($('#avGo') && e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); $('#avGo').click(); } };
   $('#avClose').onclick = closeOverlay;
   $('#avClear').onclick = () => { ADV.v = null; openAdvanced(); };
   $('#avGo').onclick = () => { const v2 = read(); ADV.v = v2; $('#q').value = advQuery(v2); $('#fmt').value = v2.fmt; closeOverlay(); runSearch(false); };

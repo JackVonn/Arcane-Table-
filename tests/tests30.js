@@ -32,7 +32,7 @@ window.addEventListener('load', () => setTimeout(async () => {
     ok('type and subtype', q({ type: 'Legendary Creature', sub: 'Angel' }) === 't:Legendary t:Creature t:Angel', q({ type: 'Legendary Creature', sub: 'Angel' }));
     ok('colours: exactly / including / at most', q({ cols: ['W', 'U'] }) === 'c=wu' && q({ cols: ['R'], colMode: 'include' }) === 'c>=r' && q({ cols: ['G', 'W'], colMode: 'atmost' }) === 'c<=wg', `${q({ cols: ['W', 'U'] })} ${q({ cols: ['G', 'W'], colMode: 'atmost' })}`);
     ok('colourless, and colour identity', q({ cols: ['C'] }) === 'c=c' && q({ cols: ['B', 'G'], ident: true, colMode: 'atmost' }) === 'id<=bg', q({ cols: ['B', 'G'], ident: true, colMode: 'atmost' }));
-    ok('mana value, power and toughness with their signs', q({ mvOp: '≤', mv: '3', powOp: '≥', pow: '4', touOp: '<', tou: '2' }) === 'mv<=3 pow>=4 tou<2', q({ mvOp: '≤', mv: '3', powOp: '≥', pow: '4', touOp: '<', tou: '2' }));
+    ok('ranges: the whole bar is no limit; otherwise from–to, "or more", "up to", "exactly"', q({ mv: [0, 16] }) === '' && q({ mv: [2, 5] }) === 'mv>=2 mv<=5' && q({ pow: [4, 16] }) === 'pow>=4' && q({ tou: [0, 2] }) === 'tou<=2' && q({ mv: [3, 3] }) === 'mv=3' && q({ mv: [0, 0] }) === 'mv=0' && q({ pow: [16, 16] }) === 'pow>=16', `${q({ mv: [2, 5] })} | ${q({ pow: [4, 16] })} | ${q({ tou: [0, 2] })} | ${q({ mv: [0, 0] })}`);
     ok('rarity, set, artist, flavour text and mana cost', q({ rar: ['rare', 'mythic'], set: 'MH3', artist: 'Rebecca Guay', flavor: 'the sea', mana: '{2}{W}{W}' }) === 'm:{2}{W}{W} (r:rare or r:mythic) e:mh3 a:"Rebecca Guay" ft:"the sea"', q({ rar: ['rare', 'mythic'], set: 'MH3', artist: 'Rebecca Guay', flavor: 'the sea', mana: '{2}{W}{W}' }));
     ok('an empty form asks for nothing', q({}) === '');
 
@@ -40,20 +40,32 @@ window.addEventListener('load', () => setTimeout(async () => {
     ok('there is an "Advanced search…" button on the Cards tab', !!$('#browse #advBtn'));
     $('#advBtn').click(); await wait(200);
     const shown = () => $('#overlay').style.display === 'flex';
-    ok('it opens a form with Gatherer\'s kind of boxes', shown() && ['avName', 'avText', 'avType', 'avSub', 'avMana', 'avMv', 'avPow', 'avTou', 'avSet', 'avArtist', 'avFlavor', 'avFmt', 'avColMode'].every(id => $('#' + id)) && $$('#ovBox [data-col]').length === 6 && $$('#ovBox [data-rar]').length === 4);
+    ok('it opens a form with Gatherer\'s kind of boxes', shown() && ['avName', 'avText', 'avType', 'avSub', 'avMana', 'avSet', 'avArtist', 'avFlavor', 'avFmt', 'avColMode'].every(id => $('#' + id)) && $$('#ovBox [data-col]').length === 6 && $$('#ovBox [data-rar]').length === 4);
+    const slide = (key, which, v) => { const el = $(`#ovBox [data-rng="${key}"] .${which}`); el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); };
+    const rtxt = key => $(`#ovBox [data-rng="${key}"] .rtxt`).textContent, rvals = key => [+$(`#ovBox [data-rng="${key}"] .rlo`).value, +$(`#ovBox [data-rng="${key}"] .rhi`).value].join('-');
+    ok('mana value, power and toughness are each one bar with two sliders, starting at "Any"', ['mv', 'pow', 'tou'].every(k => $$(`#ovBox [data-rng="${k}"] input[type=range]`).length === 2 && rtxt(k) === 'Any') && !$('#avMv') && !$('#avMvOp'), ['mv', 'pow', 'tou'].map(rtxt).join('|'));
+    slide('pow', 'rlo', 4); slide('tou', 'rhi', 3);
+    ok('…the words beside the bar follow the sliders', rtxt('pow') === '4 or more' && rtxt('tou') === 'up to 3', `${rtxt('pow')} | ${rtxt('tou')}`);
+    slide('tou', 'rlo', 9);
+    ok('…the two sliders can\'t cross: the other one is pushed along', rvals('tou') === '9-9' && rtxt('tou') === 'exactly 9', rvals('tou') + ' ' + rtxt('tou'));
     const set = (id, v) => { const el = $('#' + id); el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); };
-    set('avType', 'Creature'); set('avSub', 'Angel'); set('avMv', '5'); $('#avMvOp').value = '≤'; $('#avMvOp').dispatchEvent(new Event('change', { bubbles: true }));
+    slide('pow', 'rlo', 0); slide('tou', 'rlo', 0); slide('tou', 'rhi', 16);
+    const fill = $('#ovBox [data-rng="mv"] .rfill');
+    set('avType', 'Creature'); set('avSub', 'Angel'); slide('mv', 'rlo', 2); slide('mv', 'rhi', 5);
+    ok('…the gold part of the bar covers the chosen range', fill.style.left === '12.5%' && fill.style.right === '68.75%' && rtxt('mv') === '2 to 5', `${fill.style.left} ${fill.style.right} ${rtxt('mv')}`);
     const w = $('#ovBox [data-col="W"]'); w.checked = true; w.dispatchEvent(new Event('change', { bubbles: true }));
     $('#avFmt').value = 'modern'; $('#avFmt').dispatchEvent(new Event('change', { bubbles: true })); await wait(100);
-    ok('the search it will run is shown as you fill it in', /Search: t:Creature t:Angel c=w mv<=5/.test($('#avQ').textContent), $('#avQ').textContent);
+    ok('the search it will run is shown as you fill it in', /Search: t:Creature t:Angel c=w mv>=2 mv<=5/.test($('#avQ').textContent), $('#avQ').textContent);
     asked.length = 0; $('#avGo').click(); await wait(600);
-    ok('Search closes the form and runs it, with the chosen format', !shown() && $('#q').value === 't:Creature t:Angel c=w mv<=5' && $('#fmt').value === 'modern' && asked.some(u => /q=t:Creature t:Angel c=w mv<=5 -game:arena f:modern/.test(u)), `${$('#q').value} | ${asked.join(' ')}`);
+    ok('Search closes the form and runs it, with the chosen format', !shown() && $("#q").value === "t:Creature t:Angel c=w mv>=2 mv<=5" && $('#fmt').value === 'modern' && asked.some(u => /q=t:Creature t:Angel c=w mv>=2 mv<=5 -game:arena f:modern/.test(u)), `${$('#q').value} | ${asked.join(' ')}`);
     $('#advBtn').click(); await wait(200);
-    ok('opening it again shows what you filled in', $('#avSub').value === 'Angel' && $('#avMv').value === '5' && $('#avMvOp').value === '≤' && $('#ovBox [data-col="W"]').checked && $('#avFmt').value === 'modern');
+    ok('opening it again shows what you filled in', $('#avSub').value === 'Angel' && rvals('mv') === '2-5' && rtxt('mv') === '2 to 5' && $('#ovBox [data-col="W"]').checked && $('#avFmt').value === 'modern', rvals('mv'));
     $('#avClear').click(); await wait(200);
-    ok('Clear empties every box', shown() && $('#avSub').value === '' && $('#avMv').value === '' && !$('#ovBox [data-col="W"]').checked);
+    ok('Clear empties every box and puts the sliders back to "Any"', shown() && $('#avSub').value === '' && rvals('mv') === '0-16' && rtxt('mv') === 'Any' && !$('#ovBox [data-col="W"]').checked);
     $('#avClose').click(); await wait(100);
     ok('Close shuts it', !shown());
+    const errs0 = window.__errs.length; const ask = askText('Name?', 'x'); await wait(100); $('#askIn').value = 'typed'; $('#askIn').dispatchEvent(new Event('input', { bubbles: true })); $('#askIn').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); if ($('#askOk')) $('#askOk').click();
+    ok('other question windows still work after the form was used', (await ask) === 'typed' && window.__errs.length === errs0, window.__errs.slice(errs0).join(' '));
     sf = realSf;
   } catch (e) { out.push('EXCEPTION ' + e.message + '\n' + (e.stack || '')); }
   document.body.insertAdjacentHTML('beforeend', '<pre id="testout">' + esc(out.concat(window.__errs.map(e => 'ERROR ' + e)).join('\n')) + '\nEND</pre>');

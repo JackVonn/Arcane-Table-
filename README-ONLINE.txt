@@ -94,8 +94,10 @@ THE CARDS TAB
 - "Advanced search…" opens a form like Gatherer's: card name, rules text
   (all words, any word or an exact phrase), type, subtype, colour (exactly
   these, these and maybe more, or only from these; optionally by colour
-  identity), mana cost, mana value, power, toughness, rarity, set code,
-  artist, flavour text and format. The search it will run is shown as you
+  identity), mana cost, rarity, set code,
+  artist, flavour text and format. Mana value, power and toughness are each
+  one bar with two sliders: drag them to set the lowest and highest; the
+  whole bar means any, and the top end means "16 or more". The search it will run is shown as you
   fill it in. It remembers what you typed until you press Clear.
 - Custom cards are here now: open "Custom cards" above the results to make,
   edit, load or save them. "+" adds one to the deck at "Click adds to".
