@@ -7,7 +7,7 @@ window.addEventListener('load', () => setTimeout(async () => {
   const ok = (name, cond, extra = '') => out.push((cond ? 'PASS ' : 'FAIL ') + name + (extra !== '' ? ' :: ' + extra : ''));
   const wait = ms => new Promise(r => setTimeout(r, ms));
   try {
-    document.head.insertAdjacentHTML('beforeend', '<style>.ci{transition:none!important}#handbar,#tside{transition:none!important}</style>');
+    document.head.insertAdjacentHTML('beforeend', '<style>.ci,.opp,.opp>*{transition:none!important}#handbar,#tside{transition:none!important}</style>');
     const mk = (name, type, mana, text, pt) => ({ id: 'tst-' + name.toLowerCase().replace(/\W+/g, '-'), name, mana: mana || '', cmc: 2, type, text: text || '', pt: pt || '', loy: '', img: '', sm: '', back: '' });
     const forest = mk('Forest', 'Basic Land — Forest', '', '({T}: Add {G}.)'), island = mk('Island', 'Basic Land — Island', '', '({T}: Add {U}.)'), bear = mk('Bear', 'Creature — Bear', '{1}{G}', '', '2/2'), ring = mk('Sol Ring', 'Artifact', '{1}', '{T}: Add {C}{C}.'), statue = mk('Statue', 'Artifact', '{2}', 'Nothing.'), walker = mk('Walker', 'Legendary Planeswalker — Test', '{3}', '+1: You gain 1 life.');
     walker.loy = '4';

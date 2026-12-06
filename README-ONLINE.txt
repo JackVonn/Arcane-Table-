@@ -224,6 +224,8 @@ THE TABLE
   opponent and their board grows to take most of the top, with the others
   shown as name tabs (name and life) at the sides. Point at a name tab to
   switch to that player. Move the mouse away and it goes back.
+- The change is smooth: the share of the top glides to its new size, the
+  board fades as it narrows and the name tab fades in.
 - On an opponent's turn their board is the big one, unless you are pointing
   at someone else.
 - Dragging a card over a name tab opens that board so you can drop on it.

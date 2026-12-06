@@ -211,13 +211,16 @@ label{color:var(--dim)}
 .splitTop,.splitBot{flex:1 1 0;display:flex;gap:6px;min-height:0;min-width:0}
 #boards.split .pboard{flex:1 1 0;min-height:0;min-width:0}
 #boards.split .pbody{min-height:0}
-.opp{flex:1 1 0;min-width:0;min-height:0;display:flex}
+/* An opponent's share of the top grows and shrinks smoothly; the board fades out as it narrows and the name tab fades in. */
+.opp{flex:1 1 0;min-width:0;min-height:0;display:flex;overflow:hidden;transition:flex-grow .34s cubic-bezier(.22,.8,.24,1),flex-basis .34s cubic-bezier(.22,.8,.24,1)}
 .opp.mini{flex:0 0 46px}
-.opp.mini>.pboard{display:none}
-.oppTab{display:none}
-.opp.mini>.oppTab{flex:1;display:flex;align-items:center;justify-content:center;gap:10px;writing-mode:vertical-rl;background:#141820cc;border:1px solid var(--line);border-radius:8px;cursor:pointer;font:600 14px Georgia,serif;white-space:nowrap;overflow:hidden;padding:8px 0}
+.opp>.pboard,.opp>.oppLife,.opp>.oppHand,.opp>.oppTab{transition:opacity .26s ease}
+.opp.mini>.pboard,.opp.mini>.oppLife,.opp.mini>.oppHand{opacity:0;pointer-events:none}
+.opp.mini>.pboard{min-width:260px}
+.opp>.oppTab{position:absolute;inset:0;z-index:4;opacity:0;pointer-events:none;display:flex;align-items:center;justify-content:center;gap:10px;writing-mode:vertical-rl;cursor:pointer;font:600 14px Georgia,serif;white-space:nowrap;overflow:hidden;padding:8px 0}
+.opp.mini>.oppTab{opacity:1;pointer-events:auto}
 .opp.mini>.oppTab:hover{border-color:var(--gold);color:var(--gold)}
-.opp.mini>.oppTab.turn{border-color:var(--gold)}
+.opp.mini>.oppTab.turn{color:var(--gold)}
 .opp.mini>.oppTab.out{opacity:.5}
 .oppTab .ol{font:700 13px system-ui,sans-serif;color:var(--green)}
 .oppTab .ol.low{color:var(--red)}
@@ -258,7 +261,6 @@ label{color:var(--dim)}
    from their far (top) edge and a round life total just inside it. Their header row returns with changes by hand. */
 .opp{position:relative}
 #boards.split.nohand .opp .phead{display:none}
-.opp.mini>.oppLife,.opp.mini>.oppHand{display:none}
 .oppHand{position:absolute;left:50%;top:0;transform:translateX(-50%);z-index:3;display:flex;justify-content:center;pointer-events:none;--cw:58px;height:30px}
 .oppHand .ci{margin-top:calc(var(--cw)*-1.4 + 30px);transform-origin:50% 0;cursor:default}
 .oppHand .ci+.ci{margin-left:calc(var(--ostep) - var(--cw))}
@@ -401,7 +403,6 @@ body.atkpick .opp,body.atkpick .opp .ci{cursor:crosshair}
 #boards.split .bfrow.land{border-top-color:#ffffff0d}
 .splitTop{gap:0;border-bottom:1px solid #ffffff24}
 .opp+.opp{border-left:1px solid #ffffff14}
-.opp.mini>.oppTab{background:none;border:0;border-radius:0}
 #tside{width:230px;flex:none;border-left:1px solid var(--line);background:#0b0d12;padding:8px;display:flex;flex-direction:column;gap:7px;min-height:0}
 #tside .turn{font:600 15px Georgia,serif;color:var(--gold)}
 #log{flex:1;overflow:auto;font-size:12px;color:var(--dim);border-top:1px solid var(--line);padding-top:6px;display:flex;flex-direction:column;gap:2px}
@@ -2233,9 +2234,12 @@ function splitFocus() {
 }
 function splitRender(boardHTML) {
   const me = G.viewHand, opps = G.players.map((_, i) => i).filter(i => i !== me), f = splitFocus();
-  $('#boards').innerHTML = `<div class="splitTop">${opps.map(i => { const pl = G.players[i]; return `<div class="opp ${f == null ? '' : f === i ? 'big' : 'mini'}" data-opp="${i}">` +
-    `<div class="oppTab ${i === G.active ? 'turn' : ''} ${pl.lost ? 'out' : ''}" title="Point here to see ${esc(pl.name)}'s board">${esc(pl.name)}${pl.bot ? ' 🤖' : ''}${i === G.active ? ' · TURN' : ''}<span class="ol ${pl.life <= 5 ? 'low' : ''}" data-life="${i}">${pl.lost ? 'OUT' : '♥ ' + pl.life}</span></div>` +
+  // drawn first the way it last looked, then moved to how it should be now, so a change of turn glides instead of jumping
+  const was = SPLIT.shown === undefined || !opps.includes(SPLIT.shown === null ? opps[0] : SPLIT.shown) || opps.length < 2 ? f : SPLIT.shown;
+  $('#boards').innerHTML = `<div class="splitTop">${opps.map(i => { const pl = G.players[i]; return `<div class="opp ${was == null ? '' : was === i ? 'big' : 'mini'}" data-opp="${i}">` +
+    `<div class="oppTab ${i === G.active ? 'turn' : ''} ${pl.lost ? 'out' : ''}" title="Point here to see ${esc(pl.name)}'s board">${esc(pl.name)}${pl.bot ? ' 🤖' : ''}${i === G.active ? ' · TURN' : ''}<span class="ol ${pl.life <= 5 ? 'low' : ''}">${pl.lost ? 'OUT' : '♥ ' + pl.life}</span></div>` +
     oppTopHTML(i) + boardHTML(pl, i) + `</div>`; }).join('')}</div><div class="splitBot">${G.players[me] ? myLifeHTML(me) + boardHTML(G.players[me], me) : ''}</div>`;
+  if (was !== f) { void $('#boards').offsetWidth; splitApply(); } else SPLIT.shown = f;
 }
 // Your own life at the bottom middle, with poison, commander damage and floating mana beside it only when there is any
 function myLifeHTML(me) {
@@ -2255,6 +2259,7 @@ function oppTopHTML(i) {
 function splitApply() {
   const f = splitFocus();
   for (const el of document.querySelectorAll('#boards.split .opp')) { const i = +el.dataset.opp; el.classList.toggle('big', f === i); el.classList.toggle('mini', f != null && f !== i); }
+  SPLIT.shown = f;
 }
 function splitHover(e) {
   if (!G || !$('#boards').classList.contains('split')) return;

@@ -5,13 +5,13 @@ window.addEventListener('load', () => setTimeout(async () => {
   const ok = (name, cond, extra = '') => out.push((cond ? 'PASS ' : 'FAIL ') + name + (extra !== '' ? ' :: ' + extra : ''));
   const wait = ms => new Promise(r => setTimeout(r, ms));
   try {
-    document.head.insertAdjacentHTML('beforeend', '<style>.ci{transition:none!important}</style>');
+    document.head.insertAdjacentHTML('beforeend', '<style>.ci,.opp,.opp>*{transition:none!important}</style>');
     const mk = (name, type, pt) => ({ id: 'tst-' + name.toLowerCase(), name, mana: '{1}', cmc: 1, type, text: '', pt: pt || '', loy: '', img: '', sm: '', back: '' });
     const forest = mk('Forest', 'Basic Land — Forest'), bear = mk('Bear', 'Creature — Bear', '2/2');
     Cards.add([forest, bear]);
     const entries = [{ card: forest, n: 30, cmdr: false }, { card: bear, n: 30, cmdr: false }];
     const game = n => { G = buildGame(['Mike', 'Ana', 'Bo', 'Cy', 'Di'].slice(0, n).map((name, i) => ({ name, bot: i > 0, entries })), 40, false); G.players.forEach((pl, p) => { const x = inst(bear, p); delete x.sick; pl.z.battlefield.push(x); }); SPLIT.hover = null; showTab('play'); render(); };
-    const W = el => el.getBoundingClientRect().width, opp = i => $(`#boards .opp[data-opp="${i}"]`), vis = el => !!el && el.getBoundingClientRect().width > 0 && getComputedStyle(el).display !== 'none';
+    const W = el => el.getBoundingClientRect().width, opp = i => $(`#boards .opp[data-opp="${i}"]`), vis = el => { if (!el || !(el.getBoundingClientRect().width > 0) || getComputedStyle(el).display === 'none') return false; for (let n = el; n && n.id !== 'boards'; n = n.parentElement) if (getComputedStyle(n).opacity === '0') return false; return true; };
     const over = el => el.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
 
     ok('the split table is the table style a new player gets', $('#tvKind').value === 'split' && [...$('#tvKind').options].map(o => o.value).join() === 'split,bf,pic');
@@ -121,6 +121,17 @@ window.addEventListener('load', () => setTimeout(async () => {
     $('#boards').dispatchEvent(new MouseEvent('mouseleave')); G.active = 0; G.players[1].life = 40; G.players[1].poison = 0; render(); await wait(50);
     ok('life-change effects find an opponent\'s total', (() => { const r = fxLifeRect(1); return !!r && r.width > 20 && r.top - ob1.top < 70; })());
     ok('their cards are still the right way up', getComputedStyle(opp(1).querySelector('.pboard .ci')).transform === 'none' && getComputedStyle(opp(1).querySelector('.pboard')).transform === 'none');
+
+
+    // --- the change of size is smooth ---
+    { const rules = [...document.styleSheets].flatMap(s => { try { return [...s.cssRules]; } catch (e) { return []; } });
+      const oppRule = rules.find(r => r.selectorText === '.opp' && /transition/.test(r.cssText));
+      ok('an opponent\'s share of the top glides to its new size instead of jumping', !!oppRule && /flex-grow/.test(oppRule.style.transition) && parseFloat((oppRule.style.transition.match(/([\d.]+)s/) || [])[1]) >= 0.25, oppRule && oppRule.style.transition);
+      ok('…the board fades out as it narrows and the name fades in', rules.some(r => /\.opp\s*>\s*\.pboard/.test(r.selectorText || '') && /opacity/.test(r.style.transition || '')) && getComputedStyle(opp(1).querySelector('.oppTab')).position === 'absolute');
+      game(4); await wait(50); G.active = 0; render(); G.active = 2; let before = null; const orig = splitApply; splitApply = function () { before = [1, 2, 3].map(i => opp(i).className.replace(/\s+/g, ' ').trim()).join('|'); return orig.apply(this, arguments); };
+      render(); splitApply = orig; await wait(50);
+      ok('a change of turn is drawn first as it was, then moved, so it glides too', before === 'opp|opp|opp' && opp(2).classList.contains('big') && opp(1).classList.contains('mini'), before);
+      G.active = 0; render(); await wait(50); }
 
     // --- one button on the table; the rest is in the game menu; tabs are put away during a match ---
     game(3); await wait(100);
