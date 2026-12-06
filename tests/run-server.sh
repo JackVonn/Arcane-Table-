@@ -9,7 +9,7 @@ WORK=$(cygpath -m "${TEMP:-/tmp}")/arcane-table-tests
 T="$HERE/${1:-tests9.js}"; PORT=8799
 mkdir -p "$WORK" && cd "$WORK" || exit 1
 awk -v t="$T" '
-/^<script>$/ && !d { print "<script>window.__errs=[];addEventListener(\"error\",e=>__errs.push(e.message+\" @\"+e.lineno));addEventListener(\"unhandledrejection\",e=>__errs.push(\"rejection: \"+(e.reason&&(e.reason.stack||e.reason.message))));</script>"; d=1 }
+/^<script>$/ && !d { print "<script>addEventListener(\"DOMContentLoaded\",function(){var c=document.getElementById(\"autoStep\");if(c&&!window.__autoStep)c.checked=false;});window.__errs=[];addEventListener(\"error\",e=>__errs.push(e.message+\" @\"+e.lineno));addEventListener(\"unhandledrejection\",e=>__errs.push(\"rejection: \"+(e.reason&&(e.reason.stack||e.reason.message))));</script>"; d=1 }
 /^<\/body>/ { print "<script>"; while ((getline l < t) > 0) print l; print "</script>" }
 { print }' "$ROOT/arcane-table.html" > "$ROOT/zz-test-page.html"
 powershell -NoProfile -ExecutionPolicy Bypass -File "$(cygpath -w "$ROOT/server.ps1")" -Port $PORT > "$WORK/server.log" 2>&1 &

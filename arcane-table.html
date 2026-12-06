@@ -210,7 +210,9 @@ label{color:var(--dim)}
 .opp.mini>.oppTab.out{opacity:.5}
 .oppTab .ol{font:700 13px system-ui,sans-serif;color:var(--green)}
 .oppTab .ol.low{color:var(--red)}
-#boards.split{--cwO:calc(var(--cw)*.8);--cwP:calc(var(--cw)*.46)}
+#boards.split{--cwM:calc(var(--cw)*1.25);--cwO:calc(var(--cw)*.88);--cwQ:calc(var(--cw)*.8);--cwP:calc(var(--cw)*.5)}
+#boards.split .splitBot .pboard{--cw:var(--cwM)}
+#handbar.noanim .ci{transition:none!important}
 .splitTop{flex:9 1 0}
 .splitBot{flex:11 1 0}
 #boards.split .pbody{overflow:hidden}
@@ -258,6 +260,19 @@ label{color:var(--dim)}
 .oppLife.turn .on{color:var(--gold)}
 .oppLife .mp{font-weight:700;color:#b5f08a;background:#000a;border-radius:10px;padding:1px 8px}
 .oppLife .cmddmg{background:#000a;border-radius:10px;padding:1px 8px;font-size:12px}
+/* Lands and mana rocks of the same name are kept in a pile, untapped and tapped ones apart */
+.lstack{display:flex;position:relative;flex:none}
+.lstack>.ci+.ci{margin-left:calc(var(--cw)*-.78)}
+.lstack>.ci.tapped+.ci.tapped{margin-left:calc(var(--cw)*-.72)}
+.lstack .lcount{position:absolute;right:2px;top:2px;background:#000d;color:#fff;border:1px solid #fff5;border-radius:9px;font-size:11px;font-weight:700;padding:0 5px;pointer-events:none;z-index:3}
+/* Library, graveyard, exile and command zone sit in your lower-left corner beside the hand (the hand goes over them);
+   an opponent's are in the matching corner of their side: the upper right. */
+#boards.split .splitBot .piles{position:absolute;left:6px;bottom:6px;z-index:2;--cw:var(--cwQ);padding:0;gap:4px;display:flex}
+#boards.split .opp .piles,#boards.split .opp.big .piles{position:absolute;right:6px;top:4px;z-index:2;--cw:var(--cwP);padding:0;gap:3px;display:flex}
+#boards.split .opp .pile .pl{font-size:9px;max-width:calc(var(--cw) + 8px)}
+#boards.split .opp .pbody{flex-direction:row}
+#boards.split .splitBot .bfrow.land{padding-left:calc((var(--cwQ) + 12px)*4 + 10px)}
+#boards.split .opp .bfrow.land{padding-right:calc((var(--cwP) + 11px)*4 + 10px)}
 #boards.tv{overflow:hidden;flex-direction:row}
 #boards.tv .pboard{flex:1 1 0;min-width:0;min-height:0}
 #boards.tv .pbody{flex-direction:column}
@@ -356,7 +371,10 @@ label{color:var(--dim)}
    until the mouse is on it. The table underneath keeps a strip free for that peek. */
 #handbar{position:absolute;left:0;right:0;bottom:0;z-index:7;padding:6px 8px 4px;display:flex;gap:10px;align-items:flex-start;min-height:190px;box-sizing:border-box;
   background:linear-gradient(to bottom,#0b0d1200 0,#0b0d12cc 34px,#0b0d12f2 70px);transform:translateY(calc(100% - var(--peek)));transition:transform .18s ease-out;--peek:52px}
-#handbar:hover,#handbar:focus-within,#handbar.open{transform:none}
+#handbar:focus-within,#handbar.open{transform:none}
+.ci.atksel{outline:3px solid var(--red);outline-offset:2px;box-shadow:0 0 18px 6px #ff5a4daa}
+body.atkpick .oppLife .lv,body.atkpick .oppTab,body.atkpick .wlife{box-shadow:0 0 0 3px #ff5a4d,0 0 18px 6px #ff5a4d88;cursor:crosshair}
+body.atkpick .opp,body.atkpick .opp .ci{cursor:crosshair}
 #tmain{--peek:52px}
 #boards{padding-bottom:calc(var(--peek) + 4px)}
 #boards.nohand .phead .bh{display:none}
@@ -520,6 +538,7 @@ label{color:var(--dim)}
       <label><input type="checkbox" id="autoUD" checked> Auto untap + draw</label>
       <label title="Normally the game walks through your upkeep and draw steps by itself. Tick this to stop there, so you can cast instants or use abilities before your main phase."><input type="checkbox" id="stopUD"> Stop at upkeep + draw</label>
       <label title="When something is on the stack and you have nothing you could respond with, you pass by yourself. Untick to always be asked."><input type="checkbox" id="autoPass" checked> Auto-pass when I can't respond</label>
+      <label title="Like Arena: when it is your turn and there is nothing you could play, use or attack with, the game goes on to the next step by itself. The same when you are attacked and have nothing to block with."><input type="checkbox" id="autoStep" checked> Skip steps where I can't do anything</label>
       <label title="A soft chime when it becomes your turn or you get priority, when a chat message arrives and when someone joins the room."><input type="checkbox" id="soundOn" checked> Sounds</label>
       <label title="Online rooms, like Arena: there is no fixed turn clock. A player who takes a long time on a decision gets the rope, a burning fuse across the screen. When it burns out one of their timeouts is used and the rope starts again; with no timeouts left the game moves on for them. Everyone starts with one timeout and earns another every third turn, up to three. The host's screen keeps the time."><input type="checkbox" id="turnTimer" checked> Arena timer (online: rope + timeouts)</label>
       <label title="Off: permanents only tap, get counters or move by casting, attacking and using abilities, like Arena. Tick it when a card says to do something the game can't do by itself; right-click menus then offer Tap / untap, counters and moving cards, and each use is written in the log as BY HAND."><input type="checkbox" id="byHand"> Allow changes by hand</label>
@@ -1829,7 +1848,10 @@ function render() {
   $('#setup').style.display = 'none'; $('#table').style.display = 'flex';
   const boardHTML = (pl, i) => {
     const bf = pl.z.battlefield;
-    const lands = bf.filter(x => !x.faceDown && /\bLand\b/.test(x.card.type.split(' // ')[0]) && !/Creature/.test(x.card.type));
+    // lands, and mana rocks (artifacts that are not creatures and make mana), go in the back row, piled up by name
+    const isBack = x => { if (x.faceDown) return false; const t = x.card.type.split(' // ')[0]; return (/\bLand\b/.test(t) && !/Creature/.test(x.card.type)) || (/\bArtifact\b/.test(t) && !isCreature(x) && x.att == null && manaAbilities(x.card).length > 0); };
+    const lands = bf.filter(isBack);
+    const piled = (() => { const gs = new Map(); for (const x of lands) { const k = x.card.name + (x.tapped ? '|t' : '|u'); if (!gs.has(k)) gs.set(k, []); gs.get(k).push(x); } return [...gs.values()].map(g => g.length > 1 ? `<div class="lstack" title="${g.length} × ${esc(g[0].card.name)}${g[0].tapped ? ' (tapped)' : ''}">${g.map(x => ciHTML(x, false, i)).join('')}<span class="lcount">×${g.length}</span></div>` : ciHTML(g[0], false, i)).join(''); })();
     const other = bf.filter(x => !lands.includes(x));
     return `<div class="pboard ${i === G.active ? 'active' : ''}" data-p="${i}">
       <div class="phead">${avOf(pl) ? avHTML(avOf(pl), 24) + ' ' : ''}${presenceDot(pl.cid)}<b>${esc(pl.name)}</b>${i === G.active ? '<span class="tag">TURN</span>' : ''}${pl.bot ? '<span class="tag" style="background:var(--accent)">BOT</span>' : ''}${pl.lost ? '<span class="tag" style="background:var(--red);color:#fff">OUT</span>' : ''}
@@ -1844,7 +1866,7 @@ function render() {
         ${cmdDmgHTML(pl)}
       </div>
       <div class="pbody">
-        <div class="bf drop" data-zone="battlefield"><div class="bfrow">${other.map(x => ciHTML(x, false, i)).join('')}</div><div class="bfrow land">${lands.map(x => ciHTML(x, false, i)).join('')}</div></div>
+        <div class="bf drop" data-zone="battlefield"><div class="bfrow">${other.map(x => ciHTML(x, false, i)).join('')}</div><div class="bfrow land">${piled}</div></div>
         <div class="piles">${pileHTML(pl, 'library')}${pileHTML(pl, 'graveyard')}${pileHTML(pl, 'exile')}${pileHTML(pl, 'command')}</div>
       </div></div>`;
   };
@@ -1864,14 +1886,14 @@ function render() {
   // The hand is only the cards. Whose hand it is, hiding it and looking at another player's are in the game menu (☰).
   if (G.online) {
     const me = NET ? NET.me : -1;
-    $('#handbar').innerHTML = me >= 0 ? `<div class="hand fan arc drop" data-zone="hand" data-p="${me}">${handHTML(hp, G.viewHand)}</div>` : '';
+    setHand(me >= 0 ? `<div class="hand fan arc drop" data-zone="hand" data-p="${me}">${handHTML(hp, G.viewHand)}</div>` : '');
     $('#handTools').innerHTML = me >= 0
       ? `<div data-p="${me}"><b>Your hand (${hp.z.hand.length})</b><br><span class="dim" style="font-size:12px">Room ${esc(NET.room)} · ${G.active === me ? '<span style="color:var(--gold)">your turn</span>' : esc(G.players[G.active].name) + '\'s turn'}</span><br><span class="dim" style="font-size:11px">${netStatus()}</span></div>`
       : `<b>Watching room ${esc(NET ? NET.room : '')}</b><br><span class="dim" style="font-size:11px">${netStatus()} · hands are hidden</span>`;
   } else {
-    $('#handbar').innerHTML = G.revealed
+    setHand(G.revealed
       ? `<div class="hand fan arc drop" data-zone="hand" data-p="${G.viewHand}">${handHTML(hp, G.viewHand)}</div>`
-      : `<div class="hand" data-p="${G.viewHand}" style="align-items:center;justify-content:center"><button class="primary" data-act="reveal">Show ${esc(hp.name)}'s hand</button><span class="dim" style="margin-left:10px">(${esc(hp.name)} only — others look away)</span></div>`;
+      : `<div class="hand" data-p="${G.viewHand}" style="align-items:center;justify-content:center"><button class="primary" data-act="reveal">Show ${esc(hp.name)}'s hand</button><span class="dim" style="margin-left:10px">(${esc(hp.name)} only — others look away)</span></div>`);
     const others = G.players.map((p, i) => i === G.viewHand ? '' : `<button data-act="viewhand" data-i="${i}">${esc(p.name)}</button>`).join('');
     $('#handTools').innerHTML = `<div data-p="${G.viewHand}"><b>${esc(hp.name)}'s hand (${hp.z.hand.length})</b> ${G.revealed ? '<button data-act="hide">Hide hand</button>' : ''}${others ? `<div class="row" style="margin-top:4px"><span class="dim" style="font-size:12px">Show the hand of</span>${others}</div>` : ''}</div>`;
   }
@@ -1886,6 +1908,13 @@ function render() {
 }
 // Fits every fanned row of cards to its width: the fewer the cards, the less they overlap (none at all when they fit).
 // One card's width is kept free so the card under the mouse can show in full.
+// The hand is only redrawn when it has changed, so it does not twitch each time the game moves on a step;
+// and when it is redrawn, the cards are put straight into place instead of sliding there.
+function setHand(html) {
+  const hb = $('#handbar'); if (hb.__html === html && hb.firstChild) return;
+  hb.__html = html; hb.classList.add('noanim'); hb.innerHTML = html;
+  requestAnimationFrame(() => requestAnimationFrame(() => hb.classList.remove('noanim')));
+}
 function fanRows() {
   for (const row of document.querySelectorAll('.fan')) {
     const cards = [...row.children].filter(el => el.classList.contains('ci')), n = cards.length;
@@ -1904,6 +1933,20 @@ function fanRows() {
   }
 }
 addEventListener('resize', () => { try { fanRows(); } catch (e) { } });
+// The hand comes up when the mouse is near the bottom of the table, over the width of the hand, and stays up
+// for as long as the mouse is in the taller zone around it. That keeps it from twitching at the edge.
+function handRange(e) {
+  const hb = $('#handbar'), tm = $('#tmain'); if (!hb || !tm || !G) return;
+  const hand = hb.querySelector('.hand'); if (!hand) { hb.classList.remove('open'); return; }
+  const t = tm.getBoundingClientRect(), cards = [...hand.querySelectorAll('.ci')];
+  const left = cards.length ? Math.min(...cards.map(c => c.getBoundingClientRect().left)) - 50 : t.left, right = cards.length ? Math.max(...cards.map(c => c.getBoundingClientRect().right)) + 50 : t.right;
+  const open = hb.classList.contains('open'), peek = parseFloat(getComputedStyle(hb).getPropertyValue('--peek')) || 72;
+  const inX = e.clientX >= left && e.clientX <= right, fromBottom = t.bottom - e.clientY;
+  const want = e.clientY <= t.bottom + 4 && inX && fromBottom <= (open ? hb.offsetHeight + 36 : peek + 8);
+  if (want !== open) hb.classList.toggle('open', want);
+}
+document.addEventListener('mousemove', e => { try { handRange(e); } catch (err) { } });
+document.addEventListener('mouseleave', () => { const hb = $('#handbar'); if (hb) hb.classList.remove('open'); });
 $('#sideBtn').onclick = () => $('#tside').classList.toggle('open');
 $('#sideX').onclick = () => $('#tside').classList.remove('open');
 document.addEventListener('keydown', e => { if (e.key === 'Escape') $('#tside').classList.remove('open'); });
@@ -2299,7 +2342,7 @@ async function doAct(act, p, el, ev) {
     case 'endturn': endTurn(); break;
     case 'nextphase': nextPhase(); break;
     case 'atkmenu': atkPick = true; break;
-    case 'atkcancel': atkPick = false; break;
+    case 'atkcancel': atkPick = false; atkSel = null; break;
     case 'atkpick': {
       atkPick = false; atkTarget = /^pw:/.test(el.dataset.i) ? el.dataset.i : +el.dataset.i;      // a player's seat, or "pw:<uid>" for a planeswalker
       const able = G.players[G.active].z.battlefield.filter(x => canAttackNow(x, G.active));
@@ -2517,7 +2560,7 @@ function endCombat() {
     n += before - pl.z.battlefield.length;
     pl.z.battlefield.forEach(x => { delete x.atk; delete x.atkP; delete x.atkTapped; delete x.blk; });
   }
-  selBlk = null; atkPick = false; atkTarget = null;
+  selBlk = null; atkPick = false; atkTarget = null; atkSel = null;
   if (n) log(`End of combat: ${n} myriad token${n > 1 ? 's' : ''} exiled`);
 }
 
@@ -2558,7 +2601,7 @@ $('#play').addEventListener('click', async e => {
         return notYours(f.p);
       }
       if (G.rules && !x.faceDown) {
-        if (phase() === 'attack' && f.p === G.active && isCreature(x)) return toggleAttack(x, f.p);
+        if (phase() === 'attack' && f.p === G.active && isCreature(x)) return attackClick(x, f.p);
         if (phase() === 'block' && (x.atkP != null || (f.p !== G.active && isCreature(x)))) return clickBlock(f);
         if (!x.tapped && manaAbilities(x.card).length) return tapForMana(x, f.p);
         // a tapped permanent stays tapped until its controller's untap step: no clicking lands back up for more mana
@@ -5156,6 +5199,7 @@ async function priorityTick() {
   const stk = stackItems();
   if (!stk.length) {
     const ph = phase();
+    autoStepTick();
     if ((ph === 'upkeep' || ph === 'draw') && seatMine(G.active) && !G.players[G.active].lost && !($('#stopUD').checked && canControl(G.active))) {
       nextPhase(); if (phase() === 'draw' && !stackItems().length) nextPhase();
     }
@@ -5757,17 +5801,83 @@ function renderRulesUI() {
 }
 function attackBoxHTML() {
   const p = G.active, pl = G.players[p];
-  if (phase() !== 'attack' || !pl || pl.bot || (G.online && (!NET || NET.me !== p))) { atkPick = false; return ''; }
-  const opp = attackTargets(p);
-  const pws = []; opp.forEach(i => G.players[i].z.battlefield.forEach(x => { if (!x.faceDown && x.counters.loyalty != null && !isCreature(x)) pws.push({ x, i }); }));
-  if (!(opp.includes(atkTarget) || pwTarget(atkTarget))) atkTarget = null;
-  if (atkPick) return '<b style="font-size:12px">Attack who?</b>' +
-    opp.map(i => `<button data-act="atkpick" data-i="${i}" style="text-align:left">⚔ ${esc(G.players[i].name)} <span class="dim">(${G.players[i].life} life)</span></button>`).join('') +
-    pws.map(w => `<button data-act="atkpick" data-i="pw:${w.x.uid}" style="text-align:left">⚔ ${esc(w.x.card.name)} <span class="dim">(${esc(G.players[w.i].name)}'s planeswalker, ◆${w.x.counters.loyalty})</span></button>`).join('') +
-    '<button data-act="atkcancel">Cancel</button>';
-  const tname = atkTarget == null ? '' : pwTarget(atkTarget) ? pwTarget(atkTarget).x.card.name : G.players[atkTarget].name;
-  return `<button class="primary" data-act="atkmenu" ${opp.length ? '' : 'disabled'}>⚔ Attack…</button>` +
-    (atkTarget != null ? `<span style="font-size:12px;color:var(--gold)">Attacking ${esc(tname)}: click your creatures to send them in.</span>` : '');
+  if (phase() !== 'attack' || !pl || pl.bot || (G.online && (!NET || NET.me !== p))) { atkPick = false; atkSel = null; return ''; }
+  const f = atkSel != null ? findInst(atkSel) : null;
+  if (!f || f.zone !== 'battlefield' || f.x.atkP != null) atkSel = null;
+  if (atkSel != null) return `<span style="font-size:12px;color:var(--gold)">${esc(f.x.card.name)} attacks… click the player or planeswalker.</span><button data-act="atkcancel">Cancel</button>`;
+  return pl.z.battlefield.some(x => canAttackNow(x, p)) || attackers().length ? '<span class="dim" style="font-size:12px">Click a creature, then who it attacks.</span>' : '';
+}
+// The attack step: click your creature, then the player or planeswalker it attacks. With only one thing to attack, the creature goes straight in.
+let atkSel = null;
+const attackChoices = p => { const out = attackTargets(p).map(i => i); for (const i of attackTargets(p)) for (const x of G.players[i].z.battlefield) if (!x.faceDown && x.counters.loyalty != null && !isCreature(x)) out.push('pw:' + x.uid); return out; };
+function attackClick(x, p) {
+  if (x.atkP != null) { atkSel = null; return toggleAttack(x, p); }            // already attacking: take it back
+  const ch = attackChoices(p);
+  if (atkTarget != null && ch.includes(atkTarget)) return toggleAttack(x, p, atkTarget);
+  if (ch.length <= 1 || !canAttackNow(x, p)) { atkSel = null; return toggleAttack(x, p, ch[0]); }      // one choice, or it can't attack (the reason is shown)
+  atkSel = atkSel === x.uid ? null : x.uid;
+  render();
+}
+// What was clicked while choosing who to attack: a player's seat number, "pw:<uid>", or null
+function attackTargetAt(el, p) {
+  const ci = el.closest && el.closest('.ci[data-uid]'), f = ci ? findInst(+ci.dataset.uid) : null;
+  if (f && f.zone === 'battlefield' && f.p !== p && !f.x.faceDown && f.x.counters.loyalty != null && !isCreature(f.x)) return 'pw:' + f.x.uid;
+  const holder = el.closest && (el.closest('[data-opp]') || el.closest('.pboard[data-p]') || el.closest('.oppLife[data-p]') || el.closest('[data-life]'));
+  if (!holder) return null;
+  const seat = holder.dataset.opp != null ? +holder.dataset.opp : holder.dataset.p != null ? +holder.dataset.p : +holder.dataset.life;
+  return attackTargets(p).includes(seat) ? seat : null;
+}
+document.addEventListener('click', e => {
+  if (atkSel == null || !G || phase() !== 'attack') return;
+  const f = findInst(atkSel); if (!f || f.zone !== 'battlefield') { atkSel = null; return; }
+  if (e.target.closest && (e.target.closest('#goBox') || e.target.closest('#tside') || e.target.closest('#overlay') || e.target.closest('#ctx'))) return;
+  const own = e.target.closest && e.target.closest('.ci[data-uid]'), of = own ? findInst(+own.dataset.uid) : null;
+  if (of && of.p === f.p) return;                               // another of my creatures: the usual click picks that one instead
+  const to = attackTargetAt(e.target, f.p);
+  e.stopPropagation(); e.preventDefault();
+  atkSel = null;
+  if (to != null) toggleAttack(f.x, f.p, to); else render();    // a click on nothing in particular lets go of the creature
+}, true);
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && atkSel != null) { atkSel = null; if (G) render(); } });
+// After every redraw: mark the creature that is waiting for its target, and light up what it may attack
+function atkMark() {
+  const on = G && atkSel != null && phase() === 'attack';
+  document.body.classList.toggle('atkpick', !!on);
+  for (const el of document.querySelectorAll('#table .ci.atksel')) el.classList.remove('atksel');
+  if (on) { const el = document.querySelector(`#table .ci[data-uid="${atkSel}"]`); if (el) el.classList.add('atksel'); }
+}
+/* ---------- Auto-pass through steps where there is nothing you could do (like Arena) ---------- */
+function canDoSomething(p) {
+  const pl = G.players[p];
+  for (const [zone, list] of [['hand', pl.z.hand], ['command', pl.z.command], ['exile', pl.z.exile.filter(x => mayPlay(x, p))]]) for (const x of list) {
+    try { if (playableNow(x, p, zone)) return true; } catch (e) { return true; }
+    if (zone === 'hand' && abilitiesOf(x.card).some(a => a.zone === 'hand')) return true;
+  }
+  try { const tc = topCard(p); if (tc && tc.play && playableNow(tc.x, p, 'library')) return true; } catch (e) { return true; }
+  if (pl.z.battlefield.some(x => { try { return usableNow(x, p); } catch (e) { return true; } })) return true;
+  return pl.z.graveyard.some(x => flashbackCost(x.card) || abilitiesOf(x.card).some(a => a.zone === 'graveyard') || (/\bLand\b/.test(x.card.type || '') && gyLands(p)));
+}
+const AS = { key: '', at: 0 };
+function autoStepTick() {
+  if (!$('#autoStep') || !$('#autoStep').checked || !G || G.over || mullPending() || atkSel != null || stackItems().length) return;
+  const p = G.active, pl = G.players[p], ph = phase(); if (!pl || pl.lost) return;
+  let idle = false;
+  if (pl.bot) {                                               // a bot is attacking people who have nothing to block with
+    if (!botDriver() || ph !== 'block' || !humansDefending()) return;
+    idle = !attackers().some(a => { const d = G.players[a.x.atkP]; return d && !d.bot && !d.lost && d.z.battlefield.some(y => isCreature(y) && !y.tapped && !y.faceDown); });
+  } else {
+    if (!canControl(p)) return;
+    if (ph === 'main1' || ph === 'main2') idle = !canDoSomething(p);
+    else if (ph === 'attack') idle = !attackers().length && !pl.z.battlefield.some(x => canAttackNow(x, p));
+    else if (ph === 'block') idle = !humansDefending() && !assigning;
+    else if (ph === 'damage') idle = true;
+    else if (ph === 'end') idle = pl.z.hand.length <= 7 || pl.z.battlefield.some(x => hasText(x, /no maximum hand size/i));
+  }
+  const key = `${G.gid}|${G.turn}|${p}|${ph}|${G.seq || 0}`;
+  if (!idle) { AS.key = ''; return; }
+  if (AS.key !== key) { AS.key = key; AS.at = Date.now(); return; }
+  if (Date.now() - AS.at < 900) return;                       // a moment to see what happened
+  AS.key = ''; nextPhase();
 }
 
 /* ---------- Bots that cast spells ---------- */
@@ -6370,9 +6480,14 @@ function drawArrows() {
       const from = fxRect(`#table [data-stk="${f.x.uid}"]`), tg = f.x.tg || (f.x.abil && f.x.abil.tg) || [];
       for (const t of tg) { const a = mid(from), b = mid(tgRect(t)); if (a && b) lines.push([a, b, '#ffd166']); }
     }
-    for (const a of attackers()) {
-      const from = fxCardRect(a.x.uid), to = a.x.atkPW != null ? fxCardRect(a.x.atkPW) : fxLifeRect(a.x.atkP);
-      const p1 = mid(from), p2 = mid(to); if (p1 && p2) lines.push([p1, p2, '#ff5a4d']);
+    // one arrow for each group of attackers going at the same player or planeswalker, from the middle of the group
+    const groups = new Map();
+    for (const a of attackers()) { const k = a.p + '>' + (a.x.atkPW != null ? 'pw' + a.x.atkPW : 'p' + a.x.atkP); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(a); }
+    for (const g of groups.values()) {
+      const rs = g.map(a => fxCardRect(a.x.uid)).filter(Boolean), to = g[0].x.atkPW != null ? fxCardRect(g[0].x.atkPW) : fxLifeRect(g[0].x.atkP);
+      if (!rs.length || !to) continue;
+      const l = Math.min(...rs.map(r => r.left)), r = Math.max(...rs.map(r => r.right)), t = Math.min(...rs.map(r => r.top)), b = Math.max(...rs.map(r => r.bottom));
+      lines.push([[(l + r) / 2, (t + b) / 2], mid(to), '#ff5a4d']);
     }
     G.players.forEach(pl => pl.z.battlefield.forEach(b => { if (b.blk == null) return; const p1 = mid(fxCardRect(b.uid)), p2 = mid(fxCardRect(b.blk)); if (p1 && p2) lines.push([p1, p2, '#5aa9ff']); }));
   }
@@ -6628,7 +6743,7 @@ const renderPlain = withBonusCache(render);
 botAttack = withBonusCache(botAttack); botBlocks = withBonusCache(botBlocks);
 render = function () {
   const r = renderPlain.apply(this, arguments);
-  for (const fn of [matchTabs, fanRows, fxPlay, chatRender, chatBubbles, hintPlayable, drawArrows, endCard, turnNudge]) { try { fn(); } catch (e) { console.warn(e); } }
+  for (const fn of [matchTabs, fanRows, atkMark, fxPlay, chatRender, chatBubbles, hintPlayable, drawArrows, endCard, turnNudge]) { try { fn(); } catch (e) { console.warn(e); } }
   if (G && G.mull && mullPending()) Promise.resolve().then(mullCheck).catch(e => console.warn(e));
   return r;
 };

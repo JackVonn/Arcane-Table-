@@ -17,7 +17,7 @@ JS
   cat "$HERE/scan.js"
 } > scan-top-all.js
 awk -v t="$WORK/scan-top-all.js" '
-/^<script>$/ && !d { print "<script>window.__errs=[];addEventListener(\"error\",e=>__errs.push(e.message+\" @\"+e.lineno));</script>"; d=1 }
+/^<script>$/ && !d { print "<script>addEventListener(\"DOMContentLoaded\",function(){var c=document.getElementById(\"autoStep\");if(c&&!window.__autoStep)c.checked=false;});window.__errs=[];addEventListener(\"error\",e=>__errs.push(e.message+\" @\"+e.lineno));</script>"; d=1 }
 /^<\/body>/ { print "<script>"; while ((getline l < t) > 0) print l; print "</script>" }
 { print }' "$HERE/../arcane-table.html" > scan-top.html
 EDGE="/c/Program Files (x86)/Microsoft/Edge/Application/msedge.exe"

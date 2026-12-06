@@ -55,7 +55,7 @@ window.addEventListener('load', () => setTimeout(async () => {
     hb.classList.add('open');
     ok('…and it comes all the way up when it is opened', shift() === 0);
     hb.classList.remove('open');
-    ok('…the same happens when the mouse is on it', [...document.styleSheets].flatMap(s => { try { return [...s.cssRules]; } catch (e) { return []; } }).some(r => /#handbar:hover/.test(r.selectorText || '') && /transform:\s*none/.test(r.cssText)));
+    ok('…which is what happens while the mouse is near it', typeof handRange === 'function' && [...document.styleSheets].flatMap(s => { try { return [...s.cssRules]; } catch (e) { return []; } }).some(r => (r.selectorText || '').includes('#handbar.open') && r.cssText.includes('transform: none')));
     ok('the battlefield runs all the way down, under the hand', parseFloat(getComputedStyle($('#boards')).paddingBottom) <= 6 && Math.abs($('#boards .splitBot').getBoundingClientRect().bottom - $('#tmain').getBoundingClientRect().bottom) < 8, getComputedStyle($('#boards')).paddingBottom);
     const pb = getComputedStyle($('#boards .splitBot .pboard')), ob = getComputedStyle(opp(1).querySelector('.pboard'));
     ok('the boards are one table, not separate boxes: no borders, no gaps', pb.borderTopWidth === '0px' && ob.borderTopWidth === '0px' && pb.borderRadius === '0px' && getComputedStyle($('#boards')).gap.startsWith('0') && getComputedStyle($('#boards .pile')).borderTopColor.replace(/\s/g, '') === 'rgba(0,0,0,0)', `${pb.borderTopWidth} ${getComputedStyle($('#boards')).gap} ${getComputedStyle($('#boards .pile')).borderTopColor}`);
@@ -102,13 +102,13 @@ window.addEventListener('load', () => setTimeout(async () => {
 
     // --- an opponent's board is yours turned around (cards still upright) ---
     game(3); await wait(100);
-    for (let k = 0; k < 2; k++) for (const p of [0, 1]) { const x = inst(forest, p); G.players[p].z.battlefield.push(x); }
+    for (let k = 0; k < 2; k++) for (const p of [0, 1]) { const x = inst(k ? forest : bear, p); G.players[p].z.battlefield.push(x); }
     render(); await wait(50);
     const top1 = sel => opp(1).querySelector(sel).getBoundingClientRect(), mine1 = sel => $('#boards .splitBot ' + sel).getBoundingClientRect();
     ok('my lands are at the back (below my creatures); an opponent\'s lands are at their back (above their creatures)', mine1('.bfrow.land').top > mine1('.bfrow:not(.land)').top && top1('.bfrow.land').top < top1('.bfrow:not(.land)').top, `${top1('.bfrow.land').top} ${top1('.bfrow:not(.land)').top}`);
-    ok('my piles are on my right; theirs are on the other side', mine1('.piles').left > mine1('.bf').left && top1('.piles').left < top1('.bf').left);
-    const oc = [...opp(1).querySelectorAll('.bfrow.land .ci')].map(c => c.getBoundingClientRect().left), mc2 = [...document.querySelectorAll('#boards .splitBot .bfrow.land .ci')].map(c => c.getBoundingClientRect().left);
-    ok('my rows fill from the left; theirs fill from the right', mc2[1] > mc2[0] && oc[1] < oc[0] && top1('.bfrow.land').right - (oc[0] + 40) < top1('.bfrow.land').width / 2, `${mc2.join()} | ${oc.join()}`);
+    ok('my piles are in my lower left corner; theirs in their upper right', mine1('.piles').left - $('#tmain').getBoundingClientRect().left < 14 && opp(1).getBoundingClientRect().right - top1('.piles').right < 14);
+    const oc = [...opp(1).querySelectorAll('.bfrow:not(.land) .ci')].map(c => c.getBoundingClientRect().left), mc2 = [...document.querySelectorAll('#boards .splitBot .bfrow:not(.land) .ci')].map(c => c.getBoundingClientRect().left);
+    ok('my rows fill from the left; theirs fill from the right', mc2[1] > mc2[0] && oc[1] < oc[0] && top1('.bfrow:not(.land)').right - (oc[0] + 40) < top1('.bfrow:not(.land)').width / 2, `${mc2.join()} | ${oc.join()}`);
     const ol1 = top1('.oppLife .lv'), ob1 = opp(1).getBoundingClientRect();
     ok('their life is at their far edge, in the middle, as mine is at my edge', ol1.top - ob1.top < 60 && ol1.top - ob1.top > 20 && Math.abs((top1('.oppLife').left + top1('.oppLife').right) / 2 - (ob1.left + ob1.width / 2)) < 6, `${Math.round(ol1.top - ob1.top)} from the top`);
     const backs = i => [...opp(i).querySelectorAll('.oppHand .ci')], rotOf = el => { const m = new DOMMatrix(getComputedStyle(el).transform); return Math.atan2(m.b, m.a) * 180 / Math.PI; };
@@ -131,7 +131,7 @@ window.addEventListener('load', () => setTimeout(async () => {
     ok('…with the turn and step in small print above it', /Turn 1 · Mike · Main 1/.test($('#goCap').textContent), $('#goCap').textContent);
     nb.click(); await wait(200);
     ok('pressing it goes to the next step, and its words change', phase() === 'attack' && /No attack|Attack/.test(nb.textContent), `${phase()} ${nb.textContent}`);
-    ok('choosing who to attack appears by the button when it is needed', go.contains($('#atkBox')) && !!$('#atkBox [data-act="atkmenu"]'));
+    ok('choosing who to attack appears by the button when it is needed', go.contains($('#atkBox')) && /Click a creature, then who it attacks/.test($('#atkBox').textContent));
     G.phase = 'main1'; render();
     $('#sideBtn').click(); await wait(50);
     ok('the ☰ button opens the game menu with everything else', side.classList.contains('open') && offX() === 0 && ['#rulesOn', '#byHand', '#tvKind', '#log', '[data-act="quit"]', '[data-act="endturn"]', '#phases'].every(s => side.querySelector(s)));

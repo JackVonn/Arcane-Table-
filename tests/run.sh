@@ -8,7 +8,7 @@ T="$HERE/${1:-tests2.js}"; MS="${2:-90000}"
 mkdir -p "$WORK" && cd "$WORK" || exit 1
 NOIDB=$(grep -c "@memory-storage" "$T")
 awk -v t="$T" -v noidb="$NOIDB" '
-/^<script>$/ && !d { print "<script>window.__errs=[];addEventListener(\"error\",e=>__errs.push(e.message+\" @\"+e.lineno));addEventListener(\"unhandledrejection\",e=>__errs.push(\"rejection: \"+(e.reason&&(e.reason.stack||e.reason.message))));</script>"; if (noidb+0 > 0) print "<script>Object.defineProperty(window,\"indexedDB\",{get(){throw new Error(\"switched off for this test\")}});</script>"; d=1 }
+/^<script>$/ && !d { print "<script>addEventListener(\"DOMContentLoaded\",function(){var c=document.getElementById(\"autoStep\");if(c&&!window.__autoStep)c.checked=false;});window.__errs=[];addEventListener(\"error\",e=>__errs.push(e.message+\" @\"+e.lineno));addEventListener(\"unhandledrejection\",e=>__errs.push(\"rejection: \"+(e.reason&&(e.reason.stack||e.reason.message))));</script>"; if (noidb+0 > 0) print "<script>Object.defineProperty(window,\"indexedDB\",{get(){throw new Error(\"switched off for this test\")}});</script>"; d=1 }
 /^<\/body>/ { print "<script>"; while ((getline l < t) > 0) print l; print "</script>" }
 { print }' "$HERE/../arcane-table.html" > t.html
 EDGE="/c/Program Files (x86)/Microsoft/Edge/Application/msedge.exe"

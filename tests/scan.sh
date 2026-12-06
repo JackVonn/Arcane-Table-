@@ -12,7 +12,7 @@ if [ ! -s real-cards.js ]; then
 fi
 { cat real-cards.js; echo; cat "$HERE/scan.js"; } > scan-all.js
 awk -v t="$WORK/scan-all.js" '
-/^<script>$/ && !d { print "<script>window.__errs=[];addEventListener(\"error\",e=>__errs.push(e.message+\" @\"+e.lineno));addEventListener(\"unhandledrejection\",e=>__errs.push(\"rejection: \"+(e.reason&&(e.reason.stack||e.reason.message))));</script>"; d=1 }
+/^<script>$/ && !d { print "<script>addEventListener(\"DOMContentLoaded\",function(){var c=document.getElementById(\"autoStep\");if(c&&!window.__autoStep)c.checked=false;});window.__errs=[];addEventListener(\"error\",e=>__errs.push(e.message+\" @\"+e.lineno));addEventListener(\"unhandledrejection\",e=>__errs.push(\"rejection: \"+(e.reason&&(e.reason.stack||e.reason.message))));</script>"; d=1 }
 /^<\/body>/ { print "<script>"; while ((getline l < t) > 0) print l; print "</script>" }
 { print }' "$HERE/../arcane-table.html" > scan.html
 EDGE="/c/Program Files (x86)/Microsoft/Edge/Application/msedge.exe"

@@ -251,6 +251,26 @@ THE TABLE
 - An opponent's board is yours turned around, with the cards still the
   right way up: name and life at their far edge, lands at the back,
   creatures towards the middle, piles on the other side.
+- Attacking: in the attack step click your creature, then click the
+  player or planeswalker it attacks (anywhere on that player's side
+  counts). With only one thing to attack, the creature goes straight in.
+  Click an attacking creature again to take it back; Esc lets go.
+- One red arrow for each group of attackers shows who that group attacks.
+- Steps where there is nothing you could do are skipped by themselves, as
+  in Arena: with nothing to play, use or attack with, the game walks on
+  and passes the turn. "Skip steps where I can't do anything" in the game
+  menu turns this off.
+- The hand is only redrawn when a card in it changes, so it no longer
+  twitches as the steps pass.
+- Cards on the battlefield are bigger: yours by a quarter, opponents' a
+  little. "Card size" in the game menu still scales everything.
+- The hand comes up when the mouse reaches the cards at the bottom and
+  stays up while the mouse is anywhere over the raised hand.
+- Lands and mana rocks of the same name are kept in one pile with a count
+  (×3); tapped ones form their own pile.
+- Your library, graveyard, exile and command zone are in your lower left
+  corner beside the hand (the hand goes over them). An opponent's are in
+  the upper right corner of their side.
 - The hand is only the cards, held in a curve like a real hand. The card
   under the mouse straightens and lifts. The battlefield runs all the way
   to the bottom underneath it.
