@@ -100,6 +100,9 @@ BUILDING A DECK: QUICK ADD
   another suggestion, or use the arrow keys, to see that one instead.
 - Cards this computer already knows show at once, with cost and type, also
   with no internet. Other cards come from the Scryfall card search.
+- Import and Export are two buttons beside the Quick add box. Import opens
+  a window to paste a decklist (Add to deck, or Replace deck). Export shows
+  the deck as text, to copy or save as a file.
 - In a Commander deck a card outside the commander's colours is refused,
   with the reason. Shift+Enter (or Shift+click) adds it anyway.
 

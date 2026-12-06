@@ -27,7 +27,7 @@ window.addEventListener('load', () => setTimeout(async () => {
     const type = async v => { const i = $('#qaIn'); i.focus(); i.value = v; i.dispatchEvent(new Event('input', { bubbles: true })); await wait(500); };
     const key = async (k, shift) => { $('#qaIn').dispatchEvent(new KeyboardEvent('keydown', { key: k, shiftKey: !!shift, bubbles: true, cancelable: true })); await wait(400); };
     const rows = () => [...document.querySelectorAll('#qaList .qarow')].map(r => r.querySelector('.qn').textContent);
-    const has = name => d.cards.some(e => e.id === (Cards.find(name) || {}).id);
+    const has = name => d.cards.some(e => (Cards.byId.get(e.id) || {}).name === name);
 
     ok('the deck page has a Quick add box', !!$('#qaIn') && /Quick add/.test($('#qaIn').placeholder) && $('#qaList').hidden);
     await type('s');
@@ -76,6 +76,27 @@ window.addEventListener('load', () => setTimeout(async () => {
     net = true;
     await type('qqqq');
     ok('a name nothing is called says so', /No card is called/.test($('#qaList').textContent), $('#qaList').textContent);
+
+    // --- Import and Export are two buttons beside Quick add ---
+    const bar = $('#deckMain .qabar');
+    ok('Import and Export are two buttons next to the Quick add box', !!bar && bar.contains($('#qaIn')) && !!$('#openImport') && !!$('#openExport') && bar.contains($('#openImport')) && bar.contains($('#openExport')));
+    ok('…and the old import/export panel is gone from the page', !$('#deckMain #dImport') && !$('#deckMain #dExport') && !$('#deckMain .dimport'));
+    const shown = () => $('#overlay').style.display === 'flex';
+    $('#openExport').click(); await wait(200);
+    ok('Export opens a window with the deck as text', shown() && /^Commander\n1 Cat Boss\n\nDeck\n/.test($('#dExport').value) && /1 Sol Ring/.test($('#dExport').value) && !!$('#copyExport') && !!$('#saveDeckFile'), $('#dExport') && $('#dExport').value);
+    $('#ieClose').click(); await wait(100);
+    ok('…Close shuts it', !shown());
+    $('#openImport').click(); await wait(200);
+    ok('Import opens a window to paste a list', shown() && !!$('#dImport') && !!$('#doImport') && !!$('#doReplace'));
+    $('#doImport').click(); await wait(300);
+    ok('…an empty list says there is nothing to import', shown() && /Nothing to import/.test($('#impStatus').textContent), $('#impStatus') && $('#impStatus').textContent);
+    $('#dImport').value = '2 Lightning Bolt\n1 Solemn Simulacrum'; $('#doImport').click(); await wait(900);
+    ok('…"Add to deck" adds the cards, closes the window and says so', !shown() && (d.cards.find(e => (Cards.byId.get(e.id) || {}).name === 'Lightning Bolt') || {}).n === 2 && has('Solemn Simulacrum') && has('Sol Ring') && /Imported 3 cards/.test($('#toast').textContent), d.cards.map(e => e.n + ' ' + (Cards.byId.get(e.id) || {}).name).join(', '));
+    $('#openImport').click(); await wait(200);
+    $('#dImport').value = 'Commander\n1 Cat Boss\n\nDeck\n1 Absolute Law\n1 No Such Card Anywhere'; $('#doReplace').click(); await wait(1200);
+    ok('…"Replace deck" swaps the whole list (after asking)', d.cards.length === 2 && has('Absolute Law') && !has('Sol Ring') && d.cards.find(e => e.cmdr), d.cards.length);
+    ok('…and a name it can\'t find keeps the window open with the reason', shown() && /Not found/.test($('#impStatus').textContent) && /no such card anywhere/i.test($('#impStatus').textContent) && /No Such Card/.test($('#dImport').value), $('#impStatus') ? $('#impStatus').textContent : 'closed');
+    closeOverlay();
     sf = realSf;
   } catch (e) { out.push('EXCEPTION ' + e.message + '\n' + (e.stack || '')); }
   document.body.insertAdjacentHTML('beforeend', '<pre id="testout">' + esc(out.concat(window.__errs.map(e => 'ERROR ' + e)).join('\n')) + '\nEND</pre>');

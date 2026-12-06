@@ -64,7 +64,11 @@ label{color:var(--dim)}
 .dhead{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
 .dhead input{font-size:16px;width:320px}
 .dgrid{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:18px}
-.qa{position:relative;margin:0 0 12px;max-width:560px}
+.qabar{display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap;margin:0 0 12px}
+.qabar>button{padding:8px 14px;border-radius:22px;font-size:14px;white-space:nowrap}
+.qa{position:relative;flex:1 1 320px;max-width:560px}
+.dlist{columns:2 340px;column-gap:26px}
+.dlist .group{break-inside:avoid}
 .qa input{width:100%;font-size:16px;padding:8px 12px 8px 34px;border-radius:22px;box-sizing:border-box}
 .qa::before{content:"🔍";position:absolute;left:11px;top:8px;font-size:14px;opacity:.7;pointer-events:none}
 .qalist{position:absolute;left:0;right:0;top:100%;margin-top:4px;background:var(--panel);border:1px solid var(--line,#4a4a5a);border-radius:12px;box-shadow:0 10px 28px #000a;z-index:40;overflow:hidden}
@@ -711,7 +715,7 @@ function renderDecks() {
     `<div class="cust" data-prev="${c.id}"><span>${esc(c.name)}</span><button data-cadd="${c.id}" title="Add to the open deck">+</button><button data-cedit="${c.id}">Edit</button></div>`).join('') || '<div class="dim">None yet.</div>';
   const m = $('#deckMain');
   if (!decks.length) $('#deckList').innerHTML = '<div class="dim">No decks yet.</div>';
-  if (!curDeck) { m.innerHTML = '<p class="dim">You have no decks yet. Press <b>+ New deck</b>, give it a name, then paste a decklist into it (Arena, Moxfield or MTGO text all work) or add cards from the Cards tab. <b>＋ Add the built-in decks</b> adds three ready-made ones if you want them.</p>'; return; }
+  if (!curDeck) { m.innerHTML = '<p class="dim">You have no decks yet. Press <b>+ New deck</b>, give it a name, then type card names into <b>Quick add</b> or press <b>Import</b> to paste a decklist (Arena, Moxfield or MTGO text all work) or add cards from the Cards tab. <b>＋ Add the built-in decks</b> adds three ready-made ones if you want them.</p>'; return; }
   const d = curDeck;
   const entries = d.cards.map(e => ({ e, c: Cards.byId.get(e.id) })).filter(x => x.c);
   const missing = d.cards.length - entries.length;
@@ -742,20 +746,39 @@ function renderDecks() {
       <button id="delDeck" class="danger">Delete</button>
     </div>
     ${legal}
-    <div class="qa"><input id="qaIn" autocomplete="off" spellcheck="false" placeholder="Quick add: start typing a card name…" value="${esc(QA.text)}"><div id="qaList" class="qalist" hidden></div></div>
-    <div class="dgrid">
-      <div class="dlist">${list ||'<p class="dim">Empty deck. Paste a decklist on the right, or click cards on the Cards tab.</p>'}</div>
-      <div class="dimport">
-        <h4>Import decklist</h4>
-        <textarea id="dImport" placeholder="Commander&#10;1 Joshua&#10;&#10;Deck&#10;1 Sol Ring&#10;1 Displacer Kitten&#10;35 Island&#10;&#10;Arena / Moxfield / MTGO text formats all work."></textarea>
-        <div class="row" style="margin-top:6px"><button id="doImport" class="primary">Add to deck</button><button id="doReplace">Replace deck</button></div>
-        <div id="impStatus" class="dim" style="margin-top:6px;white-space:pre-wrap"></div>
-        <h4 style="margin-top:14px">Export</h4>
-        <textarea id="dExport" readonly style="height:140px"></textarea>
-        <div class="row" style="margin-top:6px"><button id="copyExport">Copy</button><button id="saveDeckFile">Save as file</button></div>
-      </div>
-    </div>`;
-  $('#dExport').value = exportDeck(d);
+    <div class="qabar">
+      <div class="qa"><input id="qaIn" autocomplete="off" spellcheck="false" placeholder="Quick add: start typing a card name…" value="${esc(QA.text)}"><div id="qaList" class="qalist" hidden></div></div>
+      <button id="openImport" title="Paste a decklist (Arena, Moxfield or MTGO text) to add it to this deck or replace it">⬇ Import</button>
+      <button id="openExport" title="Get this deck as text, to copy or save as a file">⬆ Export</button>
+    </div>
+    <div class="dlist">${list || '<p class="dim">Empty deck. Type a card name in Quick add above, press <b>Import</b> to paste a decklist, or click cards on the Cards tab.</p>'}</div>`;
+}
+// The Import window: paste a decklist, then add it to the open deck or replace the deck with it
+function openImport(text = '') {
+  overlay(`<b>Import a decklist into "${esc(curDeck.name)}"</b>
+    <textarea id="dImport" style="width:min(560px,80vw);height:260px" placeholder="Commander&#10;1 Joshua&#10;&#10;Deck&#10;1 Sol Ring&#10;1 Displacer Kitten&#10;35 Island&#10;&#10;Arena / Moxfield / MTGO text formats all work."></textarea>
+    <div id="impStatus" class="dim" style="white-space:pre-wrap;max-height:160px;overflow:auto;max-width:min(560px,80vw)"></div>
+    <div class="row"><button id="ieClose">Close</button><button id="doReplace">Replace deck</button><button id="doImport" class="primary">Add to deck</button></div>`);
+  const ta = $('#dImport'); ta.value = text; ta.focus();
+  const run = async replace => {
+    const d = curDeck, txt = ta.value; if (!d) return;
+    if (replace) { if (!parseList(txt).length) return setStatus('Nothing to import.'); if (!(await confirmBox(`Replace every card in "${d.name}" with this list?`))) return openImport(txt); openImport(txt); }
+    setStatus('Looking up the cards…');
+    const r = await importInto(d, replace);
+    if (r && !r.missing.length) { closeOverlay(); toast(`${replace ? 'Replaced the deck with' : 'Imported'} ${r.added} card${r.added === 1 ? '' : 's'} → ${d.name}`, 3200); }
+  };
+  $('#doImport').onclick = () => run(false); $('#doReplace').onclick = () => run(true); $('#ieClose').onclick = closeOverlay;
+}
+// The Export window: the deck as text, to copy or save
+function openExport() {
+  const d = curDeck;
+  overlay(`<b>Export "${esc(d.name)}"</b>
+    <textarea id="dExport" readonly style="width:min(560px,80vw);height:300px"></textarea>
+    <div class="row"><button id="ieClose">Close</button><button id="saveDeckFile">Save as file</button><button id="copyExport" class="primary">Copy</button></div>`);
+  const ta = $('#dExport'); ta.value = exportDeck(d); ta.focus(); ta.select();
+  $('#copyExport').onclick = async () => { try { await navigator.clipboard.writeText(ta.value); toast('Copied'); } catch { ta.select(); toast('Press Ctrl+C to copy'); } };
+  $('#saveDeckFile').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([exportDeck(d)], { type: 'text/plain' })); a.download = d.name.replace(/[^\w -]+/g, '') + '.txt'; a.click(); };
+  $('#ieClose').onclick = closeOverlay;
 }
 function exportDeck(d) {
   const line = e => { const c = Cards.byId.get(e.id); return c ? `${e.n} ${c.name}` : null; };
@@ -1054,12 +1077,10 @@ $('#deckMain').addEventListener('click', async e => {
     if (!off.length || !(await confirmBox(`Take ${off.map(c => c.name).join(', ')} out of "${d.name}"?`))) return;
     d.cards = d.cards.filter(x => !off.some(c => c.id === x.id)); saveDecks(); renderDecks(); renderAddTo(); return;
   }
-  if (t.id === 'doImport') return importInto(d, false);
-  if (t.id === 'doReplace') { if (await confirmBox(`Replace every card in "${d.name}" with this list?`)) importInto(d, true); return; }
+  if (t.id === 'openImport') return openImport();
+  if (t.id === 'openExport') return openExport();
   if (t.id === 'delDeck') { if (await confirmBox(`Delete deck "${d.name}"?`)) { decks = decks.filter(x => x !== d); curDeck = decks[0] || null; saveDecks(); renderDecks(); renderAddTo(); } return; }
   if (t.id === 'dupDeck') { const c = newDeck(d.name + ' (copy)', d.format); c.cards = d.cards.map(x => ({ ...x })); saveDecks(); curDeck = c; renderDecks(); renderAddTo(); return; }
-  if (t.id === 'copyExport') { try { await navigator.clipboard.writeText($('#dExport').value); toast('Copied'); } catch { $('#dExport').select(); toast('Press Ctrl+C to copy'); } return; }
-  if (t.id === 'saveDeckFile') { const blob = exportDeck(d); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([blob], { type: 'text/plain' })); a.download = d.name.replace(/[^\w -]+/g, '') + '.txt'; a.click(); return; }
   const line = t.closest('.dline'); if (!line) return;
   const ent = d.cards.find(x => x.id === line.dataset.id); if (!ent) return;
   if (t.dataset.d) { ent.n += +t.dataset.d; if (ent.n <= 0) d.cards = d.cards.filter(x => x !== ent); }
