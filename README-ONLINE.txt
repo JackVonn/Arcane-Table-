@@ -256,7 +256,7 @@ THE TABLE
   to the bottom underneath it.
 - The hand lies over the bottom of the table and tucks itself away: about
   a third of the front card shows (the cards at the ends a little less)
-  the tops of the cards show until you put the mouse on it, then it slides
+  until you put the mouse on it. Then it slides
   up over the battlefield. Move away and it slides back down.
 - The table is one surface, not separate boxes: thin lines mark the sides.
 - Poison counters are given by the cards themselves (infect, toxic,
