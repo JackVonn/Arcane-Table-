@@ -97,6 +97,47 @@ window.addEventListener('load', () => setTimeout(async () => {
     ok('…"Replace deck" swaps the whole list (after asking)', d.cards.length === 2 && has('Absolute Law') && !has('Sol Ring') && d.cards.find(e => e.cmdr), d.cards.length);
     ok('…and a name it can\'t find keeps the window open with the reason', shown() && /Not found/.test($('#impStatus').textContent) && /no such card anywhere/i.test($('#impStatus').textContent) && /No Such Card/.test($('#dImport').value), $('#impStatus') ? $('#impStatus').textContent : 'closed');
     closeOverlay();
+
+    // --- categories: drag cards between them, make and remove them ---
+    for (const n of ['Sol Ring', 'Lightning Bolt', 'Solemn Simulacrum']) deckAdd(d, Cards.find(n), 1);
+    renderDecks(); await wait(100);
+    const cats = () => [...document.querySelectorAll('#deckMain .group')].map(g => g.dataset.cat);
+    const inCat = cat => { const g = [...document.querySelectorAll('#deckMain .group')].find(g => g.dataset.cat === cat); return g ? [...g.querySelectorAll('.dline .nm')].map(n => n.textContent.trim().replace(/^✖ /, '')) : null; };
+    const lineOf = name => [...document.querySelectorAll('#deckMain .dline')].find(l => l.querySelector('.nm').textContent.trim().replace(/^✖ /, '') === name);
+    const drag = async (name, cat) => {
+      const dt = new DataTransfer(), line = lineOf(name), g = [...document.querySelectorAll('#deckMain .group')].find(g => g.dataset.cat === cat);
+      line.dispatchEvent(new DragEvent('dragstart', { bubbles: true, cancelable: true, dataTransfer: dt }));
+      const over = new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: dt }); g.dispatchEvent(over);
+      const lit = g.classList.contains('drop');
+      g.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt })); line.dispatchEvent(new DragEvent('dragend', { bubbles: true }));
+      await wait(150); return over.defaultPrevented && lit;
+    };
+    ok('cards start in the category for their type', inCat('Artifacts').join() === 'Sol Ring' && inCat('Creatures').join() === 'Solemn Simulacrum' && inCat('Instants').join() === 'Lightning Bolt' && inCat('Commander / Companion').join() === 'Cat Boss', cats().join('|'));
+    ok('every card line can be dragged', [...document.querySelectorAll('#deckMain .dline')].every(l => l.draggable) && !!$('#newCat'));
+    askText = async () => 'Ramp'; $('#newCat').click(); await wait(300);
+    ok('"＋ Category" makes a new, empty category you can drop onto', cats().includes('Ramp') && inCat('Ramp').length === 0 && /Drag cards here/.test(document.querySelector('#deckMain .group[data-cat="Ramp"]').textContent), cats().join('|'));
+    $('#newCat').click(); await wait(300);
+    ok('…the same name twice is refused', cats().filter(c => c === 'Ramp').length === 1 && /already a category/.test($('#toast').textContent));
+    const lit = await drag('Sol Ring', 'Ramp');
+    ok('dragging a card onto a category moves it there (the category lights up while over it)', lit && inCat('Ramp').join() === 'Sol Ring' && !cats().includes('Artifacts'), `${lit} ${cats().join('|')}`);
+    await drag('Solemn Simulacrum', 'Ramp');
+    ok('…a second card too; the count in the heading follows', inCat('Ramp').length === 2 && /Ramp \(2\)/.test(document.querySelector('#deckMain .group[data-cat="Ramp"] h4').textContent));
+    await drag('Lightning Bolt', 'Enchantments');
+    ok('a card can also go into another built-in category', inCat('Enchantments').includes('Lightning Bolt') && !cats().includes('Instants'));
+    await drag('Lightning Bolt', 'Commander / Companion');
+    ok('dropping on Commander makes it a commander; dragging it out again undoes that', d.cards.find(e => Cards.byId.get(e.id).name === 'Lightning Bolt').cmdr === true);
+    await drag('Lightning Bolt', 'Ramp');
+    ok('…and back out', !d.cards.find(e => Cards.byId.get(e.id).name === 'Lightning Bolt').cmdr && inCat('Ramp').length === 3);
+    showTab('browse'); showTab('decks'); await wait(100);
+    ok('the arrangement is remembered', inCat('Ramp').length === 3 && d.cats.join() === 'Ramp');
+    ok('the exported list still has every card', ['Sol Ring', 'Lightning Bolt', 'Solemn Simulacrum', 'Absolute Law'].every(n => exportDeck(d).includes('1 ' + n)));
+    document.querySelector('#deckMain .group[data-cat="Ramp"] [data-catx]').click(); await wait(300);
+    ok('removing a category you made keeps its cards: they go back to their own type', !cats().includes('Ramp') && inCat('Artifacts').join() === 'Sol Ring' && inCat('Instants').join() === 'Lightning Bolt' && d.cards.length === 5, cats().join('|'));
+    document.querySelector('#deckMain .group[data-cat="Artifacts"] [data-catx]').click(); await wait(300);
+    ok('a built-in category can be removed too: its cards wait under "Uncategorised"', !cats().includes('Artifacts') && inCat('Uncategorised').join() === 'Sol Ring', cats().join('|'));
+    ok('Commander and Uncategorised have no remove button', !document.querySelector('#deckMain .group[data-cat="Commander / Companion"] [data-catx]') && !document.querySelector('#deckMain .group[data-cat="Uncategorised"] [data-catx]'));
+    askText = async () => 'artifacts'; $('#newCat').click(); await wait(300);
+    ok('…making a category with that name again brings it back', inCat('Artifacts').join() === 'Sol Ring' && !cats().includes('Uncategorised'), cats().join('|'));
     sf = realSf;
   } catch (e) { out.push('EXCEPTION ' + e.message + '\n' + (e.stack || '')); }
   document.body.insertAdjacentHTML('beforeend', '<pre id="testout">' + esc(out.concat(window.__errs.map(e => 'ERROR ' + e)).join('\n')) + '\nEND</pre>');

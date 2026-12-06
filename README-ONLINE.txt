@@ -103,6 +103,10 @@ BUILDING A DECK: QUICK ADD
 - Import and Export are two buttons beside the Quick add box. Import opens
   a window to paste a decklist (Add to deck, or Replace deck). Export shows
   the deck as text, to copy or save as a file.
+- Categories: drag any card in the list onto another category to move it
+  there. "＋ Category" makes your own (Ramp, Removal, …). The ✕ beside a
+  category name removes it; its cards stay in the deck. Dropping a card on
+  Commander makes it a commander. Categories are only for sorting the list.
 - In a Commander deck a card outside the commander's colours is refused,
   with the reason. Shift+Enter (or Shift+click) adds it anyway.
 

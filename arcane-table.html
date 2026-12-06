@@ -79,6 +79,15 @@ label{color:var(--dim)}
 .qarow .qt{color:var(--dim);font-size:12px;white-space:nowrap}
 .qahint{padding:5px 14px;font-size:11px;color:var(--dim);border-top:1px solid #ffffff14}
 .group h4{margin:12px 0 4px;font-size:14px}
+.group{border:1px dashed transparent;border-radius:8px;padding:0 6px 4px;margin:0 -6px}
+.group.drop{border-color:var(--gold);background:#d8b35a14}
+.group h4{display:flex;align-items:center;gap:8px}
+.group h4 .catx{visibility:hidden;padding:0 6px;font-size:11px;line-height:16px;border-radius:10px;color:var(--dim)}
+.group:hover h4 .catx{visibility:visible}
+.group h4 .catx:hover{color:var(--red);border-color:var(--red)}
+.catempty{color:var(--dim);font-size:12px;padding:8px 6px;border:1px dashed var(--line);border-radius:6px}
+.dline[draggable]{cursor:grab}
+.dline.dragging{opacity:.4}
 .dline{display:flex;align-items:center;gap:6px;padding:2px 4px;border-radius:4px}
 .dline:hover{background:var(--panel2)}
 .dline .n{width:22px;text-align:right;color:var(--gold)}
@@ -720,8 +729,8 @@ function renderDecks() {
   const entries = d.cards.map(e => ({ e, c: Cards.byId.get(e.id) })).filter(x => x.c);
   const missing = d.cards.length - entries.length;
   const groups = {};
-  for (const x of entries) { const g = x.e.cmdr ? 'Commander / Companion' : groupOf(x.c); (groups[g] = groups[g] || []).push(x); }
-  const order = ['Commander / Companion', ...GROUPS.map(g => g[1]).filter(g => g !== 'Lands'), 'Other', 'Lands'];
+  for (const x of entries) { const g = deckCat(d, x.e, x.c); (groups[g] = groups[g] || []).push(x); }
+  const custom = d.cats || [], order = [CAT_CMD, ...custom, ...CAT_DEFAULTS.filter(g => g !== 'Lands'), 'Lands', CAT_NONE];
   const iss = deckIssues(d), di = deckIdentity(d), offIds = new Set(iss.off.map(c => c.id)), dupIds = new Set(iss.dupes.map(c => c.id));
   const legal = d.format !== 'commander' ? '' :
     `<div style="margin:6px 0;padding:7px 10px;border-radius:8px;border:1px solid ${iss.off.length ? 'var(--red)' : iss.dupes.length || iss.notes.length ? 'var(--gold)' : 'var(--green)'};font-size:13px">` +
@@ -730,10 +739,10 @@ function renderDecks() {
     (iss.dupes.length ? `<span style="color:var(--gold)">More than one copy (only basic lands may repeat):</span> ${esc(iss.dupes.map(c => c.name).join(', '))}<br>` : '') +
     iss.notes.map(n => `<span class="dim">${esc(n)}</span><br>`).join('') +
     (!iss.off.length && !iss.dupes.length && !iss.notes.length ? '<span style="color:var(--green)">✔ Legal Commander deck</span>' : '') + '</div>';
-  const list = order.filter(g => groups[g]).map(g => {
-    const xs = groups[g].sort((a, b) => a.c.cmc - b.c.cmc || a.c.name.localeCompare(b.c.name));
-    return `<div class="group"><h4>${g} (${xs.reduce((a, x) => a + x.e.n, 0)})</h4>` + xs.map(({ e, c }) =>
-      `<div class="dline" data-id="${c.id}"><span class="n">${e.n}</span><button data-d="-1">−</button><button data-d="1">+</button>` +
+  const list = order.filter(g => groups[g] || custom.includes(g)).map(g => {
+    const xs = (groups[g] || []).sort((a, b) => a.c.cmc - b.c.cmc || a.c.name.localeCompare(b.c.name));
+    return `<div class="group" data-cat="${esc(g)}"><h4><span>${esc(g)} (${xs.reduce((a, x) => a + x.e.n, 0)})</span>${g === CAT_CMD || g === CAT_NONE ? '' : `<button class="catx" data-catx title="Remove the category &quot;${esc(g)}&quot;">✕</button>`}</h4>` + (xs.length ? '' : '<div class="catempty">Drag cards here</div>') + xs.map(({ e, c }) =>
+      `<div class="dline" draggable="true" title="Drag onto another category to move it there" data-id="${c.id}"><span class="n">${e.n}</span><button data-d="-1">−</button><button data-d="1">+</button>` +
       `<span class="nm" data-prev="${c.id}" ${offIds.has(c.id) ? 'style="color:var(--red)" title="Outside your commander\'s colours"' : dupIds.has(c.id) ? 'style="color:var(--gold)" title="More than one copy"' : ''}>${offIds.has(c.id) ? '✖ ' : ''}${esc(c.name)}${c.custom ? ' <span class="dim">(custom)</span>' : ''}</span><span class="mc">${esc(c.mana)}</span>` +
       `<button class="crown ${e.cmdr ? 'on' : ''}" data-cm title="Commander / companion (starts in the command zone)">♛</button></div>`).join('') + `</div>`;
   }).join('');
@@ -750,6 +759,7 @@ function renderDecks() {
       <div class="qa"><input id="qaIn" autocomplete="off" spellcheck="false" placeholder="Quick add: start typing a card name…" value="${esc(QA.text)}"><div id="qaList" class="qalist" hidden></div></div>
       <button id="openImport" title="Paste a decklist (Arena, Moxfield or MTGO text) to add it to this deck or replace it">⬇ Import</button>
       <button id="openExport" title="Get this deck as text, to copy or save as a file">⬆ Export</button>
+      <button id="newCat" title="Make your own category (Ramp, Removal, …), then drag cards onto it">＋ Category</button>
     </div>
     <div class="dlist">${list || '<p class="dim">Empty deck. Type a card name in Quick add above, press <b>Import</b> to paste a decklist, or click cards on the Cards tab.</p>'}</div>`;
 }
@@ -1078,9 +1088,11 @@ $('#deckMain').addEventListener('click', async e => {
     d.cards = d.cards.filter(x => !off.some(c => c.id === x.id)); saveDecks(); renderDecks(); renderAddTo(); return;
   }
   if (t.id === 'openImport') return openImport();
+  if (t.id === 'newCat') return deckNewCat(d);
+  if ('catx' in t.dataset) return deckRemoveCat(d, t.closest('.group').dataset.cat);
   if (t.id === 'openExport') return openExport();
   if (t.id === 'delDeck') { if (await confirmBox(`Delete deck "${d.name}"?`)) { decks = decks.filter(x => x !== d); curDeck = decks[0] || null; saveDecks(); renderDecks(); renderAddTo(); } return; }
-  if (t.id === 'dupDeck') { const c = newDeck(d.name + ' (copy)', d.format); c.cards = d.cards.map(x => ({ ...x })); saveDecks(); curDeck = c; renderDecks(); renderAddTo(); return; }
+  if (t.id === 'dupDeck') { const c = newDeck(d.name + ' (copy)', d.format); c.cards = d.cards.map(x => ({ ...x })); c.cats = [...(d.cats || [])]; c.hide = [...(d.hide || [])]; saveDecks(); curDeck = c; renderDecks(); renderAddTo(); return; }
   const line = t.closest('.dline'); if (!line) return;
   const ent = d.cards.find(x => x.id === line.dataset.id); if (!ent) return;
   if (t.dataset.d) { ent.n += +t.dataset.d; if (ent.n <= 0) d.cards = d.cards.filter(x => x !== ent); }
@@ -1092,6 +1104,61 @@ $('#deckMain').addEventListener('change', e => {
   if (!curDeck) return;
   if (e.target.id === 'dName') { curDeck.name = e.target.value.trim() || 'Untitled'; saveDecks(); renderDecks(); renderAddTo(); }
   if (e.target.id === 'dFormat') { curDeck.format = e.target.value; saveDecks(); renderDecks(); }
+});
+
+/* ---------- Deck categories: cards can be dragged between them; categories can be made and removed ---------- */
+const CAT_CMD = 'Commander / Companion', CAT_NONE = 'Uncategorised', CAT_DEFAULTS = [...GROUPS.map(g => g[1]), 'Other'];
+const catKnown = (d, name) => (d.cats || []).includes(name) || (CAT_DEFAULTS.includes(name) && !(d.hide || []).includes(name));
+// Which category a deck entry is shown under: where it was dragged to, else the one for its card type
+function deckCat(d, e, c) {
+  if (e.cmdr) return CAT_CMD;
+  if (e.cat && catKnown(d, e.cat)) return e.cat;
+  const own = groupOf(c);
+  return (d.hide || []).includes(own) ? CAT_NONE : own;
+}
+function deckMoveToCat(d, id, cat) {
+  const e = d.cards.find(x => x.id === id), c = Cards.byId.get(id); if (!e || !c) return false;
+  if (deckCat(d, e, c) === cat) return false;
+  if (cat === CAT_CMD) { e.cmdr = true; delete e.cat; }
+  else { e.cmdr = false; if (cat === CAT_NONE || (cat === groupOf(c) && catKnown(d, cat))) delete e.cat; else e.cat = cat; }
+  saveDecks(); return true;
+}
+async function deckNewCat(d) {
+  const name = String(await askText('Name the new category', '', 'e.g. Ramp, Removal, Card draw') || '').trim().replace(/\s+/g, ' ').slice(0, 40);
+  if (!name) return;
+  const same = n => n.toLowerCase() === name.toLowerCase();
+  if (same(CAT_CMD) || same(CAT_NONE)) return toast(`"${name}" is already there`, 3000);
+  const def = CAT_DEFAULTS.find(same);
+  if (def) { if (!(d.hide || []).includes(def)) return toast(`"${def}" is already a category`, 3000); d.hide = d.hide.filter(n => n !== def); }
+  else { if ((d.cats || []).some(same)) return toast(`"${name}" is already a category`, 3000); d.cats = [...(d.cats || []), name]; }
+  saveDecks(); renderDecks(); toast(`Category "${def || name}" added. Drag cards onto it.`, 3200);
+}
+async function deckRemoveCat(d, cat) {
+  if (cat === CAT_CMD || cat === CAT_NONE) return;
+  const isDef = CAT_DEFAULTS.includes(cat), n = d.cards.filter(e => { const c = Cards.byId.get(e.id); return c && deckCat(d, e, c) === cat; }).length;
+  if (n && !(await confirmBox(`Remove the category "${cat}"? Its ${n} card${n === 1 ? ' stays' : 's stay'} in the deck and ${n === 1 ? 'moves' : 'move'} to ${isDef ? `"${CAT_NONE}"` : 'the category for their card type'}.`))) return;
+  for (const e of d.cards) if (e.cat === cat) delete e.cat;
+  if (isDef) d.hide = [...(d.hide || []), cat]; else d.cats = (d.cats || []).filter(x => x !== cat);
+  saveDecks(); renderDecks();
+}
+let catDrag = null;
+$('#deckMain').addEventListener('dragstart', e => {
+  const line = e.target.closest && e.target.closest('.dline'); if (!line || !curDeck) return;
+  catDrag = line.dataset.id; e.dataTransfer.effectAllowed = 'move';
+  try { e.dataTransfer.setData('text/plain', (Cards.byId.get(catDrag) || {}).name || ''); } catch (err) { }
+  line.classList.add('dragging'); hidePreview();
+});
+$('#deckMain').addEventListener('dragend', () => { catDrag = null; $$('#deckMain .dragging, #deckMain .drop').forEach(el => el.classList.remove('dragging', 'drop')); });
+$('#deckMain').addEventListener('dragover', e => {
+  const g = catDrag && e.target.closest && e.target.closest('.group[data-cat]'); if (!g) return;
+  e.preventDefault(); e.dataTransfer.dropEffect = 'move';
+  if (!g.classList.contains('drop')) { $$('#deckMain .group.drop').forEach(el => el.classList.remove('drop')); g.classList.add('drop'); }
+});
+$('#deckMain').addEventListener('drop', e => {
+  const g = catDrag && e.target.closest && e.target.closest('.group[data-cat]'); if (!g || !curDeck) return;
+  e.preventDefault();
+  const id = catDrag, cat = g.dataset.cat; catDrag = null;
+  if (deckMoveToCat(curDeck, id, cat)) { renderDecks(); renderAddTo(); } else $$('#deckMain .dragging, #deckMain .drop').forEach(el => el.classList.remove('dragging', 'drop'));
 });
 
 /* ---------- Quick add: type a card name, pick from the suggestions (like a search box) ---------- */
