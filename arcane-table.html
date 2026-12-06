@@ -66,7 +66,11 @@ label{color:var(--dim)}
 .tile img,.tile .frame{width:100%;display:block;border-radius:4.75%;box-shadow:0 4px 14px #0009}
 .tile .rank{position:absolute;top:6px;left:6px;background:#000c;color:var(--gold);font-size:11px;padding:1px 6px;border-radius:9px;border:1px solid #d8b35a66}
 .tile .indeck{position:absolute;top:6px;right:6px;background:var(--green);color:#03140a;font-weight:700;font-size:12px;padding:1px 7px;border-radius:9px}
-#moreWrap{text-align:center}
+#gridWrap{position:relative;flex:1;display:flex;min-height:0}
+.pgArrow{position:absolute;top:50%;transform:translateY(-50%);z-index:5;width:46px;height:74px;border-radius:12px;font-size:24px;padding:0;background:#161a23cc;border:1px solid var(--line);color:var(--gold);opacity:.55;box-shadow:0 6px 18px #000a;transition:opacity .15s,transform .15s}
+.pgArrow:hover{opacity:1;transform:translateY(-50%) scale(1.08);border-color:var(--gold)}
+#pgPrev{left:6px}
+#pgNext{right:22px}
 
 /* ---------- Card frame (cards with no image) ---------- */
 .frame{aspect-ratio:63/88;width:100%;container-type:inline-size;background:linear-gradient(160deg,#4a3f2c,#211c14);border:2px solid #0a0a0a;border-radius:4.75%;padding:5%;display:flex;flex-direction:column;gap:2.5cqw;overflow:hidden;color:#f3ead6}
@@ -311,18 +315,18 @@ label{color:var(--dim)}
       <option value="modern">Modern</option>
       <option value="">Any format</option>
     </select>
-    <label><input type="checkbox" id="notArena" checked> Not on Arena</label>
-    <select id="order">
-      <option value="edhrec" selected>Most played first</option>
-      <option value="name">Name</option>
-      <option value="cmc">Mana value</option>
-      <option value="released">Newest</option>
-      <option value="usd">Price</option>
-    </select>
     <button id="go" class="primary">Search</button>
     <button id="advBtn" title="Search by name, rules text, type, colour, mana value, power, rarity, set and more">Advanced search…</button>
-    <button id="fetchTop" title="Keep loading pages until you have this many cards">Fetch top…</button>
     <span class="sep"></span>
+    <label>Sort by
+      <select id="order">
+        <option value="edhrec" selected>Most played first</option>
+        <option value="name">Name</option>
+        <option value="cmc">Mana value</option>
+        <option value="released">Newest</option>
+        <option value="usd">Price</option>
+      </select>
+    </label>
     <label>Click adds to <select id="addTo"></select></label>
     <span class="dim" style="font-size:12px">Shift-click = commander</span>
   </div>
@@ -336,8 +340,11 @@ label{color:var(--dim)}
     <div id="customList"></div>
   </details>
   <div id="bstatus" class="dim"></div>
-  <div id="grid"></div>
-  <div id="moreWrap"><button id="more" hidden>Load more</button></div>
+  <div id="gridWrap">
+    <button id="pgPrev" class="pgArrow" hidden>◀</button>
+    <div id="grid"></div>
+    <button id="pgNext" class="pgArrow" hidden>▶</button>
+  </div>
 </section>
 
 <!-- ================= DECKS ================= -->
@@ -657,51 +664,71 @@ function deckBlock(d) {
 }
 
 /* ====================== Browse ====================== */
-let browseResults = [], browseNext = null, browseTotal = 0, searching = false;
+// Search results are shown a page at a time. A page is only fetched from Scryfall when it is opened
+// (175 cards arrive per request, so a page fills in over a few requests); pages already seen are kept.
+const PAGE = 1000;
+let browseResults = [], browseNext = null, browseTotal = 0, browsePage = 0, searching = false, searchSeq = 0;
+const browsePages = () => Math.max(1, Math.ceil(browseTotal / PAGE));
 function buildQuery() {
   const parts = [$('#q').value.trim()];
-  if ($('#notArena').checked) parts.push('-game:arena');
   if ($('#fmt').value) parts.push('f:' + $('#fmt').value);
   const q = parts.filter(Boolean).join(' ');
   return q || 'f:vintage';
 }
-async function runSearch(more) {
-  if (searching) return;
+async function runSearch() {
+  const seq = ++searchSeq, order = $('#order').value;
+  browseResults = []; browseTotal = 0; browsePage = 0;
+  browseNext = `${API}/cards/search?unique=cards&order=${order}${order === 'usd' || order === 'released' ? '&dir=desc' : ''}&q=${encodeURIComponent(buildQuery())}`;
+  $('#grid').scrollTop = 0;
+  await fillPage(seq);
+}
+// Fetches until the page being looked at is complete (or the results run out)
+async function fillPage(seq = searchSeq) {
+  if (searching && seq === searchSeq) return;
   searching = true;
-  let url;
-  if (more && browseNext) url = browseNext;
-  else {
-    const order = $('#order').value;
-    url = `${API}/cards/search?unique=cards&order=${order}${order === 'usd' || order === 'released' ? '&dir=desc' : ''}&q=${encodeURIComponent(buildQuery())}`;
-    browseResults = []; browseNext = null;
-  }
-  $('#bstatus').textContent = 'Fetching from Scryfall…';
   try {
-    const j = await sf(url);
-    const cs = j.data.map(slim);
-    browseResults.push(...cs);
-    browseNext = j.has_more ? j.next_page : null;
-    browseTotal = j.total_cards || browseResults.length;
-    cacheCards(cs);
-  } catch (e) {
-    if (e.status === 404) { browseResults = []; browseTotal = 0; browseNext = null; }
-    else $('#bstatus').textContent = e.message;
-  }
-  searching = false;
+    while (seq === searchSeq && browseNext && browseResults.length < (browsePage + 1) * PAGE) {
+      $('#bstatus').textContent = browseResults.length ? `Fetching page ${browsePage + 1}… ${Math.max(0, browseResults.length - browsePage * PAGE).toLocaleString()} of ${Math.min(PAGE, browseTotal - browsePage * PAGE).toLocaleString()} cards` : 'Fetching from Scryfall…';
+      let j;
+      try { j = await sf(browseNext); }
+      catch (e) {
+        if (seq !== searchSeq) return;
+        if (e.status === 404) { browseResults = []; browseTotal = 0; browseNext = null; break; }
+        searching = false; renderBrowse(); $('#bstatus').textContent = e.message; return;
+      }
+      if (seq !== searchSeq) return;                          // a newer search took over
+      const cs = j.data.map(slim);
+      browseResults.push(...cs);
+      browseNext = j.has_more ? j.next_page : null;
+      browseTotal = j.total_cards || browseResults.length;
+      cacheCards(cs);
+      if (browseNext && browseResults.length < (browsePage + 1) * PAGE) renderBrowse();      // show what has arrived so far
+    }
+  } finally { if (seq === searchSeq) searching = false; }
+  if (seq === searchSeq) renderBrowse();
+}
+function goPage(delta) {
+  const to = browsePage + delta;
+  if (to < 0 || to >= browsePages() || (delta > 0 && searching)) return;
+  browsePage = to; $('#grid').scrollTop = 0;
   renderBrowse();
+  if (browseNext && browseResults.length < (browsePage + 1) * PAGE) fillPage();      // not fetched yet: get it now
 }
 function renderBrowse() {
   renderCustoms();
   const d = decks.find(x => x.id === $('#addTo').value);
   const inDeck = new Map(d ? d.cards.map(x => [x.id, x.n]) : []);
-  $('#grid').innerHTML = browseResults.map((c, i) =>
-    `<div class="tile" data-i="${i}" data-prev="${c.id}">${faceHTML(c, false)}` +
-    `<span class="rank">${$('#order').value === 'edhrec' && c.rank ? '#' + c.rank.toLocaleString() : i + 1}</span>` +
+  const from = browsePage * PAGE, page = browseResults.slice(from, from + PAGE), total = Math.max(browseTotal, browseResults.length), pages = Math.max(1, Math.ceil(total / PAGE));
+  $('#grid').innerHTML = page.map((c, k) =>
+    `<div class="tile" data-i="${from + k}" data-prev="${c.id}">${faceHTML(c, false)}` +
+    `<span class="rank">${$('#order').value === 'edhrec' && c.rank ? '#' + c.rank.toLocaleString() : from + k + 1}</span>` +
     (inDeck.get(c.id) ? `<span class="indeck">${inDeck.get(c.id)}</span>` : '') + `</div>`).join('');
-  if (!searching) $('#bstatus').textContent = browseTotal
-    ? `Showing ${browseResults.length.toLocaleString()} of ${browseTotal.toLocaleString()} cards${$('#notArena').checked ? ' not on Arena' : ''}. ${Cards.byId.size.toLocaleString()} cards cached on this computer.`
+  if (!searching) $('#bstatus').textContent = total
+    ? `Cards ${(from + 1).toLocaleString()}–${(from + page.length).toLocaleString()} of ${total.toLocaleString()}${pages > 1 ? ` · page ${browsePage + 1} of ${pages}` : ''}. ${Cards.byId.size.toLocaleString()} cards cached on this computer.`
     : 'No cards matched that search.';
-  $('#more').hidden = !browseNext;
+  const prev = $('#pgPrev'), next = $('#pgNext');
+  prev.hidden = browsePage <= 0; next.hidden = browsePage >= pages - 1;
+  prev.title = `Previous page (${browsePage} of ${pages})`; next.title = `Next page (${browsePage + 2} of ${pages})`;
 }
 function renderAddTo() {
   const sel = $('#addTo'), keep = sel.value || (curDeck && curDeck.id);
@@ -711,8 +738,9 @@ function renderAddTo() {
 $('#go').onclick = () => runSearch(false);
 $('#advBtn').onclick = openAdvanced;
 $('#q').onkeydown = e => { if (e.key === 'Enter') runSearch(false); };
-['#fmt', '#notArena', '#order'].forEach(s => $(s).onchange = () => runSearch(false));
-$('#more').onclick = () => runSearch(true);
+['#fmt', '#order'].forEach(s => $(s).onchange = () => runSearch());
+$('#pgPrev').onclick = () => goPage(-1);
+$('#pgNext').onclick = () => goPage(1);
 $('#addTo').onchange = () => { curDeck = decks.find(d => d.id === $('#addTo').value) || curDeck; renderBrowse(); };
 $('#grid').onclick = e => {
   const t = e.target.closest('.tile'); if (!t) return;
@@ -724,16 +752,6 @@ $('#grid').onclick = e => {
   deckAdd(d, c, 1, e.shiftKey);
   toast(`${e.shiftKey ? 'Commander' : 'Added'}: ${c.name} → ${d.name}`);
   renderAddTo(); renderBrowse();
-};
-$('#fetchTop').onclick = async () => {
-  const v = await askText('Fetch how many cards for the current search? (175 per page)', '1000');
-  const n = parseInt(v, 10); if (!n) return;
-  await runSearch(false);
-  while (browseNext && browseResults.length < n) {
-    $('#bstatus').textContent = `Fetching… ${browseResults.length.toLocaleString()} / ${Math.min(n, browseTotal).toLocaleString()}`;
-    await runSearch(true);
-  }
-  toast(`Fetched ${browseResults.length.toLocaleString()} cards. They're cached for deck imports.`);
 };
 
 /* ====================== Decks UI ====================== */

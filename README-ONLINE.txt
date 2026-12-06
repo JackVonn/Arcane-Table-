@@ -102,6 +102,11 @@ THE CARDS TAB
 - Custom cards are here now: open "Custom cards" above the results to make,
   edit, load or save them. "+" adds one to the deck at "Click adds to".
 - The format box says "Commander" (it still means legal in Commander).
+- Results come in pages of 1,000 cards. Arrows at the left and right edge
+  of the results go to the previous and next page. A page is only fetched
+  when you open it, and pages you have seen are kept.
+- "Sort by" is on the right, beside "Click adds to". The "Not on Arena" box
+  and "Fetch top" are gone: searches now include cards that are on Arena.
 
 BUILDING A DECK: QUICK ADD
 - On the Decks tab, the search box above the list is "Quick add". Start

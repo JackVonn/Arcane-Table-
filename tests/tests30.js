@@ -7,7 +7,13 @@ window.addEventListener('load', () => setTimeout(async () => {
   confirmBox = async () => true;
   try {
     const asked = []; const realSf = sf;
-    sf = async url => { asked.push(decodeURIComponent(url)); return { data: [], has_more: false, total_cards: 0 }; };
+    let totalCards = 0;                                      // how many cards the pretend card search has
+    sf = async url => {
+      asked.push(decodeURIComponent(url));
+      if (!/cards\/search/.test(url) || !totalCards) return { data: [], has_more: false, total_cards: 0 };
+      const pg = +((url.match(/[?&]page=(\d+)/) || [])[1] || 1), from = (pg - 1) * 175, n = Math.max(0, Math.min(175, totalCards - from));
+      return { data: Array.from({ length: n }, (_, k) => ({ object: 'card', id: 'pg-' + (from + k), name: 'Card ' + (from + k + 1), mana_cost: '{1}', cmc: 1, type_line: 'Artifact', oracle_text: '' })), has_more: from + n < totalCards, next_page: url.replace(/[?&]page=\d+/, '') + '&page=' + (pg + 1), total_cards: totalCards };
+    };
     const hero = { id: 'custom-hero', custom: true, name: 'Test Hero', mana: '{1}{W}', cmc: 2, type: 'Creature — Human', text: '', pt: '2/2', loy: '', img: '', sm: '', back: '' };
     Cards.add([hero]);
     decks.length = 0; const d = newDeck('Mine'); d.format = 'casual'; curDeck = d; renderAddTo();
@@ -57,13 +63,38 @@ window.addEventListener('load', () => setTimeout(async () => {
     $('#avFmt').value = 'modern'; $('#avFmt').dispatchEvent(new Event('change', { bubbles: true })); await wait(100);
     ok('the search it will run is shown as you fill it in', /Search: t:Creature t:Angel c=w mv>=2 mv<=5/.test($('#avQ').textContent), $('#avQ').textContent);
     asked.length = 0; $('#avGo').click(); await wait(600);
-    ok('Search closes the form and runs it, with the chosen format', !shown() && $("#q").value === "t:Creature t:Angel c=w mv>=2 mv<=5" && $('#fmt').value === 'modern' && asked.some(u => /q=t:Creature t:Angel c=w mv>=2 mv<=5 -game:arena f:modern/.test(u)), `${$('#q').value} | ${asked.join(' ')}`);
+    ok('Search closes the form and runs it, with the chosen format', !shown() && $("#q").value === "t:Creature t:Angel c=w mv>=2 mv<=5" && $('#fmt').value === 'modern' && asked.some(u => /q=t:Creature t:Angel c=w mv>=2 mv<=5 f:modern/.test(u)), `${$('#q').value} | ${asked.join(' ')}`);
     $('#advBtn').click(); await wait(200);
     ok('opening it again shows what you filled in', $('#avSub').value === 'Angel' && rvals('mv') === '2-5' && rtxt('mv') === '2 to 5' && $('#ovBox [data-col="W"]').checked && $('#avFmt').value === 'modern', rvals('mv'));
     $('#avClear').click(); await wait(200);
     ok('Clear empties every box and puts the sliders back to "Any"', shown() && $('#avSub').value === '' && rvals('mv') === '0-16' && rtxt('mv') === 'Any' && !$('#ovBox [data-col="W"]').checked);
     $('#avClose').click(); await wait(100);
     ok('Close shuts it', !shown());
+
+    // --- the toolbar and pages of 1000 ---
+    const bar = $('#browse .toolbar'), kids = [...bar.children], sepAt = kids.indexOf($('.sep', bar));
+    ok('"Not on Arena" and "Fetch top" are gone, and so is "Load more"', !$('#notArena') && !$('#fetchTop') && !$('#more') && !/Arena|Fetch top/.test(bar.textContent));
+    ok('the sort dropdown sits on the right, beside "Click adds to"', kids.findIndex(k => k.contains($('#order'))) > sepAt && kids.findIndex(k => k.contains($('#addTo'))) === kids.findIndex(k => k.contains($('#order'))) + 1 && kids.findIndex(k => k.contains($('#fmt'))) < sepAt);
+    totalCards = 2300; asked.length = 0; $('#q').value = ''; $('#fmt').value = 'commander';
+    await runSearch(); await wait(300);
+    const tiles = () => document.querySelectorAll('#grid .tile').length, reqs = () => asked.filter(u => /cards\/search/.test(u)).length;
+    ok('a search no longer adds "not on Arena"', !asked.some(u => /arena/.test(u)) && /q=f:commander/.test(asked[0]), asked[0]);
+    ok('the first page shows 1000 cards', tiles() === 1000 && document.querySelector('#grid .tile').dataset.i === '0', tiles());
+    ok('…and only that page was fetched (6 requests of 175), not the rest', reqs() === 6 && browseResults.length === 1050, `${reqs()} ${browseResults.length}`);
+    ok('the line above says which cards and which page', /Cards 1–1,000 of 2,300 · page 1 of 3/.test($('#bstatus').textContent), $('#bstatus').textContent);
+    ok('there is an arrow to the next page, and none back on the first page', $('#pgPrev').hidden && !$('#pgNext').hidden && $('#pgNext').classList.contains('pgArrow'));
+    $('#pgNext').click(); await wait(400);
+    ok('the next arrow fetches page 2 only then, and shows cards 1001–2000', reqs() === 12 && tiles() === 1000 && document.querySelector('#grid .tile').dataset.i === '1000' && /Cards 1,001–2,000 of 2,300 · page 2 of 3/.test($('#bstatus').textContent), `${reqs()} ${tiles()} ${$('#bstatus').textContent}`);
+    ok('…now both arrows show', !$('#pgPrev').hidden && !$('#pgNext').hidden);
+    $('#pgPrev').click(); await wait(200);
+    ok('going back shows page 1 again without fetching anything', reqs() === 12 && document.querySelector('#grid .tile').dataset.i === '0' && /page 1 of 3/.test($('#bstatus').textContent), reqs());
+    $('#pgNext').click(); await wait(200); $('#pgNext').click(); await wait(400);
+    ok('the last page has the 300 cards that are left, and no next arrow', tiles() === 300 && reqs() === 14 && $('#pgNext').hidden && !$('#pgPrev').hidden && /Cards 2,001–2,300 of 2,300 · page 3 of 3/.test($('#bstatus').textContent), `${tiles()} ${reqs()} ${$('#bstatus').textContent}`);
+    document.querySelector('#grid .tile').click(); await wait(100);
+    ok('clicking a card on a later page adds that card', d.cards.some(e => e.id === 'pg-2000'), d.cards.map(e => e.id).join());
+    totalCards = 40; asked.length = 0; await runSearch(); await wait(200);
+    ok('a small search is one page with no arrows', tiles() === 40 && reqs() === 1 && $('#pgPrev').hidden && $('#pgNext').hidden && /Cards 1–40 of 40\./.test($('#bstatus').textContent), $('#bstatus').textContent);
+    totalCards = 0;
     const errs0 = window.__errs.length; const ask = askText('Name?', 'x'); await wait(100); $('#askIn').value = 'typed'; $('#askIn').dispatchEvent(new Event('input', { bubbles: true })); $('#askIn').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); if ($('#askOk')) $('#askOk').click();
     ok('other question windows still work after the form was used', (await ask) === 'typed' && window.__errs.length === errs0, window.__errs.slice(errs0).join(' '));
     sf = realSf;
