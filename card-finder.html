@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Card Finder</title>
+<style>
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{margin:0;background:#0e1016;color:#e8e6e1;font:16px/1.4 system-ui,"Segoe UI",sans-serif;display:flex;flex-direction:column;overflow:hidden}
+  button{background:#1f2431;color:#e8e6e1;border:1px solid #3a4256;border-radius:8px;padding:8px 14px;font:inherit;cursor:pointer}
+  button:hover{border-color:#d8b35a}
+  button.primary{background:#5e4a1c;border-color:#d8b35a}
+  .top{flex:none;background:#0e1016;padding:18px 20px 12px;border-bottom:1px solid #262c3a;z-index:5}
+  .bar{max-width:1200px;margin:0 auto;display:flex;gap:10px;align-items:flex-start}
+  .wrap{flex:1;position:relative}
+  input{width:100%;font-size:20px;padding:12px 16px;border-radius:10px;border:1px solid #3a4256;background:#161a23;color:#fff;outline:none}
+  input:focus{border-color:#d8b35a}
+  #makeDeck{font-size:17px;padding:12px 18px;white-space:nowrap}
+  #sugg{position:absolute;left:0;right:0;top:100%;background:#161a23;border:1px solid #3a4256;border-radius:10px;margin-top:4px;display:none;overflow:hidden;z-index:6}
+  #sugg div{padding:9px 16px;cursor:pointer}
+  #sugg div:hover,#sugg div.on{background:#2a2416}
+  #msg{color:#9299a6;font-size:14px;margin-top:8px;min-height:20px}
+  #msg.warn{color:#e8a060}
+
+  .main{flex:1;display:flex;min-height:0}
+  #results{flex:1;overflow:auto;min-width:0}
+  #grid{max-width:1200px;margin:16px auto;padding:0 20px 20px;display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:16px}
+  .tile{position:relative}
+  .tile img{width:100%;border-radius:4.75%;box-shadow:0 6px 18px #000a;cursor:zoom-in;display:block}
+  .acts{display:none;position:absolute;left:6px;right:6px;bottom:6px;gap:6px}
+  .acts button{flex:1;padding:6px 4px;font-size:13px;background:#000d;border-color:#d8b35a88}
+  .acts button:hover{background:#2a2416}
+  body.deck-on .acts{display:flex}
+  .fine{color:#6b7280;font-size:11px;text-align:center;padding:10px}
+
+  /* Deck panel */
+  #deck{display:none;width:min(470px,46vw);flex:none;border-left:1px solid #262c3a;background:#0b0d12;overflow:auto;padding:14px}
+  body.deck-on #deck{display:block}
+  .dh{display:flex;gap:8px;align-items:center;margin-bottom:6px}
+  .dh input{font-size:16px;padding:7px 10px;flex:1}
+  .dh button,.dbtns button{padding:6px 10px;font-size:13px}
+  .dinfo{font-size:13px;color:#9299a6;margin-bottom:10px;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .dinfo b{color:#d8b35a;font-size:15px}
+  .pip{display:inline-block;width:18px;height:18px;border-radius:50%;text-align:center;font:700 11px/18px system-ui;color:#111}
+  .pip.W{background:#f4ecc8}.pip.U{background:#8cc3ea}.pip.B{background:#a99c9a}.pip.R{background:#ec9a7c}.pip.G{background:#8fca95}.pip.C{background:#cfcfcf}
+  .dbtns{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+  .cmdzone{border:1px solid #d8b35a66;border-radius:10px;padding:10px;margin-bottom:14px;background:#161307}
+  .cmdzone h3{margin:0 0 8px;font:600 15px Georgia,serif;color:#d8b35a}
+  .cmdslots{display:flex;gap:10px;flex-wrap:wrap}
+  .cmdslot{width:140px}
+  .cmdslot .lbl{font-size:12px;color:#9299a6;margin-top:4px;text-align:center}
+  .cmdslot .lbl button{margin-top:4px;padding:3px 8px;font-size:12px}
+  .slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(74px,1fr));gap:6px}
+  .slot{position:relative;aspect-ratio:63/88;border-radius:6px}
+  .slot.empty{border:1px dashed #3a4256;display:flex;align-items:center;justify-content:center;text-align:center;font-size:11px;color:#5b6375;padding:4px}
+  .cmdslot .slot.empty{border-color:#d8b35a66;color:#b59a5a;font-size:13px}
+  .slot img{width:100%;height:100%;object-fit:cover;border-radius:5%;display:block;cursor:zoom-in}
+  .slot .x{position:absolute;top:2px;right:2px;width:20px;height:20px;padding:0;border-radius:50%;font-size:12px;line-height:18px;background:#000c;display:none}
+  .slot:hover .x{display:block}
+  .slot.bad img{outline:3px solid #d86060;outline-offset:-3px}
+  .slot.bad::after{content:"!";position:absolute;left:3px;top:2px;background:#d86060;color:#fff;font-weight:700;font-size:11px;width:16px;height:16px;border-radius:50%;text-align:center;line-height:16px}
+  .slot .nm{position:absolute;left:0;right:0;bottom:0;background:#000b;font-size:9px;padding:1px 3px;border-radius:0 0 5% 5%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
+
+  #big{position:fixed;inset:0;background:#000d;display:none;align-items:center;justify-content:center;z-index:10;cursor:zoom-out;gap:16px;padding:20px}
+  #big img{max-height:92vh;max-width:46vw;border-radius:4.75%}
+  #modal{position:fixed;inset:0;background:#000b;display:none;align-items:center;justify-content:center;z-index:11}
+  #modal .box{background:#161a23;border:1px solid #d8b35a;border-radius:10px;padding:16px;width:min(520px,92vw);display:flex;flex-direction:column;gap:10px}
+  #modal textarea{width:100%;height:320px;background:#0e1117;color:#e8e6e1;border:1px solid #3a4256;border-radius:6px;font:13px ui-monospace,Consolas,monospace;padding:8px}
+  #modal .row{display:flex;gap:8px;justify-content:flex-end}
+</style>
+</head>
+<body>
+<div class="top"><div class="bar">
+  <div class="wrap">
+    <input id="q" placeholder="Type a card name…" autocomplete="off" autofocus>
+    <div id="sugg"></div>
+    <div id="msg"></div>
+  </div>
+  <button id="makeDeck" class="primary">Make deck</button>
+</div></div>
+
+<div class="main">
+  <div id="results">
+    <div id="grid"></div>
+    <div class="fine">Card data and images from Scryfall. Unofficial Fan Content permitted under the Fan Content Policy. Not approved/endorsed by Wizards. Portions of the materials used are property of Wizards of the Coast. ©Wizards of the Coast LLC.</div>
+  </div>
+  <aside id="deck"></aside>
+</div>
+<div id="big"></div>
+<div id="modal"><div class="box"><b>Decklist</b><textarea id="mText" readonly></textarea>
+  <div class="row"><button id="mCopy" class="primary">Copy</button><button id="mClose">Close</button></div></div></div>
+
+<script>
+// Through the local server (Start Arcane Table.bat) when available; straight to Scryfall otherwise.
+const LOCAL = location.protocol.startsWith('http');   // served by server.ps1
+const API = LOCAL ? '/api' : 'https://api.scryfall.com';
+const img = u => (LOCAL && u && /^https:\/\/(cards|svgs)\.scryfall\.io\//.test(u)) ? '/img?u=' + encodeURIComponent(u) : u;
+const $ = id => document.getElementById(id);
+const q = $('q'), sugg = $('sugg'), grid = $('grid'), msg = $('msg'), big = $('big'), deckEl = $('deck');
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let timer, pick = -1, items = [], results = [];
+
+function note(text, warn = false) { msg.textContent = text; msg.classList.toggle('warn', warn); }
+
+async function get(url) {
+  const r = await fetch(url, { headers: { Accept: 'application/json' } });
+  return r.json();
+}
+
+/* ================= Search ================= */
+q.addEventListener('input', () => {
+  clearTimeout(timer);
+  const t = q.value.trim();
+  if (t.length < 2) { sugg.style.display = 'none'; return; }
+  timer = setTimeout(async () => {
+    try {
+      const j = await get(`${API}/cards/autocomplete?q=${encodeURIComponent(t)}`);
+      items = (j.data || []).slice(0, 10); pick = -1;
+      sugg.innerHTML = items.map((n, i) => `<div data-i="${i}">${esc(n)}</div>`).join('');
+      sugg.style.display = items.length ? 'block' : 'none';
+    } catch { }
+  }, 200);
+});
+sugg.addEventListener('click', e => { const d = e.target.closest('[data-i]'); if (d) show(items[+d.dataset.i]); });
+q.addEventListener('keydown', e => {
+  const rows = [...sugg.children];
+  if (e.key === 'ArrowDown' && rows.length) { pick = (pick + 1) % rows.length; e.preventDefault(); }
+  else if (e.key === 'ArrowUp' && rows.length) { pick = (pick - 1 + rows.length) % rows.length; e.preventDefault(); }
+  else if (e.key === 'Enter') { show(pick >= 0 ? items[pick] : q.value.trim()); return; }
+  else if (e.key === 'Escape') { sugg.style.display = 'none'; return; }
+  rows.forEach((r, i) => r.classList.toggle('on', i === pick));
+});
+document.addEventListener('click', e => { if (!e.target.closest('.wrap')) sugg.style.display = 'none'; });
+
+// Picture links for a card (both faces for double-faced cards)
+function rawFaces(c, size) {
+  if (c.image_uris) return [c.image_uris[size]];
+  return (c.card_faces || []).filter(f => f.image_uris).map(f => f.image_uris[size]);
+}
+const faces = (c, size) => rawFaces(c, size).map(img);
+
+function renderResults(list) {
+  results = list;
+  grid.innerHTML = list.map((c, i) => {
+    const f = faces(c, 'normal'); if (!f.length) return '';
+    return `<div class="tile" data-i="${i}"><img src="${esc(f[0])}" data-big="${esc(faces(c, 'large').join('|'))}" alt="${esc(c.name)}" title="${esc(c.name + ' — ' + c.set_name)}" loading="lazy">` +
+      `<div class="acts"><button data-act="add">+ Deck</button><button data-act="cmd">♛ Commander</button></div></div>`;
+  }).join('');
+}
+
+// Show a card and all its different artworks
+async function show(name) {
+  if (!name) return;
+  sugg.style.display = 'none'; q.value = name;
+  note('Searching…'); grid.innerHTML = '';
+  try {
+    const card = await get(`${API}/cards/named?fuzzy=${encodeURIComponent(name)}`);
+    if (card.object === 'error') { note(`No card found for "${name}".`, true); return; }
+    q.value = card.name;
+    const arts = await get(`${API}/cards/search?unique=art&order=released&dir=desc&q=${encodeURIComponent('!"' + card.name + '"')}`);
+    const list = arts.data && arts.data.length ? arts.data : [card];
+    renderResults(list);
+    note(`${card.name}: ${list.length} artwork${list.length > 1 ? 's' : ''}. Click a card to see it big.` +
+      (deckOpen() ? ' Pick the art you want, then press + Deck or ♛ Commander.' : ''));
+  } catch (err) { simpleShow(name, err); }
+}
+
+// Any Scryfall search (used for "show partner / background options")
+async function showQuery(query, label, filter) {
+  note('Searching…'); grid.innerHTML = '';
+  try {
+    const j = await get(`${API}/cards/search?order=edhrec&q=${encodeURIComponent(query + ' f:commander')}`);
+    let list = j.data || [];
+    if (filter) list = list.filter(filter);
+    renderResults(list);
+    note(list.length ? `${list.length} ${label}, most played first. Press ♛ Commander to pair one.` : `No ${label} found.`, !list.length);
+  } catch (err) { note('Could not reach Scryfall: ' + err.message, true); }
+}
+
+function simpleShow(name, err) {
+  const src = `${API}/cards/named?format=image&version=large&fuzzy=${encodeURIComponent(name)}`;
+  note('Loading card picture…'); results = [];
+  grid.innerHTML = `<div class="tile"><img src="${esc(src)}" data-big="${esc(src)}" alt="${esc(name)}"></div>`;
+  const im = grid.querySelector('img');
+  im.onload = () => note(`Showing ${name}. (Simple mode: only one artwork, and it can't be added to a deck. Start the app with "Start Arcane Table.bat" for full search.)`);
+  im.onerror = () => {
+    grid.innerHTML = '';
+    note(`Couldn't load "${name}". If the name is right, this page is probably open inside the chat preview, which blocks outside websites. Double-click "Start Arcane Table.bat" instead. (Details: ${err && err.message || 'blocked'})`, true);
+  };
+}
+
+grid.addEventListener('click', e => {
+  const b = e.target.closest('button[data-act]');
+  if (b) {
+    const c = results[+b.closest('.tile').dataset.i]; if (!c) return;
+    return b.dataset.act === 'add' ? addCard(c) : setCommander(c);
+  }
+  const im = e.target.closest('img'); if (im) zoom(im.dataset.big.split('|'));
+});
+function zoom(srcs) { big.innerHTML = srcs.map(s => `<img src="${esc(s)}">`).join(''); big.style.display = 'flex'; }
+big.addEventListener('click', () => big.style.display = 'none');
+
+/* ================= Deck ================= */
+const DECK_SIZE = 100;   // Commander: 100 cards counting the commander(s)
+let deck = load() || blankDeck();
+function blankDeck() { return { name: 'New deck', open: false, commanders: [], cards: [] }; }
+function load() { try { return JSON.parse(localStorage.getItem('cf-deck')); } catch { return null; } }
+function save() { try { localStorage.setItem('cf-deck', JSON.stringify(deck)); } catch { } }
+const deckOpen = () => document.body.classList.contains('deck-on');
+
+// Keep only what the deck needs from a Scryfall card
+function slim(c) {
+  const f = c.card_faces || [];
+  return {
+    id: c.id, name: c.name,
+    type: c.type_line || (f[0] && f[0].type_line) || '',
+    frontType: (f[0] && f[0].type_line) || c.type_line || '',
+    text: c.oracle_text ?? f.map(x => x.oracle_text || '').join('\n'),
+    ci: c.color_identity || [],
+    legal: (c.legalities && c.legalities.commander) || 'legal',
+    sm: rawFaces(c, 'small')[0] || '', nm: rawFaces(c, 'normal')[0] || '', big: rawFaces(c, 'large'),
+  };
+}
+
+/* Pairing rules: Partner, Partner with X, Partner—<group>, Friends forever,
+   Choose a Background + Background, Doctor's companion + Time Lord Doctor */
+function pairOf(s) {
+  const t = s.text || '';
+  let m;
+  if ((m = t.match(/Partner with ([^(\n]+)/))) return { kind: 'with', name: m[1].trim() };
+  if ((m = t.match(/^Partner\s*[—-]\s*([^(\n]+)/m))) return { kind: 'group', group: m[1].trim() };
+  if (/^Partner\b/m.test(t)) return { kind: 'partner' };
+  if (/^Friends forever\b/im.test(t)) return { kind: 'friends' };
+  if (/Choose a Background\b/i.test(t)) return { kind: 'chooseBg' };
+  if (/\bBackground\b/.test(s.frontType) && /Enchantment/.test(s.frontType)) return { kind: 'background' };
+  if (/Doctor's companion\b/i.test(t)) return { kind: 'companion' };
+  if (/Time Lord Doctor/.test(s.frontType)) return { kind: 'doctor' };
+  return null;
+}
+function canPair(a, b) {
+  const pa = pairOf(a), pb = pairOf(b);
+  if (!pa || !pb || a.name === b.name) return false;
+  const k = [pa.kind, pb.kind].sort().join('+');
+  if (k === 'partner+partner' || k === 'friends+friends') return true;
+  if (k === 'background+chooseBg' || k === 'companion+doctor') return true;
+  if (k === 'group+group') return pa.group.toLowerCase() === pb.group.toLowerCase();
+  if (k === 'with+with') return b.name.toLowerCase().startsWith(pa.name.toLowerCase()) && a.name.toLowerCase().startsWith(pb.name.toLowerCase());
+  return false;
+}
+const PAIR_HELP = {
+  partner:    p => ['Partner: add another commander with Partner', 'kw:partner is:commander -o:"partner with"', 'partner commanders'],
+  with:       p => [`Partner with ${p.name}`, null, null],
+  group:      p => [`Partner—${p.group}`, `o:"Partner—${p.group}"`, `"Partner—${p.group}" commanders`],
+  friends:    p => ['Friends forever: add another Friends forever commander', 'o:"friends forever"', 'Friends forever commanders'],
+  chooseBg:   p => ['Choose a Background: add a Background', 't:background', 'Backgrounds'],
+  background: p => ['Add a "Choose a Background" commander', 'o:"choose a background"', '"Choose a Background" commanders'],
+  companion:  p => ["Doctor's companion: add a Time Lord Doctor", 't:"time lord" t:doctor', 'Doctors'],
+  doctor:     p => ["Add a Doctor's companion", `o:"doctor's companion"`, "Doctor's companions"],
+};
+function canLead(s) {
+  return (/\bLegendary\b/.test(s.frontType) && /\bCreature\b/.test(s.frontType)) || /can be your commander/i.test(s.text) || pairOf(s)?.kind === 'background';
+}
+const isBasic = s => /\bBasic\b/.test(s.frontType) && /\bLand\b/.test(s.frontType);
+const anyNumber = s => /any number of cards named/i.test(s.text);
+const room = () => DECK_SIZE - deck.commanders.length;
+const identity = () => new Set(deck.commanders.flatMap(c => c.ci));
+function problem(s) {
+  if (s.legal === 'banned') return 'Banned in Commander';
+  if (s.legal === 'not_legal') return 'Not legal in Commander';
+  if (deck.commanders.length) { const id = identity(); const out = s.ci.filter(x => !id.has(x)); if (out.length) return `Outside your commander's colors (${out.join('')})`; }
+  return '';
+}
+
+function addCard(c) {
+  const s = slim(c);
+  if (deck.cards.length >= room()) return note(`The deck is full (${DECK_SIZE} cards). Remove a card first.`, true);
+  if (!isBasic(s) && !anyNumber(s) && [...deck.cards, ...deck.commanders].some(x => x.name === s.name))
+    return note(`${s.name} is already in the deck. Commander decks allow only one copy (except basic lands).`, true);
+  deck.cards.push(s); save(); renderDeck();
+  const p = problem(s);
+  note(`Added ${s.name} (${deck.cards.length + deck.commanders.length}/${DECK_SIZE}).` + (p ? ` Warning: ${p}.` : ''), !!p);
+}
+
+function setCommander(c) {
+  const s = slim(c);
+  if (!canLead(s)) return note(`${s.name} can't be a commander. It needs to be a legendary creature, say "can be your commander", or be a Background paired with a "Choose a Background" commander.`, true);
+  if (deck.commanders.some(x => x.name === s.name)) return note(`${s.name} is already your commander.`, true);
+  const [first] = deck.commanders;
+  let text;
+  if (first && canPair(first, s)) {
+    deck.commanders = [first, s];
+    text = `${s.name} pairs with ${first.name}. You now have two commanders.`;
+  } else {
+    const old = deck.commanders.map(x => x.name);
+    deck.commanders = [s];
+    text = old.length ? `${s.name} is now your commander (replaced ${old.join(' + ')}${first ? `; ${s.name} can't pair with ${first.name}` : ''}).` : `${s.name} is your commander.`;
+    const p = pairOf(s);
+    if (p) text += ` It has ${PAIR_HELP[p.kind](p)[0].split(':')[0]}, so you can add a second commander.`;
+  }
+  deck.cards = deck.cards.filter(x => x.name !== s.name);   // a card can't be in both places
+  save(); renderDeck();
+  const over = deck.cards.length - room();
+  note(text + (over > 0 ? ` The deck is now ${over} card${over > 1 ? 's' : ''} over ${DECK_SIZE}; remove ${over > 1 ? 'some' : 'one'}.` : ''), over > 0);
+}
+
+function slotHTML(s, where, i) {
+  const p = where === 'card' ? problem(s) : '';
+  return `<div class="slot ${p ? 'bad' : ''}" title="${esc(s.name + (p ? ' — ' + p : ''))}">` +
+    `<img src="${esc(img(where === 'cmd' ? s.nm : s.sm))}" data-where="${where}" data-i="${i}" alt="${esc(s.name)}" loading="lazy">` +
+    (where === 'card' ? `<span class="nm">${esc(s.name)}</span>` : '') +
+    `<button class="x" data-rm="${where}" data-i="${i}" title="Remove">✕</button></div>`;
+}
+
+function renderDeck() {
+  document.body.classList.toggle('deck-on', !!deck.open);
+  if (!deck.open) return;
+  const cm = deck.commanders, total = cm.length + deck.cards.length;
+  const pips = [...identity()].sort((a, b) => 'WUBRG'.indexOf(a) - 'WUBRG'.indexOf(b));
+  const bad = deck.cards.filter(problem).length;
+
+  // Commander(s) box: one slot, plus a second when the commander can pair
+  let cmdSlots = cm.length ? slotHTML(cm[0], 'cmd', 0) : `<div class="slot empty">Commander(s)<br><br>Search a card, then press ♛ Commander</div>`;
+  cmdSlots = `<div class="cmdslot">${cmdSlots}<div class="lbl">${cm[0] ? esc(cm[0].name) : ''}</div></div>`;
+  const p = cm[0] && pairOf(cm[0]);
+  if (cm[1]) cmdSlots += `<div class="cmdslot">${slotHTML(cm[1], 'cmd', 1)}<div class="lbl">${esc(cm[1].name)}</div></div>`;
+  else if (p) {
+    const [label] = PAIR_HELP[p.kind](p);
+    cmdSlots += `<div class="cmdslot"><div class="slot empty">${esc(label.split(':')[0])}<br><br>Empty slot</div>` +
+      `<div class="lbl">${esc(label.includes(':') ? label.split(':')[1].trim() : '')}<br><button data-pairs>${p.kind === 'with' ? 'Find ' + esc(p.name) : 'Show options'}</button></div></div>`;
+  }
+
+  const n = Math.max(room(), deck.cards.length);
+  let slots = '';
+  for (let i = 0; i < n; i++) slots += deck.cards[i] ? slotHTML(deck.cards[i], 'card', i) : `<div class="slot empty">Empty slot</div>`;
+
+  deckEl.innerHTML = `
+    <div class="dh"><input id="dName" value="${esc(deck.name)}" title="Deck name"><button id="dClose" title="Hide the deck panel">✕</button></div>
+    <div class="dinfo"><b>${total}/${DECK_SIZE}</b> cards ${pips.length ? '· Colors ' + pips.map(c => `<span class="pip ${c}">${c}</span>`).join('') : ''}
+      ${bad ? `· <span style="color:#d86060">${bad} card${bad > 1 ? 's' : ''} with a problem (red)</span>` : ''}</div>
+    <div class="dbtns"><button id="dExport">Export decklist</button><button id="dNew">New deck</button></div>
+    <div class="cmdzone"><h3>Commander(s)</h3><div class="cmdslots">${cmdSlots}</div></div>
+    <div class="slots">${slots}</div>`;
+}
+
+$('makeDeck').onclick = () => {
+  deck.open = true; save(); renderDeck(); renderResults(results);
+  note(deck.cards.length || deck.commanders.length ? 'Deck open. Search a card, then press + Deck or ♛ Commander.' : 'New deck. Search for your commander first, then press ♛ Commander on it.');
+  q.focus();
+};
+deckEl.addEventListener('change', e => { if (e.target.id === 'dName') { deck.name = e.target.value.trim() || 'New deck'; save(); } });
+deckEl.addEventListener('click', e => {
+  const t = e.target;
+  if (t.id === 'dClose') { deck.open = false; save(); return renderDeck(); }
+  if (t.id === 'dNew') {
+    if ((deck.cards.length || deck.commanders.length) && !confirm(`Start a new deck? "${deck.name}" will be cleared. (Export it first if you want to keep it.)`)) return;
+    deck = blankDeck(); deck.open = true; save(); renderDeck(); return note('New deck. Search for your commander first.');
+  }
+  if (t.id === 'dExport') return exportDeck();
+  if ('pairs' in t.dataset) {
+    const first = deck.commanders[0], p = pairOf(first), [, query, label] = PAIR_HELP[p.kind](p);
+    return p.kind === 'with' ? show(p.name) : showQuery(query, label, c => canPair(first, slim(c)));
+  }
+  if (t.dataset.rm) {
+    const i = +t.dataset.i, list = t.dataset.rm === 'cmd' ? deck.commanders : deck.cards;
+    const [gone] = list.splice(i, 1); save(); renderDeck();
+    return note(`Removed ${gone.name}.`);
+  }
+  if (t.tagName === 'IMG') { const s = (t.dataset.where === 'cmd' ? deck.commanders : deck.cards)[+t.dataset.i]; if (s) zoom(s.big.map(img)); }
+});
+
+// Text format the full table (arcane-table.html → Decks → Import) understands
+function exportDeck() {
+  const counts = new Map();
+  deck.cards.forEach(s => counts.set(s.name, (counts.get(s.name) || 0) + 1));
+  const text = (deck.commanders.length ? 'Commander\n' + deck.commanders.map(s => '1 ' + s.name).join('\n') + '\n\n' : '') +
+    'Deck\n' + [...counts].map(([n, k]) => `${k} ${n}`).join('\n');
+  $('mText').value = text; $('modal').style.display = 'flex';
+}
+$('mCopy').onclick = async () => {
+  try { await navigator.clipboard.writeText($('mText').value); $('mCopy').textContent = 'Copied'; }
+  catch { $('mText').select(); $('mCopy').textContent = 'Press Ctrl+C'; }
+  setTimeout(() => $('mCopy').textContent = 'Copy', 1500);
+};
+$('mClose').onclick = () => $('modal').style.display = 'none';
+
+renderDeck();
+</script>
+</body>
+</html>

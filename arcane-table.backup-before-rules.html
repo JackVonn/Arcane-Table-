@@ -1,0 +1,1505 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arcane Table</title>
+<style>
+:root{--bg:#0d0f14;--panel:#161a23;--panel2:#1f2431;--line:#2d3445;--gold:#d8b35a;--text:#e8e6e1;--dim:#9299a6;--accent:#5aa0d8;--red:#d86060;--green:#5ac98a;--cw:76px}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:radial-gradient(ellipse at top,#1a2030 0%,#0a0c11 70%);color:var(--text);font:14px/1.4 system-ui,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+header{display:flex;align-items:center;gap:18px;padding:8px 16px;background:#08090d;border-bottom:1px solid var(--line);flex:none}
+h1{font:600 19px Georgia,"Times New Roman",serif;color:var(--gold);margin:0;letter-spacing:.6px}
+h2,h3,h4{font-family:Georgia,serif;color:var(--gold);font-weight:600;margin:.4em 0}
+nav{display:flex;gap:4px}
+nav button{background:none;border:none;border-bottom:2px solid transparent;border-radius:0;padding:6px 14px;color:var(--dim);font-size:15px}
+nav button.on{color:var(--text);border-bottom-color:var(--gold)}
+header .fine{margin-left:auto;color:var(--dim);font-size:11px;max-width:520px;text-align:right}
+main{flex:1;min-height:0;display:flex}
+section{display:none;flex:1;min-width:0;min-height:0}
+section.on{display:flex}
+button,.btnlike{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:5px 10px;cursor:pointer;font:inherit;line-height:1.2;display:inline-block}
+button:hover,.btnlike:hover{border-color:var(--gold)}
+button.primary{background:#5e4a1c;border-color:var(--gold)}
+button.danger:hover{border-color:var(--red);color:#ffb3b3}
+button:disabled{opacity:.5;cursor:default}
+input,select,textarea{background:#0e1117;color:var(--text);border:1px solid var(--line);border-radius:6px;padding:5px 8px;font:inherit}
+textarea{width:100%;resize:vertical;font-family:ui-monospace,Consolas,monospace;font-size:12.5px}
+label{color:var(--dim)}
+.dim{color:var(--dim)}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+
+/* ---------- Browse ---------- */
+#browse{flex-direction:column;padding:10px 14px;gap:8px;overflow:hidden}
+.toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.toolbar .sep{flex:1}
+#grid{flex:1;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px;padding:4px 4px 20px;align-content:start}
+.tile{position:relative;cursor:pointer;border-radius:5%;transition:transform .12s}
+.tile:hover{transform:translateY(-3px)}
+.tile img,.tile .frame{width:100%;display:block;border-radius:4.75%;box-shadow:0 4px 14px #0009}
+.tile .rank{position:absolute;top:6px;left:6px;background:#000c;color:var(--gold);font-size:11px;padding:1px 6px;border-radius:9px;border:1px solid #d8b35a66}
+.tile .indeck{position:absolute;top:6px;right:6px;background:var(--green);color:#03140a;font-weight:700;font-size:12px;padding:1px 7px;border-radius:9px}
+#moreWrap{text-align:center}
+
+/* ---------- Card frame (cards with no image) ---------- */
+.frame{aspect-ratio:63/88;width:100%;container-type:inline-size;background:linear-gradient(160deg,#4a3f2c,#211c14);border:2px solid #0a0a0a;border-radius:4.75%;padding:5%;display:flex;flex-direction:column;gap:2.5cqw;overflow:hidden;color:#f3ead6}
+.frame .fn{display:flex;justify-content:space-between;gap:4px;font:700 7.5cqw/1.1 Georgia,serif;background:#0006;padding:2cqw 3cqw;border-radius:2cqw}
+.frame .fm{font-family:ui-monospace,monospace;font-weight:400;white-space:nowrap}
+.frame .fa{flex:0 0 38%;background:linear-gradient(135deg,#2c3a4f,#4b3b5e);border-radius:2cqw;background-size:cover;background-position:center}
+.frame .ft{font:600 6.5cqw/1.1 Georgia,serif;background:#0006;padding:1.5cqw 3cqw;border-radius:2cqw}
+.frame .fx{flex:1;font-size:6cqw;line-height:1.25;background:#f3ead6;color:#1d1912;padding:3cqw;border-radius:2cqw;overflow:hidden}
+.frame .fp{align-self:flex-end;font:700 8cqw Georgia,serif;background:#0008;padding:1cqw 4cqw;border-radius:2cqw}
+
+/* ---------- Decks ---------- */
+#decks{padding:12px 14px;gap:16px;overflow:hidden}
+.deckcol{width:270px;flex:none;overflow:auto;display:flex;flex-direction:column;gap:6px}
+.ditem{padding:7px 10px;border:1px solid var(--line);border-radius:6px;cursor:pointer;background:var(--panel);display:flex;justify-content:space-between;gap:6px}
+.ditem.on{border-color:var(--gold);background:#2a2416}
+.ditem small{color:var(--dim)}
+#deckMain{flex:1;min-width:0;overflow:auto}
+.dhead{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+.dhead input{font-size:16px;width:320px}
+.dgrid{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:18px}
+.group h4{margin:12px 0 4px;font-size:14px}
+.dline{display:flex;align-items:center;gap:6px;padding:2px 4px;border-radius:4px}
+.dline:hover{background:var(--panel2)}
+.dline .n{width:22px;text-align:right;color:var(--gold)}
+.dline .nm{flex:1;cursor:default}
+.dline .mc{color:var(--dim);font-family:ui-monospace,monospace;font-size:12px}
+.dline button{padding:0 6px;font-size:12px}
+.dline .crown.on{color:var(--gold);border-color:var(--gold)}
+.dimport textarea{height:200px}
+.cust{display:flex;justify-content:space-between;align-items:center;gap:6px;padding:4px 8px;border:1px solid var(--line);border-radius:6px;background:var(--panel)}
+.cust span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cust button{padding:1px 6px;font-size:12px}
+
+/* ---------- Play ---------- */
+#play{overflow:hidden}
+#setup{margin:30px auto;max-width:620px;width:100%;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px 22px;align-self:flex-start;display:flex;flex-direction:column;gap:12px}
+.seat{display:flex;gap:8px;align-items:center}
+.seat input{width:160px}
+.seat select{flex:1}
+#table{flex:1;display:flex;min-width:0}
+#tmain{flex:1;display:flex;flex-direction:column;min-width:0}
+#boards{flex:1;display:flex;flex-direction:column;gap:6px;padding:6px;overflow:auto;min-height:0}
+.pboard{flex:1;min-height:200px;display:flex;flex-direction:column;background:#141820cc;border:1px solid var(--line);border-radius:8px}
+.pboard.active{border-color:var(--gold);box-shadow:0 0 0 1px #d8b35a44,0 0 18px #d8b35a22}
+.phead{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:5px 8px;border-bottom:1px solid var(--line);font-size:13px}
+.phead b{font:600 15px Georgia,serif}
+.phead button{padding:2px 8px;font-size:12px}
+.tag{background:var(--gold);color:#1b1404;font-size:11px;font-weight:700;padding:1px 7px;border-radius:9px}
+.life{display:inline-flex;align-items:center;gap:3px;background:#0008;border-radius:8px;padding:1px 4px}
+.life .lv{font:700 18px Georgia,serif;min-width:34px;text-align:center}
+.life.low .lv{color:var(--red)}
+.poison{display:inline-flex;align-items:center;gap:3px;color:#9fd88a}
+.cnt{padding:2px 8px;border:1px dashed var(--line);border-radius:6px;color:var(--dim)}
+.pbody{flex:1;display:flex;min-height:0}
+.bf{flex:1;display:flex;flex-direction:column;gap:6px;padding:6px;overflow:auto;min-width:0}
+.bfrow{display:flex;flex-wrap:wrap;gap:6px;align-items:flex-start;min-height:calc(var(--cw)*1.0)}
+.bfrow.land{border-top:1px dashed #ffffff14;padding-top:6px}
+.piles{display:flex;gap:6px;padding:6px;border-left:1px solid var(--line);align-items:flex-start}
+.pile{width:calc(var(--cw) + 8px);display:flex;flex-direction:column;align-items:center;gap:3px;padding:3px;border:1px dashed var(--line);border-radius:6px;cursor:pointer;min-height:calc(var(--cw)*1.4 + 22px)}
+.pile .pl{font-size:11px;color:var(--dim);white-space:nowrap}
+.pile .stack{display:flex;flex-direction:column;gap:2px}
+.drop.over{outline:2px solid var(--accent);outline-offset:-2px;background:#5aa0d812}
+.ci{width:var(--cw);aspect-ratio:63/88;position:relative;flex:none;transition:transform .15s,margin .15s;cursor:grab;border-radius:5%}
+.ci img,.ci .frame{width:100%;height:100%;display:block;border-radius:4.75%;box-shadow:0 2px 6px #000a;object-fit:cover}
+.ci.tapped{transform:rotate(90deg);margin:0 calc(var(--cw)*.2)}
+.ci.token::after{content:"TOKEN";position:absolute;bottom:3px;left:50%;transform:translateX(-50%);font-size:8px;background:#000c;color:#ddd;padding:0 4px;border-radius:4px}
+.cback{width:100%;height:100%;border-radius:4.75%;border:2px solid #0a0a0a;background:radial-gradient(ellipse at center,#7a5a2a 0 22%,transparent 23%),repeating-linear-gradient(45deg,#3a2817 0 6px,#47321c 6px 12px);box-shadow:0 2px 6px #000a}
+.ctrs{position:absolute;bottom:4px;left:3px;right:3px;display:flex;flex-wrap:wrap;gap:2px;justify-content:center}
+.atkb{position:absolute;top:3px;left:2px;right:2px;text-align:center;background:#7a1f1fe6;color:#fff;font-size:9px;font-weight:700;padding:0 3px;border-radius:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cmddmg{color:#e8a060;font-size:12px}
+.pick{display:flex;flex-direction:column;gap:4px;max-height:220px;overflow:auto}
+.pick label{color:var(--text)}
+.ctr{background:#000d;border:1px solid var(--gold);color:var(--gold);font-size:10px;font-weight:700;padding:0 4px;border-radius:7px}
+#handbar{flex:none;border-top:1px solid var(--line);background:#0b0d12;padding:6px 8px;display:flex;gap:10px;align-items:center;min-height:calc(var(--cw)*1.5 + 16px)}
+#handbar .hand{flex:1;display:flex;gap:6px;overflow-x:auto;padding:4px;min-height:calc(var(--cw)*1.45);--cw:92px}
+#handbar .hinfo{display:flex;flex-direction:column;gap:4px;width:150px;flex:none}
+#handbar .hinfo button{font-size:12px;padding:3px 6px}
+#tside{width:230px;flex:none;border-left:1px solid var(--line);background:#0b0d12;padding:8px;display:flex;flex-direction:column;gap:7px;min-height:0}
+#tside .turn{font:600 15px Georgia,serif;color:var(--gold)}
+#log{flex:1;overflow:auto;font-size:12px;color:var(--dim);border-top:1px solid var(--line);padding-top:6px;display:flex;flex-direction:column;gap:2px}
+#log .t{color:var(--gold);margin-top:4px}
+
+/* ---------- Floating UI ---------- */
+#preview{position:fixed;right:14px;bottom:14px;width:300px;pointer-events:none;z-index:50;display:none;filter:drop-shadow(0 10px 30px #000)}
+#preview img,#preview .frame{width:100%;border-radius:4.75%;display:block}
+#preview.left{right:auto;left:14px}
+#ctx{position:fixed;z-index:60;background:#12151d;border:1px solid var(--gold);border-radius:8px;padding:4px;display:none;min-width:190px;box-shadow:0 10px 30px #000c;max-height:80vh;overflow:auto}
+#ctx div,#ctx a{display:block;padding:5px 10px;border-radius:5px;cursor:pointer;color:var(--text);text-decoration:none;font-size:13px}
+#ctx div:hover,#ctx a:hover{background:#2a2416}
+#ctx hr{border:none;border-top:1px solid var(--line);margin:3px 0}
+#viewer{position:fixed;top:60px;right:250px;width:460px;max-height:calc(100vh - 90px);z-index:40;background:#12151dee;border:1px solid var(--gold);border-radius:10px;display:none;flex-direction:column;box-shadow:0 10px 40px #000c}
+#viewer .vh{display:flex;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid var(--line)}
+#viewer .vh b{flex:1;font-family:Georgia,serif;color:var(--gold)}
+#viewer .vb{overflow:auto;padding:10px;display:flex;flex-wrap:wrap;gap:8px;--cw:96px}
+#overlay{position:fixed;inset:0;background:#000a;z-index:70;display:none;align-items:center;justify-content:center}
+#overlay .box{background:var(--panel);border:1px solid var(--gold);border-radius:10px;padding:16px 18px;min-width:340px;max-width:560px;display:flex;flex-direction:column;gap:10px}
+#overlay .box .row{justify-content:flex-end}
+.form{display:grid;grid-template-columns:110px 1fr;gap:6px 10px;align-items:center}
+.form textarea{height:90px;font-family:inherit;font-size:13px}
+#toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#2a2416;border:1px solid var(--gold);padding:7px 16px;border-radius:20px;z-index:80;display:none}
+</style>
+</head>
+<body>
+<header>
+  <h1>Arcane Table</h1>
+  <nav>
+    <button data-tab="browse" class="on">Cards</button>
+    <button data-tab="decks">Decks</button>
+    <button data-tab="play">Play</button>
+  </nav>
+  <div class="fine">Unofficial Fan Content permitted under the Fan Content Policy. Not approved/endorsed by Wizards. Portions of the materials used are property of Wizards of the Coast. ©Wizards of the Coast LLC. Card data &amp; images: <a href="https://scryfall.com" style="color:var(--dim)">Scryfall</a>.</div>
+</header>
+
+<main>
+<!-- ================= CARDS ================= -->
+<section id="browse" class="on">
+  <div class="toolbar">
+    <input id="q" size="38" placeholder="Search — Scryfall syntax works (t:cat, o:draw, c:g, cmc<3)">
+    <select id="fmt" title="Format legality">
+      <option value="commander" selected>Commander-legal</option>
+      <option value="legacy">Legacy</option>
+      <option value="vintage">Vintage</option>
+      <option value="pauper">Pauper</option>
+      <option value="modern">Modern</option>
+      <option value="">Any format</option>
+    </select>
+    <label><input type="checkbox" id="notArena" checked> Not on Arena</label>
+    <select id="order">
+      <option value="edhrec" selected>Most played first</option>
+      <option value="name">Name</option>
+      <option value="cmc">Mana value</option>
+      <option value="released">Newest</option>
+      <option value="usd">Price</option>
+    </select>
+    <button id="go" class="primary">Search</button>
+    <button id="fetchTop" title="Keep loading pages until you have this many cards">Fetch top…</button>
+    <span class="sep"></span>
+    <label>Click adds to <select id="addTo"></select></label>
+    <span class="dim" style="font-size:12px">Shift-click = commander</span>
+  </div>
+  <div id="bstatus" class="dim"></div>
+  <div id="grid"></div>
+  <div id="moreWrap"><button id="more" hidden>Load more</button></div>
+</section>
+
+<!-- ================= DECKS ================= -->
+<section id="decks">
+  <div class="deckcol">
+    <h3>Decks</h3>
+    <div id="deckList" style="display:flex;flex-direction:column;gap:5px"></div>
+    <button id="newDeck">+ New deck</button>
+    <button id="reStarters" title="Re-download Mike's Deck and The Ur-Dragon from Scryfall">↻ Reload built-in decks</button>
+    <h3 style="margin-top:16px">Custom cards</h3>
+    <div id="customList" style="display:flex;flex-direction:column;gap:4px"></div>
+    <div class="row">
+      <button id="newCustom">+ New custom card</button>
+      <label class="btnlike">Load card file<input type="file" id="cardFile" accept=".json,application/json" hidden></label>
+      <button id="saveCustoms">Save card file</button>
+    </div>
+  </div>
+  <div id="deckMain"></div>
+</section>
+
+<!-- ================= PLAY ================= -->
+<section id="play">
+  <div id="setup"></div>
+  <div id="table" style="display:none">
+    <div id="tmain">
+      <div id="boards"></div>
+      <div id="handbar"></div>
+    </div>
+    <aside id="tside">
+      <div class="turn" id="turnInfo"></div>
+      <button class="primary" data-act="endturn">End turn ▶</button>
+      <label><input type="checkbox" id="autoUD" checked> Auto untap + draw</label>
+      <div class="row"><button data-act="d20">d20</button><button data-act="d6">d6</button><button data-act="coin">Coin</button></div>
+      <button data-act="token">Create token…</button>
+      <button data-act="players" title="Damage, life loss or life gain for several players at once">Damage / drain players…</button>
+      <button data-act="endcombat" title="Exiles myriad tokens and clears attack markers">End combat</button>
+      <label>Card size <input type="range" id="csize" min="56" max="120" value="76"></label>
+      <button class="danger" data-act="quit">End game</button>
+      <div id="log"></div>
+    </aside>
+  </div>
+</section>
+</main>
+
+<div id="preview"></div>
+<div id="ctx"></div>
+<div id="viewer"><div class="vh"><b id="vTitle"></b><span id="vBtns" class="row"></span><button id="vClose">✕</button></div><div class="vb" id="vBody"></div></div>
+<div id="overlay"><div class="box" id="ovBox"></div></div>
+<div id="toast"></div>
+
+<script>
+'use strict';
+// Through the local server (Start Arcane Table.bat) when available; straight to Scryfall otherwise.
+const LOCAL = location.protocol.startsWith('http');   // served by server.ps1 (yours, or a friend's room link)
+const API = LOCAL ? '/api' : 'https://api.scryfall.com';
+const imgSrc = u => (LOCAL && u && /^https:\/\/(cards|svgs)\.scryfall\.io\//.test(u)) ? '/img?u=' + encodeURIComponent(u) : u;
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const uidGen = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+
+/* ====================== Storage (IndexedDB, falls back to memory) ====================== */
+const DB = (() => {
+  const mem = { cards: new Map(), kv: new Map() };
+  let dbp = null, ok = true;
+  function open() {
+    if (dbp) return dbp;
+    dbp = new Promise((res, rej) => {
+      try {
+        const r = indexedDB.open('arcane-table', 1);
+        r.onupgradeneeded = () => { const d = r.result; d.createObjectStore('cards', { keyPath: 'id' }); d.createObjectStore('kv'); };
+        r.onsuccess = () => res(r.result);
+        r.onerror = () => rej(r.error);
+      } catch (e) { rej(e); }
+    }).catch(e => { ok = false; console.warn('IndexedDB unavailable, using memory', e); return null; });
+    return dbp;
+  }
+  async function run(store, mode, fn) {
+    const d = await open();
+    if (!d) return fn(null);
+    return new Promise((res, rej) => {
+      const t = d.transaction(store, mode), s = t.objectStore(store);
+      const req = fn(s);
+      t.oncomplete = () => res(req && 'result' in req ? req.result : undefined);
+      t.onerror = () => rej(t.error);
+    });
+  }
+  return {
+    putCards: cs => run('cards', 'readwrite', s => { if (!s) { cs.forEach(c => mem.cards.set(c.id, c)); return; } cs.forEach(c => s.put(c)); }),
+    delCard: id => run('cards', 'readwrite', s => s ? s.delete(id) : mem.cards.delete(id)),
+    allCards: () => run('cards', 'readonly', s => s ? s.getAll() : { result: [...mem.cards.values()] }),
+    get: k => run('kv', 'readonly', s => s ? s.get(k) : { result: mem.kv.get(k) }),
+    set: (k, v) => run('kv', 'readwrite', s => s ? s.put(v, k) : mem.kv.set(k, v)),
+    del: k => run('kv', 'readwrite', s => s ? s.delete(k) : mem.kv.delete(k)),
+  };
+})();
+
+/* ====================== Card cache ====================== */
+const Cards = {
+  byId: new Map(), byName: new Map(),
+  add(cs) {
+    for (const c of cs) {
+      this.byId.set(c.id, c);
+      const n = c.name.toLowerCase();
+      this.byName.set(n, c);
+      const front = n.split(' // ')[0];
+      if (!this.byName.has(front) || c.custom) this.byName.set(front, c);
+    }
+  },
+  find(name) { return this.byName.get(String(name).toLowerCase().trim()); },
+  customs() { return [...this.byId.values()].filter(c => c.custom).sort((a, b) => a.name.localeCompare(b.name)); },
+};
+function cacheCards(cs) { Cards.add(cs); DB.putCards(cs).catch(e => console.warn(e)); }
+
+/* ====================== Scryfall ====================== */
+let lastCall = 0;
+async function sf(url, body) {
+  const wait = lastCall + 110 - Date.now();   // Scryfall asks for ~10 requests/second max
+  if (wait > 0) await sleep(wait);
+  lastCall = Date.now();
+  const opt = { headers: { Accept: 'application/json' } };
+  if (body) { opt.method = 'POST'; opt.headers['Content-Type'] = 'application/json'; opt.body = JSON.stringify(body); }
+  let r;
+  try { r = await fetch(url, opt); }
+  catch (e) { throw new Error('Could not reach Scryfall. Check your internet connection.'); }
+  if (r.status === 429) { await sleep(1000); return sf(url, body); }
+  const j = await r.json();
+  if (j.object === 'error') { const e = new Error(j.details || 'Scryfall error'); e.status = j.status; throw e; }
+  return j;
+}
+function slim(c) {
+  const f = c.card_faces || [];
+  const iu = c.image_uris || (f[0] && f[0].image_uris) || {};
+  const bu = (!c.image_uris && f[1] && f[1].image_uris) || null;
+  const pick = k => (c[k] ?? (f[0] && f[0][k]));
+  const pw = pick('power');
+  return {
+    id: c.id, name: c.name,
+    mana: pick('mana_cost') || '', cmc: c.cmc || 0,
+    type: c.type_line || pick('type_line') || '',
+    text: c.oracle_text ?? f.map(x => x.name + ': ' + (x.oracle_text || '')).join('\n\n'),
+    pt: pw != null ? pw + '/' + pick('toughness') : '',
+    loy: pick('loyalty') || '',
+    img: iu.normal || '', sm: iu.small || iu.normal || '',
+    back: bu ? bu.normal : '', backSm: bu ? (bu.small || bu.normal) : '',
+    rank: c.edhrec_rank || null,
+    arena: (c.games || []).includes('arena'),
+    uri: c.scryfall_uri || '',
+  };
+}
+
+/* ====================== Card rendering ====================== */
+function frameHTML(c) {
+  return `<div class="frame"><div class="fn"><span>${esc(c.name)}</span><span class="fm">${esc(c.mana)}</span></div>` +
+    `<div class="fa" ${c.art ? `style="background-image:url('${c.art}')"` : ''}></div>` +
+    `<div class="ft">${esc(c.type)}</div><div class="fx">${esc(c.text).replace(/\n/g, '<br>')}</div>` +
+    (c.pt || c.loy ? `<div class="fp">${esc(c.pt || c.loy)}</div>` : '') + `</div>`;
+}
+function faceHTML(c, big, backFace) {
+  const src = backFace ? (big ? c.back : c.backSm || c.back) : (big ? c.img : c.sm || c.img);
+  return src ? `<img src="${esc(imgSrc(src))}" alt="${esc(c.name)}" draggable="false" loading="lazy">` : frameHTML(c);
+}
+
+/* ====================== UI helpers ====================== */
+function toast(msg, ms = 1800) {
+  const t = $('#toast'); t.textContent = msg; t.style.display = 'block';
+  clearTimeout(toast._t); toast._t = setTimeout(() => t.style.display = 'none', ms);
+}
+function overlay(html) { $('#ovBox').innerHTML = html; $('#overlay').style.display = 'flex'; }
+function closeOverlay() { $('#overlay').style.display = 'none'; $('#ovBox').innerHTML = ''; }
+function askText(title, def = '', placeholder = '') {
+  return new Promise(res => {
+    overlay(`<b>${esc(title)}</b><input id="askIn" value="${esc(def)}" placeholder="${esc(placeholder)}"><div class="row"><button id="askNo">Cancel</button><button id="askOk" class="primary">OK</button></div>`);
+    const inp = $('#askIn'); inp.focus(); inp.select();
+    const done = v => { closeOverlay(); res(v); };
+    $('#askOk').onclick = () => done(inp.value.trim());
+    $('#askNo').onclick = () => done(null);
+    inp.onkeydown = e => { if (e.key === 'Enter') done(inp.value.trim()); if (e.key === 'Escape') done(null); };
+  });
+}
+function confirmBox(msg) {
+  return new Promise(res => {
+    overlay(`<div>${esc(msg)}</div><div class="row"><button id="cNo">Cancel</button><button id="cOk" class="primary">OK</button></div>`);
+    $('#cOk').onclick = () => { closeOverlay(); res(true); };
+    $('#cNo').onclick = () => { closeOverlay(); res(false); };
+  });
+}
+function download(name, text) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+  a.download = name; document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+}
+
+/* Hover preview */
+document.addEventListener('mouseover', e => {
+  const el = e.target.closest && e.target.closest('[data-prev]');
+  const pv = $('#preview');
+  if (!el) { pv.style.display = 'none'; return; }
+  const c = Cards.byId.get(el.dataset.prev) || (G && findCardObj(el.dataset.prev));
+  if (!c) return;
+  pv.innerHTML = faceHTML(c, true, el.dataset.pb === '1');
+  pv.classList.toggle('left', e.clientX > innerWidth * 0.6);
+  pv.style.display = 'block';
+});
+function hidePreview() { $('#preview').style.display = 'none'; }
+
+/* Tabs */
+$$('nav button').forEach(b => b.onclick = () => showTab(b.dataset.tab));
+function showTab(t) {
+  $$('nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
+  $$('main > section').forEach(s => s.classList.toggle('on', s.id === t));
+  if (t === 'decks') renderDecks();
+  if (t === 'play') renderPlay();
+  if (t === 'browse') renderBrowse();
+}
+
+/* ====================== Decks data ====================== */
+let decks = [], curDeck = null;
+const saveDecks = () => DB.set('decks', decks).catch(e => console.warn(e));
+function newDeck(name = 'New deck', format = 'commander') {
+  const d = { id: uidGen(), name, format, cards: [] }; decks.push(d); saveDecks(); return d;
+}
+function deckCount(d) { return d.cards.reduce((a, x) => a + x.n, 0); }
+function deckAdd(d, card, n = 1, cmdr = false) {
+  let e = d.cards.find(x => x.id === card.id);
+  if (!e) { e = { id: card.id, n: 0, cmdr: false }; d.cards.push(e); }
+  e.n += n; if (cmdr) e.cmdr = true;
+  if (e.n <= 0) d.cards = d.cards.filter(x => x !== e);
+  cacheCards([card]); saveDecks();
+}
+
+/* ====================== Browse ====================== */
+let browseResults = [], browseNext = null, browseTotal = 0, searching = false;
+function buildQuery() {
+  const parts = [$('#q').value.trim()];
+  if ($('#notArena').checked) parts.push('-game:arena');
+  if ($('#fmt').value) parts.push('f:' + $('#fmt').value);
+  const q = parts.filter(Boolean).join(' ');
+  return q || 'f:vintage';
+}
+async function runSearch(more) {
+  if (searching) return;
+  searching = true;
+  let url;
+  if (more && browseNext) url = browseNext;
+  else {
+    const order = $('#order').value;
+    url = `${API}/cards/search?unique=cards&order=${order}${order === 'usd' || order === 'released' ? '&dir=desc' : ''}&q=${encodeURIComponent(buildQuery())}`;
+    browseResults = []; browseNext = null;
+  }
+  $('#bstatus').textContent = 'Fetching from Scryfall…';
+  try {
+    const j = await sf(url);
+    const cs = j.data.map(slim);
+    browseResults.push(...cs);
+    browseNext = j.has_more ? j.next_page : null;
+    browseTotal = j.total_cards || browseResults.length;
+    cacheCards(cs);
+  } catch (e) {
+    if (e.status === 404) { browseResults = []; browseTotal = 0; browseNext = null; }
+    else $('#bstatus').textContent = e.message;
+  }
+  searching = false;
+  renderBrowse();
+}
+function renderBrowse() {
+  const d = decks.find(x => x.id === $('#addTo').value);
+  const inDeck = new Map(d ? d.cards.map(x => [x.id, x.n]) : []);
+  $('#grid').innerHTML = browseResults.map((c, i) =>
+    `<div class="tile" data-i="${i}" data-prev="${c.id}">${faceHTML(c, false)}` +
+    `<span class="rank">${$('#order').value === 'edhrec' && c.rank ? '#' + c.rank.toLocaleString() : i + 1}</span>` +
+    (inDeck.get(c.id) ? `<span class="indeck">${inDeck.get(c.id)}</span>` : '') + `</div>`).join('');
+  if (!searching) $('#bstatus').textContent = browseTotal
+    ? `Showing ${browseResults.length.toLocaleString()} of ${browseTotal.toLocaleString()} cards${$('#notArena').checked ? ' not on Arena' : ''}. ${Cards.byId.size.toLocaleString()} cards cached on this computer.`
+    : 'No cards matched that search.';
+  $('#more').hidden = !browseNext;
+}
+function renderAddTo() {
+  const sel = $('#addTo'), keep = sel.value || (curDeck && curDeck.id);
+  sel.innerHTML = decks.map(d => `<option value="${d.id}">${esc(d.name)} (${deckCount(d)})</option>`).join('');
+  if (keep && decks.some(d => d.id === keep)) sel.value = keep;
+}
+$('#go').onclick = () => runSearch(false);
+$('#q').onkeydown = e => { if (e.key === 'Enter') runSearch(false); };
+['#fmt', '#notArena', '#order'].forEach(s => $(s).onchange = () => runSearch(false));
+$('#more').onclick = () => runSearch(true);
+$('#addTo').onchange = () => { curDeck = decks.find(d => d.id === $('#addTo').value) || curDeck; renderBrowse(); };
+$('#grid').onclick = e => {
+  const t = e.target.closest('.tile'); if (!t) return;
+  const c = browseResults[+t.dataset.i];
+  const d = decks.find(x => x.id === $('#addTo').value);
+  if (!d) { toast('Make a deck first'); return; }
+  deckAdd(d, c, 1, e.shiftKey);
+  toast(`${e.shiftKey ? 'Commander' : 'Added'}: ${c.name} → ${d.name}`);
+  renderAddTo(); renderBrowse();
+};
+$('#fetchTop').onclick = async () => {
+  const v = await askText('Fetch how many cards for the current search? (175 per page)', '1000');
+  const n = parseInt(v, 10); if (!n) return;
+  await runSearch(false);
+  while (browseNext && browseResults.length < n) {
+    $('#bstatus').textContent = `Fetching… ${browseResults.length.toLocaleString()} / ${Math.min(n, browseTotal).toLocaleString()}`;
+    await runSearch(true);
+  }
+  toast(`Fetched ${browseResults.length.toLocaleString()} cards. They're cached for deck imports.`);
+};
+
+/* ====================== Decks UI ====================== */
+const GROUPS = [['Creature', 'Creatures'], ['Planeswalker', 'Planeswalkers'], ['Battle', 'Battles'], ['Instant', 'Instants'], ['Sorcery', 'Sorceries'], ['Artifact', 'Artifacts'], ['Enchantment', 'Enchantments'], ['Land', 'Lands']];
+function groupOf(c) {
+  const t = (c.type || '').split(' // ')[0];
+  if (/\bLand\b/.test(t)) return 'Lands';
+  for (const [k, g] of GROUPS) if (t.includes(k)) return g;
+  return 'Other';
+}
+function renderDecks() {
+  if (!curDeck && decks.length) curDeck = decks[0];
+  $('#deckList').innerHTML = decks.map(d =>
+    `<div class="ditem ${curDeck && d.id === curDeck.id ? 'on' : ''}" data-id="${d.id}"><span>${esc(d.name)}</span><small>${deckCount(d)} · ${esc(d.format)}</small></div>`).join('');
+  $('#customList').innerHTML = Cards.customs().map(c =>
+    `<div class="cust" data-prev="${c.id}"><span>${esc(c.name)}</span><button data-cadd="${c.id}" title="Add to the open deck">+</button><button data-cedit="${c.id}">Edit</button></div>`).join('') || '<div class="dim">None yet.</div>';
+  const m = $('#deckMain');
+  if (!curDeck) { m.innerHTML = '<p class="dim">Make a deck to get started.</p>'; return; }
+  const d = curDeck;
+  const entries = d.cards.map(e => ({ e, c: Cards.byId.get(e.id) })).filter(x => x.c);
+  const missing = d.cards.length - entries.length;
+  const groups = {};
+  for (const x of entries) { const g = x.e.cmdr ? 'Commander / Companion' : groupOf(x.c); (groups[g] = groups[g] || []).push(x); }
+  const order = ['Commander / Companion', ...GROUPS.map(g => g[1]).filter(g => g !== 'Lands'), 'Other', 'Lands'];
+  const list = order.filter(g => groups[g]).map(g => {
+    const xs = groups[g].sort((a, b) => a.c.cmc - b.c.cmc || a.c.name.localeCompare(b.c.name));
+    return `<div class="group"><h4>${g} (${xs.reduce((a, x) => a + x.e.n, 0)})</h4>` + xs.map(({ e, c }) =>
+      `<div class="dline" data-id="${c.id}"><span class="n">${e.n}</span><button data-d="-1">−</button><button data-d="1">+</button>` +
+      `<span class="nm" data-prev="${c.id}">${esc(c.name)}${c.custom ? ' <span class="dim">(custom)</span>' : ''}</span><span class="mc">${esc(c.mana)}</span>` +
+      `<button class="crown ${e.cmdr ? 'on' : ''}" data-cm title="Commander / companion (starts in the command zone)">♛</button></div>`).join('') + `</div>`;
+  }).join('');
+  m.innerHTML = `
+    <div class="dhead">
+      <input id="dName" value="${esc(d.name)}">
+      <select id="dFormat">${['commander', 'casual', 'standard', 'pioneer', 'modern', 'legacy', 'vintage', 'pauper'].map(f => `<option ${f === d.format ? 'selected' : ''}>${f}</option>`).join('')}</select>
+      <span class="dim">${deckCount(d)} cards${missing ? ` · ${missing} not cached` : ''}</span>
+      <button id="dupDeck">Duplicate</button>
+      <button id="delDeck" class="danger">Delete</button>
+    </div>
+    <div class="dgrid">
+      <div class="dlist">${list || '<p class="dim">Empty deck. Paste a decklist on the right, or click cards on the Cards tab.</p>'}</div>
+      <div class="dimport">
+        <h4>Import decklist</h4>
+        <textarea id="dImport" placeholder="Commander&#10;1 Joshua&#10;&#10;Deck&#10;1 Sol Ring&#10;1 Displacer Kitten&#10;35 Island&#10;&#10;Arena / Moxfield / MTGO text formats all work."></textarea>
+        <div class="row" style="margin-top:6px"><button id="doImport" class="primary">Add to deck</button><button id="doReplace">Replace deck</button></div>
+        <div id="impStatus" class="dim" style="margin-top:6px;white-space:pre-wrap"></div>
+        <h4 style="margin-top:14px">Export</h4>
+        <textarea id="dExport" readonly style="height:140px"></textarea>
+        <div class="row" style="margin-top:6px"><button id="copyExport">Copy</button><button id="saveDeckFile">Save as file</button></div>
+      </div>
+    </div>`;
+  $('#dExport').value = exportDeck(d);
+}
+function exportDeck(d) {
+  const line = e => { const c = Cards.byId.get(e.id); return c ? `${e.n} ${c.name}` : null; };
+  const cm = d.cards.filter(e => e.cmdr).map(line).filter(Boolean);
+  const main = d.cards.filter(e => !e.cmdr).map(line).filter(Boolean);
+  return (cm.length ? 'Commander\n' + cm.join('\n') + '\n\nDeck\n' : '') + main.join('\n');
+}
+function parseList(txt) {
+  const out = []; let sec = 'main';
+  txt = txt.replace(/[’‘`]/g, "'").replace(/\s*[·•]\s*/g, '\n');
+  for (let raw of txt.split(/\r?\n/)) {
+    let line = raw.trim();
+    if (!line || line.startsWith('//') || line.startsWith('#')) continue;
+    const h = line.toLowerCase().replace(/[:\s]+$/, '');
+    if (['commander', 'commanders', 'companion'].includes(h)) { sec = 'cmdr'; continue; }
+    if (['deck', 'main', 'mainboard', 'main deck'].includes(h)) { sec = 'main'; continue; }
+    if (['sideboard', 'maybeboard', 'considering', 'tokens'].includes(h)) { sec = 'skip'; continue; }
+    if (sec === 'skip') continue;
+    let cmdr = sec === 'cmdr';
+    if (/\*cmdr\*|\[commander\]/i.test(line)) { cmdr = true; line = line.replace(/\*cmdr\*|\[commander\]/ig, '').trim(); }
+    line = line.replace(/\s\*[A-Z]+\*$/, '').replace(/\s+\^[^^]*\^$/, '').replace(/\s+#\S.*$/, '');
+    const m = line.match(/^(\d+)\s*x?\s+(.+)$/i);
+    let n = 1, name = line;
+    if (m) { n = +m[1]; name = m[2]; }
+    name = name.replace(/\s+\([A-Za-z0-9]{2,6}\)(\s+[\w★-]+)?$/, '').replace(/\s+\[[A-Za-z0-9]{2,6}\]$/, '').trim();
+    name = name.replace(/\s+\/\s+/, ' // ');
+    if (name) out.push({ n, name, cmdr });
+  }
+  return out;
+}
+/* Aliases: a typed name (e.g. missing commas) → the real card id. Saved so fuzzy lookups only happen once. */
+let aliases = {};
+function lookup(name) { const n = String(name).toLowerCase().trim(); return Cards.find(n) || (aliases[n] && Cards.byId.get(aliases[n])); }
+function setStatus(msg) { const s = $('#impStatus'); if (s) s.textContent = msg; else $('#bstatus').textContent = msg; }
+async function resolveNames(names) {
+  const need = [...new Set(names.map(n => n.toLowerCase().trim()))].filter(n => !lookup(n));
+  const notFound = [];
+  for (let i = 0; i < need.length; i += 75) {
+    setStatus(`Looking up cards on Scryfall… ${i}/${need.length}`);
+    const chunk = need.slice(i, i + 75);
+    const j = await sf(`${API}/cards/collection`, { identifiers: chunk.map(name => ({ name })) });
+    cacheCards(j.data.map(slim));
+    (j.not_found || []).forEach(x => notFound.push(x.name));
+  }
+  // Second chance: Scryfall's fuzzy match handles missing commas, typos and partial names.
+  const still = [];
+  for (let k = 0; k < notFound.length; k++) {
+    const n = notFound[k];
+    setStatus(`Fuzzy-matching names… ${k + 1}/${notFound.length}`);
+    try {
+      const c = slim(await sf(`${API}/cards/named?fuzzy=${encodeURIComponent(n)}`));
+      cacheCards([c]); aliases[n.toLowerCase()] = c.id;
+    } catch (e) { still.push(n); }
+  }
+  DB.set('aliases', aliases).catch(() => { });
+  return still;
+}
+async function importInto(d, replace, text) {
+  const items = parseList(text ?? $('#dImport').value);
+  if (!items.length) { setStatus('Nothing to import.'); return; }
+  let notFound = [];
+  try { notFound = await resolveNames(items.map(x => x.name)); }
+  catch (e) { setStatus(e.message); return; }
+  if (replace) d.cards = [];
+  let added = 0; const missing = new Set(notFound.map(n => n.toLowerCase()));
+  for (const it of items) {
+    const c = lookup(it.name);
+    if (!c) { missing.add(it.name.toLowerCase()); continue; }
+    deckAdd(d, c, it.n, it.cmdr); added += it.n;
+  }
+  d.missing = [...missing];
+  saveDecks(); renderDecks(); renderAddTo();
+  setStatus(`Imported ${added} cards into ${d.name}.` + (missing.size ? `\nNot found (check spelling, or make it a custom card):\n• ${[...missing].join('\n• ')}` : ''));
+  if (!missing.size && text == null && $('#dImport')) $('#dImport').value = '';
+  return { added, missing: [...missing] };
+}
+
+/* ====================== Built-in decks ====================== */
+const STARTERS = [
+  { key: 'mike-1', name: "Mike's Deck", format: 'commander', list: `Kediss, Emberclaw Familiar · Ishai, Ojutai Dragonspeaker · Bastion Protector · Kid Loki · Sally Pride · Slash, Reptile Rampager · Dragon Turtle · Lightning Runner · Pym Particles · Zetalpa, Primal Dawn · Patriot Shield Wielder · Feather, the Redeemed · Thancred Waters · Terror of the Peaks · Leonin Shikari · Tempered Veteran · Kykar, Wind's Fury · Balmor, Battlemage Captain · Avatar of Fury · Thundering Raiju · Dragonlord Ojutai · Sigarda's Summons · Sokka, Tenacious Tactician · Esper Sentinel · Jeska, Thrice Reborn · Cait Sith, Fortune Teller · Sol Ring · Arcane Signet · Talisman of Creativity · Talisman of Progress · Commander's Sphere · Mind Stone · Fellwar Stone · Thought Vessel · Lightning Greaves · Swiftfoot Boots · Colossus Hammer · Super Speed · Aetheric Amplifier · Wizard's Staff · Sunforger · Blade of Selves · Mirror Gallery · Champion's Helm · Bloodforged Battle-Axe · Captain America's Shield · Lizard Blades · Reyav, Master Smith · Pennon Blade · Dancer's Chakrams · Cathars' Crusade · Ghostly Prison · True Conviction · Paladin Class · Commander's Insignia · Aggravated Assault · Fiery Emancipation · Propaganda · Sphere of Safety · Aetherflux Reservoir · Ajani's Anguish · Slash the Ranks · Chaos Warp · Swords to Plowshares · Path to Exile · Reforge the Soul · Rite of Replication · Chandra's Ignition · Waves of Aggression · Boros Charm · Temur Battle Rage · Deflecting Palm · Generous Gift · Flaming Fist · Obelisk of Urd · Whirlwind of Thought · Inexorable Tide · Tandem Lookout · Gisela, Blade of Goldnight · Balefire Dragon · Seachrome Coast · Dragon-Cursed Halls · Command Tower · Path of Ancestry · Mystic Monastery · Sulfur Falls · Exotic Orchard · Skycloud Expanse · Prairie Stream · Clifftop Retreat · Spirebluff Canal · Shivan Reef · Battlefield Forge · Deserted Beach · Cascade Bluffs · Vivid Creek · Vivid Crag` },
+  { key: 'c17-ur-dragon', name: 'The Ur-Dragon (Draconic Domination)', format: 'commander', list: `Commander
+1 The Ur-Dragon
+Deck
+1 O-Kagachi, Vengeful Kami
+1 Ramos, Dragon Engine
+1 Scalelord Reckoner
+1 Boneyard Scourge
+1 Territorial Hellkite
+1 Taigam, Ojutai Master
+1 Wasitora, Nekoru Queen
+1 Ryusei, the Falling Star
+1 Scourge of Valkas
+1 Utvara Hellkite
+1 Sunscorch Regent
+1 Deathbringer Regent
+1 Hellkite Charger
+1 Tyrant's Familiar
+1 Atarka, World Render
+1 Bladewing the Risen
+1 Broodmate Dragon
+1 Crosis, the Purger
+1 Dromoka, the Eternal
+1 Intet, the Dreamer
+1 Kolaghan, the Storm's Fury
+1 Niv-Mizzet, Dracogenius
+1 Ojutai, Soul of Winter
+1 Scion of the Ur-Dragon
+1 Silumgar, the Drifting Death
+1 Spellbound Dragon
+1 Teneb, the Harvester
+1 Steel Hellkite
+1 Orator of Ojutai
+1 Dragonlord's Servant
+1 Dragonspeaker Shaman
+1 Savage Ventmaw
+1 Fortunate Few
+1 Fractured Identity
+1 Crux of Fate
+1 Painful Truths
+1 Earthquake
+1 Cultivate
+1 Farseek
+1 Kodama's Reach
+1 Rain of Thorns
+1 Fist of Suns
+1 Herald's Horn
+1 Mirror of the Forebears
+1 Armillary Sphere
+1 Commander's Sphere
+1 Darksteel Ingot
+1 Dreamstone Hedron
+1 Lightning Greaves
+1 Nihil Spellbomb
+1 Sol Ring
+1 Wayfarer's Bauble
+1 Kindred Discovery
+1 Monastery Siege
+1 Palace Siege
+1 Crucible of Fire
+1 Dragon Tempest
+1 Frontier Siege
+1 Curse of Verbosity
+1 Curse of Opulence
+1 Curse of Bounty
+1 Elemental Bond
+1 Crucible of the Spirit Dragon
+1 Haven of the Spirit Dragon
+6 Mountain
+3 Swamp
+3 Forest
+3 Plains
+3 Island
+1 Path of Ancestry
+1 Arcane Sanctum
+1 Command Tower
+1 Crumbling Necropolis
+1 Frontier Bivouac
+1 Jungle Shrine
+1 Mystic Monastery
+1 Nomad Outpost
+1 Opulent Palace
+1 Sandsteppe Citadel
+1 Savage Lands
+1 Seaside Citadel
+1 Vivid Crag
+1 Vivid Creek
+1 Vivid Grove
+1 Vivid Marsh
+1 Vivid Meadow` },
+];
+async function installStarters(force) {
+  const done = [];
+  for (const s of STARTERS) {
+    let d = decks.find(x => x.starter === s.key);
+    if (d && !force) continue;
+    if (!d) { d = newDeck(s.name, s.format); d.starter = s.key; }
+    const r = await importInto(d, true, s.list);
+    if (r) done.push(`${s.name}: ${r.added} cards` + (r.missing.length ? ` (not found: ${r.missing.join(', ')})` : ''));
+  }
+  if (done.length) { toast('Built-in decks loaded', 2500); setStatus(done.join('\n')); }
+  return done;
+}
+$('#deckList').onclick = e => { const it = e.target.closest('.ditem'); if (!it) return; curDeck = decks.find(d => d.id === it.dataset.id); renderDecks(); renderAddTo(); $('#addTo').value = curDeck.id; };
+$('#reStarters').onclick = async () => { await installStarters(true); renderDecks(); };
+$('#newDeck').onclick = async () => { const n = await askText('Deck name', 'New deck'); if (!n) return; curDeck = newDeck(n); renderDecks(); renderAddTo(); $('#addTo').value = curDeck.id; };
+$('#deckMain').addEventListener('click', async e => {
+  const d = curDeck; if (!d) return;
+  const t = e.target;
+  if (t.id === 'doImport') return importInto(d, false);
+  if (t.id === 'doReplace') { if (await confirmBox(`Replace every card in "${d.name}" with this list?`)) importInto(d, true); return; }
+  if (t.id === 'delDeck') { if (await confirmBox(`Delete deck "${d.name}"?`)) { decks = decks.filter(x => x !== d); curDeck = decks[0] || null; saveDecks(); renderDecks(); renderAddTo(); } return; }
+  if (t.id === 'dupDeck') { const c = newDeck(d.name + ' (copy)', d.format); c.cards = d.cards.map(x => ({ ...x })); saveDecks(); curDeck = c; renderDecks(); renderAddTo(); return; }
+  if (t.id === 'copyExport') { try { await navigator.clipboard.writeText($('#dExport').value); toast('Copied'); } catch { $('#dExport').select(); toast('Press Ctrl+C to copy'); } return; }
+  if (t.id === 'saveDeckFile') { const blob = exportDeck(d); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([blob], { type: 'text/plain' })); a.download = d.name.replace(/[^\w -]+/g, '') + '.txt'; a.click(); return; }
+  const line = t.closest('.dline'); if (!line) return;
+  const ent = d.cards.find(x => x.id === line.dataset.id); if (!ent) return;
+  if (t.dataset.d) { ent.n += +t.dataset.d; if (ent.n <= 0) d.cards = d.cards.filter(x => x !== ent); }
+  else if ('cm' in t.dataset) ent.cmdr = !ent.cmdr;
+  else return;
+  saveDecks(); renderDecks(); renderAddTo();
+});
+$('#deckMain').addEventListener('change', e => {
+  if (!curDeck) return;
+  if (e.target.id === 'dName') { curDeck.name = e.target.value.trim() || 'Untitled'; saveDecks(); renderDecks(); renderAddTo(); }
+  if (e.target.id === 'dFormat') { curDeck.format = e.target.value; saveDecks(); renderDecks(); }
+});
+
+/* ---------- Custom cards ---------- */
+function readImage(file, maxW = 488) {
+  return new Promise((res, rej) => {
+    const fr = new FileReader();
+    fr.onload = () => {
+      const im = new Image();
+      im.onload = () => {
+        const s = Math.min(1, maxW / im.width);
+        const cv = document.createElement('canvas'); cv.width = Math.round(im.width * s); cv.height = Math.round(im.height * s);
+        cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height);
+        res(cv.toDataURL('image/jpeg', 0.88));
+      };
+      im.onerror = rej; im.src = fr.result;
+    };
+    fr.onerror = rej; fr.readAsDataURL(file);
+  });
+}
+function editCustom(c) {
+  c = c || { id: 'custom-' + uidGen(), custom: true, name: '', mana: '', type: '', text: '', pt: '', loy: '', img: '', sm: '', art: '', back: '' };
+  overlay(`<b>${c.name ? 'Edit' : 'New'} custom card</b>
+    <div class="form">
+      <label>Name</label><input id="cName" value="${esc(c.name)}">
+      <label>Mana cost</label><input id="cMana" value="${esc(c.mana)}" placeholder="{2}{U}{B}">
+      <label>Type line</label><input id="cType" value="${esc(c.type)}" placeholder="Legendary Creature — Cat Wizard">
+      <label>Rules text</label><textarea id="cText">${esc(c.text)}</textarea>
+      <label>Power/Toughness</label><input id="cPT" value="${esc(c.pt)}" placeholder="3/3">
+      <label>Loyalty</label><input id="cLoy" value="${esc(c.loy)}" placeholder="for planeswalkers">
+      <label>Picture</label><input type="file" id="cImg" accept="image/*">
+      <label>Picture is</label><select id="cKind"><option value="art" ${!c.img ? 'selected' : ''}>Art only (frame drawn for you)</option><option value="card" ${c.img ? 'selected' : ''}>The whole card</option></select>
+    </div>
+    <div class="row">${c.name ? '<button id="cDel" class="danger">Delete</button>' : ''}<button id="cNo">Cancel</button><button id="cOk" class="primary">Save</button></div>`);
+  $('#cNo').onclick = closeOverlay;
+  if ($('#cDel')) $('#cDel').onclick = () => { Cards.byId.delete(c.id); DB.delCard(c.id); closeOverlay(); renderDecks(); };
+  $('#cOk').onclick = async () => {
+    const name = $('#cName').value.trim(); if (!name) { toast('Give it a name'); return; }
+    Object.assign(c, { name, mana: $('#cMana').value.trim(), type: $('#cType').value.trim(), text: $('#cText').value, pt: $('#cPT').value.trim(), loy: $('#cLoy').value.trim() });
+    const f = $('#cImg').files[0], kind = $('#cKind').value;
+    if (f) {
+      const url = await readImage(f);
+      if (kind === 'card') { c.img = c.sm = url; c.art = ''; } else { c.art = url; c.img = c.sm = ''; }
+    } else if (kind === 'art' && c.img) { c.art = c.art || c.img; c.img = c.sm = ''; }
+    cacheCards([c]); closeOverlay(); renderDecks(); toast('Saved ' + name);
+  };
+}
+$('#newCustom').onclick = () => editCustom(null);
+$('#customList').onclick = e => {
+  const a = e.target.dataset.cadd, ed = e.target.dataset.cedit;
+  if (ed) editCustom(Cards.byId.get(ed));
+  if (a) { if (!curDeck) { toast('Open a deck first'); return; } deckAdd(curDeck, Cards.byId.get(a)); renderDecks(); renderAddTo(); toast('Added to ' + curDeck.name); }
+};
+$('#saveCustoms').onclick = () => {
+  const out = Cards.customs().map(c => ({ name: c.name, mana: c.mana, type: c.type, text: c.text, pt: c.pt, loyalty: c.loy, image: c.img || c.art || '', imageKind: c.img ? 'card' : 'art' }));
+  download('custom-cards.json', JSON.stringify(out, null, 2));
+};
+$('#cardFile').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try {
+    let arr = JSON.parse(await f.text()); if (!Array.isArray(arr)) arr = [arr];
+    const cs = arr.filter(x => x && x.name).map(x => {
+      const ex = Cards.customs().find(c => c.name.toLowerCase() === String(x.name).toLowerCase());
+      const kindCard = (x.imageKind || 'art') === 'card';
+      return { id: ex ? ex.id : 'custom-' + uidGen(), custom: true, name: x.name, mana: x.mana || x.mana_cost || '', type: x.type || x.type_line || '', text: x.text || x.oracle_text || '', pt: x.pt || (x.power != null ? x.power + '/' + x.toughness : ''), loy: x.loyalty || '', img: kindCard ? x.image || '' : '', sm: kindCard ? x.image || '' : '', art: kindCard ? '' : x.image || '', back: '' };
+    });
+    cacheCards(cs); renderDecks(); toast(`Loaded ${cs.length} custom cards`);
+  } catch (err) { toast('That file is not a valid card file'); }
+  e.target.value = '';
+};
+
+/* ====================== PLAY ====================== */
+let G = null, savedGame = null, U = 1;
+const ZLABEL = { library: 'Library', hand: 'Hand', battlefield: 'Battlefield', graveyard: 'Graveyard', exile: 'Exile', command: 'Command' };
+const PUBLIC = new Set(['battlefield', 'graveyard', 'exile', 'command']);
+let saveT = null;
+function saveGame() { clearTimeout(saveT); saveT = setTimeout(() => DB.set('game', G).catch(e => console.warn(e)), 400); }
+function log(msg, cls = '') { if (!G) return; G.log.push({ msg, cls }); if (G.log.length > 400) G.log.shift(); }
+function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function inst(card, owner, token = false) { return { uid: U++, card, owner, tapped: false, counters: {}, faceDown: false, flipped: false, token }; }
+function findInst(uid) {
+  for (let p = 0; p < G.players.length; p++) for (const z in G.players[p].z) {
+    const i = G.players[p].z[z].findIndex(x => x.uid === uid);
+    if (i >= 0) return { p, zone: z, i, x: G.players[p].z[z][i] };
+  }
+  return null;
+}
+function findCardObj(id) { for (const pl of G.players) for (const z in pl.z) for (const x of pl.z[z]) if (x.card.id === id) return x.card; return null; }
+function draw(p, n = 1) {
+  const pl = G.players[p]; let k = 0;
+  for (; k < n && pl.z.library.length; k++) pl.z.hand.push(pl.z.library.shift());
+  if (k) log(`${pl.name} draws ${k}`);
+  if (k < n) log(`${pl.name} tried to draw from an empty library!`, 't');
+}
+function cname(x, from, to) { return (PUBLIC.has(from) || PUBLIC.has(to)) && !x.faceDown ? x.card.name : 'a card'; }
+function moveInst(uid, toP, toZone, pos = 'top') {
+  const f = findInst(uid); if (!f) return;
+  const { p: fromP, zone: fromZone, i, x } = f;
+  if (toZone !== 'battlefield') toP = x.owner;          // cards only go to their owner's hand/library/graveyard/exile
+  if (fromP === toP && fromZone === toZone && toZone !== 'library') return;
+  G.players[fromP].z[fromZone].splice(i, 1);
+  const who = G.players[toP].name;
+  if (x.token && toZone !== 'battlefield') { log(`${x.card.name} token is gone`); return render(); }
+  if (toZone !== 'battlefield') { x.tapped = false; x.counters = {}; x.faceDown = false; x.flipped = false; }
+  else if (fromZone !== 'battlefield' && x.card.loy && !isNaN(+x.card.loy)) x.counters = { loyalty: +x.card.loy };
+  const dest = G.players[toP].z[toZone];
+  if (toZone === 'library' && pos === 'top') dest.unshift(x); else dest.push(x);
+  const nm = cname(x, fromZone, toZone);
+  log(fromP !== toP && toZone === 'battlefield' && fromZone === 'battlefield'
+    ? `${who} gains control of ${nm}`
+    : `${G.players[fromP].name}: ${nm} ${ZLABEL[fromZone]} → ${ZLABEL[toZone]}${toZone === 'library' ? ' (' + pos + ')' : ''}`);
+  render();
+}
+
+/* ---------- Setup ---------- */
+function renderSetup() {
+  $('#table').style.display = 'none'; const s = $('#setup'); s.style.display = 'flex';
+  const n = +(s.dataset.n || 3);
+  const prev = $$('.seat', s).map(x => ({ name: $('input', x).value, deck: $('select', x).value }));
+  const opts = decks.map(d => `<option value="${d.id}">${esc(d.name)} (${deckCount(d)})</option>`).join('');
+  s.innerHTML = `<h2>New game</h2>
+    <label>Players <select id="np">${[1, 2, 3, 4].map(k => `<option ${k === n ? 'selected' : ''}>${k}</option>`).join('')}</select></label>
+    <div id="seats" style="display:flex;flex-direction:column;gap:6px">${Array.from({ length: n }, (_, i) =>
+      `<div class="seat"><input value="${esc(prev[i] ? prev[i].name : 'Player ' + (i + 1))}"><select>${opts}</select></div>`).join('')}</div>
+    <div class="row"><label>Starting life <input id="startLife" type="number" value="40" style="width:70px"></label>
+    <label><input type="checkbox" id="hideHands" ${n > 1 ? 'checked' : ''}> Hide hands when the turn passes (one shared screen)</label></div>
+    <div class="row"><button class="primary" id="startGame">Start game</button>${savedGame ? '<button id="resume">Resume last game</button>' : ''}</div>
+    <p class="dim" style="margin:0">Rules aren't enforced. Play it like a real table: drag cards between zones, click a permanent to tap it, double-click a card in hand to play it, right-click for counters, flipping and other moves. Hover any card to see it large.</p>
+    <hr style="border:none;border-top:1px solid var(--line);width:100%">
+    <h2>Play online with friends</h2>
+    <p class="dim" style="margin:0">Make a room, send the link, and each friend plays from their own computer with their own deck. Everyone only sees their own hand.</p>
+    <div class="row"><label>Your name <input id="onName" value="${esc(myName())}" style="width:150px"></label>
+      <label>Your deck <select id="onDeck">${opts}</select></label></div>
+    <div class="row"><button class="primary" id="onCreate">Create room</button>
+      <span class="dim">or open a friend's room link to join</span></div>`;
+  $('#onCreate').onclick = () => netCreate();
+  $$('.seat select', s).forEach((sel, i) => { if (prev[i] && decks.some(d => d.id === prev[i].deck)) sel.value = prev[i].deck; else if (decks[i]) sel.value = decks[i].id; });
+  const setLife = () => { const anyC = $$('.seat select', s).some(sel => { const d = decks.find(x => x.id === sel.value); return d && d.format === 'commander'; }); $('#startLife').value = anyC ? 40 : 20; };
+  setLife();
+  $$('.seat select', s).forEach(sel => sel.onchange = setLife);
+  $('#np').onchange = e => { s.dataset.n = e.target.value; renderSetup(); };
+  $('#startGame').onclick = startGame;
+  if ($('#resume')) $('#resume').onclick = () => { G = savedGame; U = 1 + Math.max(0, ...G.players.flatMap(p => Object.values(p.z).flat().map(x => x.uid))); render(); };
+}
+// A deck as card objects + counts (what an online seat sends to the room)
+const deckEntries = d => d.cards.map(e => ({ card: Cards.byId.get(e.id), n: e.n, cmdr: !!e.cmdr })).filter(x => x.card);
+function startGame() {
+  if (!decks.length) { toast('Build a deck first (Decks tab)'); return; }
+  const seats = $$('#seats .seat').map(x => ({ name: $('input', x).value.trim() || 'Player', entries: deckEntries(decks.find(d => d.id === $('select', x).value)) }));
+  G = buildGame(seats, +$('#startLife').value || 20, $('#hideHands').checked);
+  render();
+}
+function buildGame(seats, life, hideHands) {
+  U = 1;
+  const g = { players: [], active: 0, turn: 1, log: [], viewHand: 0, revealed: true, hideHands };
+  G = g;
+  seats.forEach((st, p) => {
+    const pl = { name: st.name, life, poison: 0, z: { library: [], hand: [], battlefield: [], graveyard: [], exile: [], command: [] } };
+    if (st.cid) pl.cid = st.cid;
+    for (const e of st.entries) {
+      for (let k = 0; k < e.n; k++) { const x = inst(e.card, p); if (e.cmdr) x.cmdr = true; (e.cmdr ? pl.z.command : pl.z.library).push(x); }
+    }
+    shuffle(pl.z.library);
+    g.players.push(pl);
+  });
+  log('Game start', 't');
+  g.players.forEach((_, p) => draw(p, 7));
+  log(`— Turn 1: ${g.players[0].name} —`, 't');
+  g.revealed = !hideHands;
+  return g;
+}
+
+/* ---------- Table render ---------- */
+function ciHTML(x, hidden = false) {
+  const c = x.card, back = x.faceDown || hidden;
+  const ctr = Object.entries(x.counters || {}).filter(([, v]) => v).map(([k, v]) => `<span class="ctr">${k === 'loyalty' ? '◆' + v : k === '+1/+1' ? '+' + v + '/+' + v : k === '-1/-1' ? '−' + v + '/−' + v : esc(k) + ' ' + v}</span>`).join('');
+  return `<div class="ci ${x.tapped ? 'tapped' : ''} ${x.token ? 'token' : ''}" draggable="true" data-uid="${x.uid}" ${back ? '' : `data-prev="${c.id}" ${x.flipped ? 'data-pb="1"' : ''}`}>` +
+    (back ? '<div class="cback"></div>' : faceHTML(c, false, x.flipped && !!c.back)) + (ctr ? `<div class="ctrs">${ctr}</div>` : '') +
+    (x.atk ? `<div class="atkb" title="Attacking ${esc(x.atk)}">⚔ ${esc(x.atk)}</div>` : '') + `</div>`;
+}
+function pileHTML(pl, zone) {
+  const z = pl.z[zone];
+  let inner = '';
+  if (zone === 'library') inner = z.length ? '<div class="ci" style="cursor:pointer"><div class="cback"></div></div>' : '';
+  else if (zone === 'command') inner = `<div class="stack">${z.map(x => ciHTML(x)).join('')}</div>`;
+  else if (z.length) inner = ciHTML(z[z.length - 1]);
+  return `<div class="pile drop" data-zone="${zone}" data-act="view"><div class="pl">${ZLABEL[zone]} (${z.length})</div>${inner}</div>`;
+}
+function render() {
+  if (!G) return NET ? renderLobby() : renderSetup();
+  if (G.online) { const me = NET ? NET.me : -1; G.viewHand = me >= 0 ? me : 0; G.revealed = me >= 0; }
+  $('#setup').style.display = 'none'; $('#table').style.display = 'flex';
+  $('#boards').innerHTML = G.players.map((pl, i) => {
+    const bf = pl.z.battlefield;
+    const lands = bf.filter(x => !x.faceDown && /\bLand\b/.test(x.card.type.split(' // ')[0]) && !/Creature/.test(x.card.type));
+    const other = bf.filter(x => !lands.includes(x));
+    return `<div class="pboard ${i === G.active ? 'active' : ''}" data-p="${i}">
+      <div class="phead"><b>${esc(pl.name)}</b>${i === G.active ? '<span class="tag">TURN</span>' : ''}
+        <span class="life ${pl.life <= 5 ? 'low' : ''}" title="Shift-click for ±5"><button data-act="life" data-d="-1">−</button><span class="lv">${pl.life}</span><button data-act="life" data-d="1">+</button></span>
+        <span class="poison" title="Poison counters">☠<button data-act="poison" data-d="-1">−</button>${pl.poison}<button data-act="poison" data-d="1">+</button></span>
+        <span class="cnt drop" data-zone="hand" title="Drop here to put into this player's hand">Hand ${pl.z.hand.length}</span>
+        <button data-act="draw">Draw</button><button data-act="untap">Untap all</button><button data-act="shuffle">Shuffle</button>
+        <button data-act="mull">Mulligan</button><button data-act="viewlib">Search library</button><button data-act="look">Top N…</button>
+        <button data-act="seehand">Hand</button>
+        ${cmdDmgHTML(pl)}
+      </div>
+      <div class="pbody">
+        <div class="bf drop" data-zone="battlefield"><div class="bfrow">${other.map(x => ciHTML(x)).join('')}</div><div class="bfrow land">${lands.map(x => ciHTML(x)).join('')}</div></div>
+        <div class="piles">${pileHTML(pl, 'library')}${pileHTML(pl, 'graveyard')}${pileHTML(pl, 'exile')}${pileHTML(pl, 'command')}</div>
+      </div></div>`;
+  }).join('');
+  const hp = G.players[G.viewHand];
+  if (G.online) {
+    const me = NET ? NET.me : -1;
+    $('#handbar').innerHTML = me >= 0
+      ? `<div class="hinfo" data-p="${me}"><b style="font-family:Georgia,serif">Your hand (${hp.z.hand.length})</b><span class="dim" style="font-size:12px">Room ${esc(NET.room)} · ${G.active === me ? '<span style="color:var(--gold)">your turn</span>' : esc(G.players[G.active].name) + "'s turn"}</span>
+          <span class="dim" style="font-size:11px">${netStatus()}</span></div><div class="hand drop" data-zone="hand" data-p="${me}">${hp.z.hand.map(x => ciHTML(x)).join('')}</div>`
+      : `<div class="hinfo"><b>Watching room ${esc(NET ? NET.room : '')}</b><span class="dim" style="font-size:11px">${netStatus()}</span></div><div class="hand dim" style="align-items:center">You're watching this game. Hands are hidden.</div>`;
+  } else
+  $('#handbar').innerHTML = `<div class="hinfo" data-p="${G.viewHand}"><b style="font-family:Georgia,serif">${esc(hp.name)}'s hand (${hp.z.hand.length})</b>
+      ${G.revealed ? '<button data-act="hide">Hide hand</button>' : ''}
+      <div class="row">${G.players.map((p, i) => i === G.viewHand ? '' : `<button data-act="viewhand" data-i="${i}">${esc(p.name)}</button>`).join('')}</div></div>` +
+    (G.revealed
+      ? `<div class="hand drop" data-zone="hand" data-p="${G.viewHand}">${hp.z.hand.map(x => ciHTML(x)).join('')}</div>`
+      : `<div class="hand" data-p="${G.viewHand}" style="align-items:center"><button class="primary" data-act="reveal">Show ${esc(hp.name)}'s hand</button><span class="dim" style="margin-left:10px">(${esc(hp.name)} only — others look away)</span></div>`);
+  $('#turnInfo').textContent = `Turn ${G.turn} · ${G.players[G.active].name}`;
+  $('#log').innerHTML = G.log.slice(-200).map(l => `<div class="${l.cls}">${esc(l.msg)}</div>`).join('');
+  $('#log').scrollTop = 1e9;
+  if (G.view) renderViewer();
+  if (G.online) netChanged(); else saveGame();
+}
+function renderPlay() { render(); }
+
+/* ---------- Zone viewer ---------- */
+function openViewer(p, zone, limit) { G.view = { p, zone, limit }; $('#viewer').style.display = 'flex'; renderViewer(); }
+function closeViewer() { if (G) G.view = null; $('#viewer').style.display = 'none'; }
+function renderViewer() {
+  const v = G.view, pl = G.players[v.p]; if (!pl) return closeViewer();
+  let cards = pl.z[v.zone];
+  if (v.zone === 'library' && v.limit) cards = cards.slice(0, v.limit);
+  if (v.zone === 'hand' && !(G.revealed && G.viewHand === v.p)) cards = [];
+  if (G.online && (v.zone === 'hand' || v.zone === 'library') && v.p !== NET.me) cards = [];   // other players' hidden cards
+  $('#vTitle').textContent = `${pl.name} — ${ZLABEL[v.zone]}${v.limit ? ' (top ' + v.limit + ')' : ''} · ${pl.z[v.zone].length} cards`;
+  $('#vBtns').innerHTML = v.zone === 'library' ? `<button id="vShuf">Shuffle &amp; close</button>` : '';
+  $('#vBody').innerHTML = cards.map(x => ciHTML(x)).join('') || '<span class="dim">Empty.</span>';
+  if ($('#vShuf')) $('#vShuf').onclick = () => { shuffle(pl.z.library); log(`${pl.name} shuffles`); closeViewer(); render(); };
+}
+$('#vClose').onclick = closeViewer;
+
+/* ---------- Actions ---------- */
+async function doAct(act, p, el, ev) {
+  const pl = G && G.players[p];
+  switch (act) {
+    case 'life': { const d = +el.dataset.d * (ev.shiftKey ? 5 : 1); pl.life += d; log(`${pl.name} life ${d > 0 ? '+' : ''}${d} → ${pl.life}`); break; }
+    case 'poison': pl.poison = Math.max(0, pl.poison + +el.dataset.d); log(`${pl.name} poison → ${pl.poison}`); break;
+    case 'draw': draw(p, 1); break;
+    case 'untap': pl.z.battlefield.forEach(x => x.tapped = false); log(`${pl.name} untaps`); break;
+    case 'shuffle': shuffle(pl.z.library); log(`${pl.name} shuffles`); break;
+    case 'mull': {
+      pl.mulls = (pl.mulls || 0) + 1;
+      pl.z.library.push(...pl.z.hand.splice(0)); shuffle(pl.z.library); draw(p, 7);
+      log(`${pl.name} mulligans: put ${pl.mulls} card${pl.mulls > 1 ? 's' : ''} on the bottom (right-click → Library bottom)`, 't');
+      G.viewHand = p; break;
+    }
+    case 'viewlib': log(`${pl.name} searches their library`); openViewer(p, 'library'); break;
+    case 'look': { const n = parseInt(await askText('Look at how many cards from the top?', '3'), 10); if (n > 0) { log(`${pl.name} looks at the top ${n}`); openViewer(p, 'library', n); } break; }
+    case 'view': { const z = el.dataset.zone; if (z === 'library') { draw(p, 1); } else openViewer(p, z); break; }
+    case 'seehand': G.viewHand = p; G.revealed = !G.hideHands; break;
+    case 'viewhand': G.viewHand = +el.dataset.i; G.revealed = !G.hideHands; break;
+    case 'reveal': G.revealed = true; break;
+    case 'hide': G.revealed = false; break;
+    case 'players': await playersEffect(G.active, 'Effect'); break;
+    case 'endcombat': endCombat(); break;
+    case 'endturn': {
+      endCombat();
+      const n = G.players.length;
+      G.active = (G.active + 1) % n; if (G.active === 0) G.turn++;
+      const ap = G.players[G.active];
+      log(`— Turn ${G.turn}: ${ap.name} —`, 't');
+      if ($('#autoUD').checked) { ap.z.battlefield.forEach(x => x.tapped = false); draw(G.active, 1); }
+      G.viewHand = G.active; G.revealed = !G.hideHands; closeViewer(); break;
+    }
+    case 'd20': log(`${G.players[G.active].name} rolls d20: ${1 + Math.floor(Math.random() * 20)}`, 't'); break;
+    case 'd6': log(`${G.players[G.active].name} rolls d6: ${1 + Math.floor(Math.random() * 6)}`, 't'); break;
+    case 'coin': log(`${G.players[G.active].name} flips a coin: ${Math.random() < .5 ? 'Heads' : 'Tails'}`, 't'); break;
+    case 'token': await makeToken(G.active); break;
+    case 'quit':
+      if (G.online) { if (await confirmBox('Leave this online game? You can come back with the room link.')) netLeave(); return; }
+      if (await confirmBox('End this game?')) { G = null; savedGame = null; DB.del('game'); closeViewer(); renderSetup(); } return;
+    default: return;
+  }
+  render();
+}
+/* ====================== Multiplayer mechanics ====================== */
+const opponentsOf = p => G.players.map((_, i) => i).filter(i => i !== p);
+const hasText = (x, re) => !x.faceDown && re.test(x.card.text || '');
+const isCreature = x => /\bCreature\b/.test((x.card.type || '').split(' // ')[0]);
+// Myriad: the card has it, or its controller has something that grants it (Blade of Selves, etc.)
+const hasMyriad = (x, p) => (hasText(x, /\bMyriad\b/i) && !/has myriad/i.test(x.card.text)) ||
+  G.players[p].z.battlefield.some(y => hasText(y, /(Equipped|Enchanted) creature has myriad|creatures you control have myriad/i));
+
+function cmdDmgHTML(pl) {
+  const ent = Object.entries(pl.cmdDmg || {}).filter(([, v]) => v > 0);
+  return ent.map(([k, v]) => `<span class="cmddmg" title="Commander damage taken">⚔ ${esc(k)} ${v}${v >= 21 ? ' ☠' : ''}</span>`).join('');
+}
+
+function pickPlayer(title, choices, def) {
+  return new Promise(res => {
+    overlay(`<b>${esc(title)}</b><select id="pp">${choices.map(i => `<option value="${i}" ${i === def ? 'selected' : ''}>${esc(G.players[i].name)}</option>`).join('')}</select>
+      <div class="row"><button id="ppNo">Cancel</button><button id="ppOk" class="primary">OK</button></div>`);
+    $('#ppOk').onclick = () => { const v = +$('#pp').value; closeOverlay(); res(v); };
+    $('#ppNo').onclick = () => { closeOverlay(); res(null); };
+  });
+}
+
+// Damage / life loss / life gain to any set of players (each opponent, each other opponent, everyone…)
+function playersEffect(p, source, opts = {}) {
+  return new Promise(res => {
+    const checked = opts.targets || opponentsOf(p);
+    overlay(`<b>${esc(source)}</b>
+      <div class="form"><label>Amount</label><input id="peN" type="number" value="${opts.amount ?? 1}">
+      <label>What</label><select id="peK"><option value="damage">Damage</option><option value="loss">Life loss</option><option value="gain">Life gain</option></select></div>
+      <div class="pick">${G.players.map((pl, i) => `<label><input type="checkbox" value="${i}" ${checked.includes(i) ? 'checked' : ''}> ${esc(pl.name)}${i === p ? ' (you)' : ''}</label>`).join('')}</div>
+      <div class="row"><button data-q="opp">Each opponent</button><button data-q="all">Everyone</button><span style="flex:1"></span><button id="peNo">Cancel</button><button id="peOk" class="primary">Apply</button></div>`);
+    const boxes = $$('.pick input');
+    $$('[data-q]').forEach(b => b.onclick = () => boxes.forEach(cb => cb.checked = b.dataset.q === 'all' || +cb.value !== p));
+    $('#peNo').onclick = () => { closeOverlay(); res(false); };
+    $('#peOk').onclick = () => {
+      const n = parseInt($('#peN').value, 10) || 0, k = $('#peK').value;
+      const who = boxes.filter(cb => cb.checked).map(cb => +cb.value);
+      closeOverlay();
+      if (!n || !who.length) return res(false);
+      for (const i of who) G.players[i].life += k === 'gain' ? n : -n;
+      if (k === 'gain' || k === 'loss') log(`${source}: ${who.map(i => G.players[i].name).join(', ')} ${k === 'gain' ? 'gain' : 'lose'} ${n} life`);
+      else log(`${source} deals ${n} damage to ${who.map(i => G.players[i].name).join(', ')}`);
+      render(); res(true);
+    };
+  });
+}
+
+// Combat damage to a player: handles commander damage and Kediss-style "each other opponent" triggers
+async function combatDamage(x, p) {
+  const opp = opponentsOf(p); if (!opp.length) return toast('No opponents');
+  const target = await pickPlayer(`${x.card.name} deals combat damage to…`, opp, opp[0]);
+  if (target == null) return;
+  const pw = parseInt((x.card.pt || '').split('/')[0], 10) || 0;
+  const plus = (x.counters['+1/+1'] || 0) - (x.counters['-1/-1'] || 0);
+  const v = await askText(`How much combat damage does ${x.card.name} deal to ${G.players[target].name}?`, String(Math.max(0, pw + plus)));
+  const n = parseInt(v, 10); if (!n || n < 0) return;
+  const tp = G.players[target];
+  tp.life -= n;
+  log(`${x.card.name} deals ${n} combat damage to ${tp.name}`, 't');
+  if (x.cmdr) {
+    tp.cmdDmg = tp.cmdDmg || {};
+    tp.cmdDmg[x.card.name] = (tp.cmdDmg[x.card.name] || 0) + n;
+    if (tp.cmdDmg[x.card.name] >= 21) log(`${tp.name} has taken ${tp.cmdDmg[x.card.name]} commander damage from ${x.card.name} and loses!`, 't');
+  }
+  // Kediss, Emberclaw Familiar (and similar): commander combat damage to an opponent → that much to each other opponent
+  if (x.cmdr) for (const k of G.players[p].z.battlefield.filter(y => hasText(y, /commander you control deals combat damage to an opponent, it deals that much damage to each other opponent/i))) {
+    const others = opp.filter(i => i !== target);
+    others.forEach(i => G.players[i].life -= n);
+    if (others.length) log(`${k.card.name}: ${x.card.name} deals ${n} damage to each other opponent (${others.map(i => G.players[i].name).join(', ')})`, 't');
+  }
+  render();
+}
+
+// Myriad (Blade of Selves etc.): attack one player, token copies attack each other opponent
+async function myriadAttack(x, p) {
+  const opp = opponentsOf(p); if (!opp.length) return toast('No opponents');
+  const def = await pickPlayer(`${x.card.name} attacks… (myriad copies attack everyone else)`, opp, opp[0]);
+  if (def == null) return;
+  x.tapped = true; x.atk = G.players[def].name;
+  const bf = G.players[p].z.battlefield;
+  const made = [];
+  for (const i of opp.filter(i => i !== def)) {
+    const t = inst(x.card, p, true);
+    Object.assign(t, { tapped: true, atk: G.players[i].name, eoc: true, counters: {} });
+    bf.push(t); made.push(G.players[i].name);
+  }
+  log(`${x.card.name} attacks ${G.players[def].name}` + (made.length ? `; myriad creates token copies attacking ${made.join(', ')}` : ''), 't');
+  render();
+}
+
+function endCombat() {
+  let n = 0;
+  for (const pl of G.players) {
+    const before = pl.z.battlefield.length;
+    pl.z.battlefield = pl.z.battlefield.filter(x => !x.eoc);
+    n += before - pl.z.battlefield.length;
+    pl.z.battlefield.forEach(x => delete x.atk);
+  }
+  if (n) log(`End of combat: ${n} myriad token${n > 1 ? 's' : ''} exiled`);
+}
+
+async function makeToken(p, name) {
+  name = name || await askText(`Token for ${G.players[p].name}. Name it (e.g. Treasure, Soldier, Cat, Zombie)`, '');
+  if (!name) return;
+  let card = null;
+  try {
+    const j = await sf(`${API}/cards/search?unique=cards&q=${encodeURIComponent('t:token !"' + name + '"')}`);
+    if (j.data && j.data.length) card = slim(j.data[0]);
+  } catch (e) {
+    try { const j = await sf(`${API}/cards/search?unique=cards&q=${encodeURIComponent('t:token ' + name)}`); if (j.data && j.data.length) card = slim(j.data[0]); } catch { }
+  }
+  if (!card) {
+    const pt = await askText(`No Scryfall token named "${name}". Power/toughness for a custom token? (blank = not a creature)`, '1/1');
+    if (pt === null) return;
+    card = { id: 'tok-' + uidGen(), name, mana: '', cmc: 0, type: pt ? 'Token Creature' : 'Token', text: '', pt, loy: '', img: '', sm: '', back: '' };
+  }
+  Cards.add([card]);
+  G.players[p].z.battlefield.push(inst(card, p, true));
+  log(`${G.players[p].name} creates a ${card.name} token`);
+  render();
+}
+$('#play').addEventListener('click', async e => {
+  if (!G) return;
+  const b = e.target.closest('[data-act]');
+  if (b && !(e.target.closest('.ci') && b.classList.contains('pile') && b.dataset.zone === 'command')) {
+    const pb = b.closest('[data-p]');
+    return doAct(b.dataset.act, pb ? +pb.dataset.p : G.active, b, e);
+  }
+  const ci = e.target.closest('.ci[data-uid]');
+  if (ci) {
+    const f = findInst(+ci.dataset.uid);
+    if (f && f.zone === 'battlefield') { f.x.tapped = !f.x.tapped; log(`${G.players[f.p].name} ${f.x.tapped ? 'taps' : 'untaps'} ${cname(f.x, 'battlefield')}`); render(); }
+  }
+});
+document.addEventListener('dblclick', e => {
+  if (!G) return;
+  const ci = e.target.closest && e.target.closest('.ci[data-uid]'); if (!ci) return;
+  const f = findInst(+ci.dataset.uid); if (!f) return;
+  if (['hand', 'command', 'graveyard', 'exile', 'library'].includes(f.zone)) moveInst(f.x.uid, f.p, 'battlefield');
+});
+
+/* ---------- Drag & drop ---------- */
+document.addEventListener('dragstart', e => {
+  const ci = e.target.closest && e.target.closest('.ci[data-uid]'); if (!ci) return;
+  e.dataTransfer.setData('text/plain', ci.dataset.uid); e.dataTransfer.effectAllowed = 'move';
+  hideCtx(); hidePreview();
+});
+document.addEventListener('dragover', e => {
+  const d = e.target.closest && e.target.closest('.drop');
+  $$('.drop.over').forEach(x => x !== d && x.classList.remove('over'));
+  if (d) { e.preventDefault(); d.classList.add('over'); }
+});
+document.addEventListener('dragend', () => $$('.drop.over').forEach(x => x.classList.remove('over')));
+document.addEventListener('drop', e => {
+  const d = e.target.closest && e.target.closest('.drop'); if (!d || !G) return;
+  e.preventDefault(); $$('.drop.over').forEach(x => x.classList.remove('over'));
+  const uid = +e.dataTransfer.getData('text/plain'); if (!uid) return;
+  const holder = d.closest('[data-p]'); if (!holder) return;
+  moveInst(uid, +holder.dataset.p, d.dataset.zone, 'top');
+});
+
+/* ---------- Context menu ---------- */
+function hideCtx() { $('#ctx').style.display = 'none'; }
+document.addEventListener('click', e => { if (!e.target.closest('#ctx')) hideCtx(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { hideCtx(); if ($('#overlay').style.display !== 'flex') closeViewer(); } });
+document.addEventListener('contextmenu', e => {
+  if (!G) return;
+  const ci = e.target.closest && e.target.closest('.ci[data-uid]'); if (!ci) return;
+  e.preventDefault();
+  const f = findInst(+ci.dataset.uid); if (!f) return;
+  const { x, zone, p } = f, c = x.card, items = [];
+  if (zone === 'battlefield') {
+    items.push(['Tap / untap', 'tap'], ['+1/+1 counter', 'c:+1/+1:1'], ['−1/−1 counter', 'c:-1/-1:1']);
+    if (x.counters.loyalty != null) items.push(['Loyalty +1', 'c:loyalty:1'], ['Loyalty −1', 'c:loyalty:-1']);
+    items.push(['Other counter…', 'cx'], ['Remove all counters', 'cc'], ['Face down / up', 'fd']);
+    if (c.back) items.push(['Transform / flip', 'flip']);
+    items.push(['Copy as a token', 'clone']);
+    if (G.players.length > 1) {
+      items.push(['-']);
+      if (isCreature(x)) items.push(['⚔ Combat damage to a player…', 'cdmg']);
+      if (isCreature(x) && hasMyriad(x, p)) items.push(['⚔ Attack with myriad…', 'myriad']);
+      if (hasText(x, /each (other )?opponent|each player|target player|any target/i)) items.push(['Damage / drain players…', 'pe']);
+    }
+    G.players.forEach((pl, j) => { if (j !== p) items.push([`Give control to ${pl.name}`, 'give:' + j]); });
+    items.push(['-']);
+  }
+  for (const z of ['hand', 'battlefield', 'graveyard', 'exile', 'command']) if (z !== zone) items.push([`→ ${ZLABEL[z]}`, 'mv:' + z]);
+  items.push(['→ Library top', 'mv:library:top'], ['→ Library bottom', 'mv:library:bottom']);
+  if (zone === 'library' || zone === 'hand') items.push(['Reveal to table', 'reveal']);
+  const m = $('#ctx');
+  m.innerHTML = `<div style="color:var(--gold);cursor:default;font-weight:600">${esc(x.faceDown ? 'Face-down card' : c.name)}</div><hr>` +
+    items.map(([t, a]) => t === '-' ? '<hr>' : `<div data-a="${a}">${esc(t)}</div>`).join('') +
+    (c.uri ? `<hr><a href="${esc(c.uri)}" target="_blank" rel="noopener">Open on Scryfall ↗</a>` : '');
+  m.style.display = 'block';
+  const r = m.getBoundingClientRect();
+  m.style.left = Math.min(e.clientX, innerWidth - r.width - 6) + 'px';
+  m.style.top = Math.min(e.clientY, innerHeight - r.height - 6) + 'px';
+  m.onclick = async ev => {
+    const a = ev.target.dataset.a; if (!a) return;
+    hideCtx();
+    const cur = findInst(x.uid); if (!cur) return;
+    if (a === 'tap') x.tapped = !x.tapped;
+    else if (a.startsWith('c:')) {
+      const [, k, d] = a.split(':'); let v = (x.counters[k] || 0) + +d;
+      const opp = k === '+1/+1' ? '-1/-1' : k === '-1/-1' ? '+1/+1' : null;
+      if (opp && x.counters[opp]) { const cancel = Math.min(v, x.counters[opp]); v -= cancel; x.counters[opp] -= cancel; }
+      x.counters[k] = Math.max(0, v); log(`${c.name}: ${k} counter → ${x.counters[k]}`);
+    }
+    else if (a === 'cx') { const k = await askText('Counter name (e.g. charge, shield, oil, stun)', 'charge'); if (k) { const n = parseInt(await askText(`How many ${k} counters? (negative removes)`, '1'), 10) || 0; x.counters[k] = Math.max(0, (x.counters[k] || 0) + n); log(`${c.name}: ${k} → ${x.counters[k]}`); } }
+    else if (a === 'cc') x.counters = {};
+    else if (a === 'fd') { x.faceDown = !x.faceDown; log(`${G.players[p].name} turns a card face ${x.faceDown ? 'down' : 'up'}${x.faceDown ? '' : ': ' + c.name}`); }
+    else if (a === 'flip') { x.flipped = !x.flipped; log(`${c.name} transforms`); }
+    else if (a === 'clone') { G.players[p].z.battlefield.push(inst(c, p, true)); log(`${G.players[p].name} creates a token copy of ${c.name}`); }
+    else if (a === 'cdmg') return combatDamage(x, p);
+    else if (a === 'myriad') return myriadAttack(x, p);
+    else if (a === 'pe') return playersEffect(p, c.name);
+    else if (a.startsWith('give:')) return moveInst(x.uid, +a.split(':')[1], 'battlefield');
+    else if (a.startsWith('mv:')) { const [, z, pos] = a.split(':'); return moveInst(x.uid, p, z, pos || 'top'); }
+    else if (a === 'reveal') log(`${G.players[p].name} reveals ${c.name}`, 't');
+    render();
+  };
+});
+
+$('#csize').oninput = e => document.documentElement.style.setProperty('--cw', e.target.value + 'px');
+$('#overlay').addEventListener('mousedown', e => { if (e.target.id === 'overlay') closeOverlay(); });
+
+/* ====================== Online rooms ======================
+   The server keeps one shared document per room: { lobby, game }. Every player polls for
+   newer versions and pushes their own changes. A push made from an out-of-date version is
+   refused, so two players acting at the same instant can't overwrite each other. */
+let NET = null;          // { room, cid, v, data, me, busy, dirty, lastSent, timer, fails }
+const MAX_SEATS = 6;
+function clientId() {
+  try { let c = localStorage.getItem('at-cid'); if (!c) { c = uidGen() + uidGen(); localStorage.setItem('at-cid', c); } return c; }
+  catch { return (window.__cid = window.__cid || uidGen() + uidGen()); }
+}
+function myName() { try { return localStorage.getItem('at-name') || 'Player'; } catch { return 'Player'; } }
+function rememberName(n) { try { localStorage.setItem('at-name', n); } catch { } }
+const roomFromHash = () => (location.hash.match(/room=([A-Z0-9]{4,8})/i) || [])[1]?.toUpperCase() || null;
+
+async function roomGet(id, since) {
+  const r = await fetch(`/room/${id}?v=${since}`, { cache: 'no-store' });
+  if (r.status === 404) throw Object.assign(new Error('That room does not exist (the host may have restarted with a new room).'), { gone: true });
+  return r.json();
+}
+async function roomPut(id, base, data) {
+  const r = await fetch(`/room/${id}?base=${base}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
+  const j = await r.json();
+  return { ok: r.ok, conflict: r.status === 409, ...j };
+}
+
+// Change the shared document safely (retries if someone else changed it first)
+async function netModify(fn) {
+  for (let tries = 0; tries < 8; tries++) {
+    const d = JSON.parse(JSON.stringify(NET.data || {}));
+    if (fn(d) === false) return false;
+    const r = await roomPut(NET.room, NET.v, d);
+    if (r.ok) { NET.v = r.v; NET.data = d; onRoomData(true); return true; }
+    if (r.conflict) { NET.v = r.v; NET.data = r.data; continue; }
+    throw new Error(r.error || 'Room update failed');
+  }
+  toast('The room is busy, try again'); return false;
+}
+
+// Game state <-> room document (cards are stored once in a lookup table to keep it small)
+function packGame(g) {
+  const cards = {};
+  const out = JSON.parse(JSON.stringify(g, (k, v) => (k === 'card' && v && v.id) ? (cards[v.id] = v, v.id) : v));
+  delete out.viewHand; delete out.revealed; delete out.view;
+  return { g: out, cards };
+}
+function unpackGame(p) {
+  const cards = p.cards || {};
+  Cards.add(Object.values(cards));
+  const g = p.g;
+  for (const pl of g.players) for (const z in pl.z) pl.z[z].forEach(x => { x.card = cards[x.card] || { id: x.card, name: '?', mana: '', type: '', text: '', pt: '', loy: '', img: '', sm: '', back: '' }; });
+  g.online = true;
+  return g;
+}
+
+function applyRemoteGame() {
+  const view = G && G.view;
+  G = unpackGame(NET.data.game);
+  G.view = view;
+  NET.me = G.players.findIndex(p => p.cid === NET.cid);
+  U = 1 + Math.max(0, ...G.players.flatMap(p => Object.values(p.z).flat().map(x => x.uid)));
+  NET.lastSent = JSON.stringify(packGame(G));   // so the next render doesn't echo it back
+}
+
+function onRoomData(fromMe) {
+  const d = NET.data || {};
+  if (d.game) {
+    if (!fromMe || !G || !G.online) applyRemoteGame();
+    if (!$('#play').classList.contains('on')) showTab('play'); else render();
+  } else {
+    if (G && G.online) { G = null; closeViewer(); }
+    if ($('#play').classList.contains('on')) renderLobby();
+  }
+}
+
+// Called after every local render while in an online game: push if anything changed
+function netChanged() {
+  if (!NET || !G || !G.online) return;
+  const packed = JSON.stringify(packGame(G));
+  if (packed === NET.lastSent) return;
+  NET.dirty = true;
+  if (!NET.busy) setTimeout(netPush, 60);
+}
+async function netPush() {
+  if (!NET || NET.busy || !NET.dirty || !G) return;
+  NET.busy = true; NET.dirty = false;
+  const game = packGame(G), body = { ...NET.data, game };
+  try {
+    const r = await roomPut(NET.room, NET.v, body);
+    if (r.ok) { NET.v = r.v; NET.data = body; NET.lastSent = JSON.stringify(game); NET.fails = 0; }
+    else if (r.conflict) {
+      NET.v = r.v; NET.data = r.data; NET.dirty = false;
+      if (NET.data.game) applyRemoteGame();
+      toast('Another player moved at the same moment. Your last move was undone, please do it again.', 3500);
+      NET.busy = false; render(); return;
+    }
+  } catch (e) { NET.dirty = true; NET.fails = (NET.fails || 0) + 1; toast('Connection problem, retrying…'); }
+  NET.busy = false;
+  if (NET && NET.dirty) setTimeout(netPush, NET.fails ? 1500 : 60);
+}
+
+async function netPoll() {
+  if (!NET || NET.busy || NET.dirty) return;
+  try {
+    const r = await roomGet(NET.room, NET.v);
+    NET.fails = 0; NET.seen = Date.now();
+    if (r.data !== undefined && r.v > NET.v && !NET.busy && !NET.dirty) { NET.v = r.v; NET.data = r.data; onRoomData(false); }
+  } catch (e) {
+    NET.fails = (NET.fails || 0) + 1;
+    if (e.gone) { toast(e.message, 5000); netLeave(); }
+  }
+}
+function netStatus() { return !NET ? '' : NET.fails ? '⚠ reconnecting…' : '● connected'; }
+
+function netStart(room) {
+  if (NET) clearInterval(NET.timer);
+  NET = { room, cid: clientId(), v: 0, data: null, me: -1, busy: false, dirty: false, lastSent: '', fails: 0 };
+  NET.timer = setInterval(netPoll, 700);
+  if (location.hash !== '#room=' + room) history.replaceState(null, '', '#room=' + room);
+}
+function netLeave() {
+  if (NET) clearInterval(NET.timer);
+  NET = null; G = null; closeViewer();
+  history.replaceState(null, '', location.pathname);
+  renderSetup();
+}
+
+function seatFrom(name, deck) {
+  return { cid: clientId(), name, deckName: deck.name, count: deckCount(deck), entries: deckEntries(deck) };
+}
+
+async function netCreate() {
+  const name = ($('#onName').value || '').trim() || 'Host', deck = decks.find(d => d.id === $('#onDeck').value);
+  if (!deck) return toast('Make a deck first (Decks tab)');
+  rememberName(name);
+  try {
+    const { id } = await (await fetch('/room/new', { method: 'POST' })).json();
+    netStart(id);
+    await netModify(d => { d.lobby = { host: NET.cid, life: deck.format === 'commander' ? 40 : 20, seats: [seatFrom(name, deck)] }; d.game = null; });
+  } catch (e) { toast('Could not create a room. Start the game with "Start Arcane Table.bat". (' + e.message + ')', 5000); }
+}
+async function netJoin(room) {
+  netStart(room);
+  try {
+    const r = await roomGet(room, 0);
+    NET.v = r.v; NET.data = r.data || {};
+    onRoomData(false);
+    showTab('play');
+  } catch (e) { toast(e.message, 5000); netLeave(); }
+}
+
+let serverInfo = null;
+async function getInfo() { if (!serverInfo) try { serverInfo = await (await fetch('/info')).json(); } catch { serverInfo = {}; } return serverInfo; }
+
+async function renderLobby() {
+  $('#table').style.display = 'none'; const s = $('#setup'); s.style.display = 'flex';
+  const d = NET.data || {}, lob = d.lobby;
+  if (!lob) { s.innerHTML = `<h2>Room ${esc(NET.room)}</h2><p class="dim">Connecting…</p>`; return; }
+  const seats = lob.seats || [], mine = seats.findIndex(x => x.cid === NET.cid), host = lob.host === NET.cid;
+  const info = await getInfo();
+  const page = location.pathname.replace(/^\//, '') || 'arcane-table.html';
+  const here = location.hostname === 'localhost' || location.hostname === '127.0.0.1' ? null : location.origin;
+  const links = [];
+  if (info.public) links.push(['From anywhere (internet)', `${info.public}/${page}#room=${NET.room}`]);
+  if (here && here !== info.public) links.push(['This link', `${here}/${page}#room=${NET.room}`]);
+  (Array.isArray(info.lan) ? info.lan : []).forEach(o => links.push(['Same Wi-Fi', `${o}/${page}#room=${NET.room}`]));
+  const opts = decks.map(x => `<option value="${x.id}">${esc(x.name)} (${deckCount(x)})</option>`).join('');
+  s.innerHTML = `<h2>Room ${esc(NET.room)}</h2>
+    <div><b>Invite link</b> <span class="dim">send this to your friends</span></div>
+    ${links.length ? links.map(([l, u]) => `<div class="row"><span class="dim" style="width:170px">${l}</span><input readonly value="${esc(u)}" style="flex:1" onclick="this.select()"><button data-copy="${esc(u)}">Copy</button></div>`).join('')
+      : `<div class="dim">Only this computer can reach the game right now. To invite people:<br>• Same Wi-Fi: run <b>Allow friends on my Wi-Fi.bat</b> once, then restart the game.<br>• Anywhere: start with <b>Play online (internet link).bat</b> (see README-ONLINE.txt).</div>`}
+    <h3 style="margin-bottom:0">Players (${seats.length}/${MAX_SEATS})</h3>
+    <div style="display:flex;flex-direction:column;gap:4px">${seats.map((x, i) => `<div class="ditem"><span>${i + 1}. ${esc(x.name)}${x.cid === lob.host ? ' <span class="tag">HOST</span>' : ''}${x.cid === NET.cid ? ' (you)' : ''}</span><small>${esc(x.deckName)} · ${x.count} cards</small></div>`).join('') || '<span class="dim">Nobody yet.</span>'}</div>
+    ${mine < 0 ? (seats.length < MAX_SEATS
+      ? `<div class="row"><label>Your name <input id="jName" value="${esc(myName())}" style="width:150px"></label><label>Your deck <select id="jDeck">${opts}</select></label><button class="primary" id="jJoin">Join</button></div>
+         <p class="dim" style="margin:0">No deck yet? Open the <b>Decks</b> tab, paste your decklist, then come back here.</p>`
+      : '<p class="dim">The room is full.</p>')
+      : `<div class="row"><label>Change deck <select id="jDeck">${opts}</select></label><button id="jSwap">Use this deck</button><button id="jLeave" class="danger">Leave room</button></div>`}
+    ${host ? `<div class="row"><label>Starting life <input id="jLife" type="number" value="${lob.life || 40}" style="width:70px"></label>
+        <button class="primary" id="jStart" ${seats.length ? '' : 'disabled'}>Start game (${seats.length} player${seats.length === 1 ? '' : 's'})</button></div>`
+      : `<p class="dim" style="margin:0">Waiting for the host to start the game…</p>`}
+    <div class="dim" style="font-size:12px">${netStatus()}</div>`;
+  $$('[data-copy]', s).forEach(b => b.onclick = async () => { try { await navigator.clipboard.writeText(b.dataset.copy); toast('Link copied'); } catch { toast('Select the link and press Ctrl+C'); } });
+  if (mine >= 0 && $('#jDeck')) { const cur = decks.find(x => x.name === seats[mine].deckName); if (cur) $('#jDeck').value = cur.id; }
+  if ($('#jJoin')) $('#jJoin').onclick = () => {
+    const name = $('#jName').value.trim() || 'Player', deck = decks.find(x => x.id === $('#jDeck').value);
+    if (!deck) return toast('Make a deck first (Decks tab)');
+    rememberName(name);
+    netModify(d => { if (d.game) return false; const ss = d.lobby.seats; if (ss.some(x => x.cid === NET.cid) || ss.length >= MAX_SEATS) return false; ss.push(seatFrom(name, deck)); });
+  };
+  if ($('#jSwap')) $('#jSwap').onclick = () => {
+    const deck = decks.find(x => x.id === $('#jDeck').value); if (!deck) return;
+    netModify(d => { const st = d.lobby.seats.find(x => x.cid === NET.cid); if (!st) return false; Object.assign(st, seatFrom(st.name, deck)); });
+  };
+  if ($('#jLeave')) $('#jLeave').onclick = async () => {
+    await netModify(d => { d.lobby.seats = d.lobby.seats.filter(x => x.cid !== NET.cid); });
+    netLeave();
+  };
+  if ($('#jLife')) $('#jLife').onchange = e => netModify(d => { d.lobby.life = +e.target.value || 40; });
+  if ($('#jStart')) $('#jStart').onclick = () => {
+    const life = +$('#jLife').value || 40;
+    netModify(d => {
+      if (d.game || !d.lobby.seats.length) return false;
+      const g = buildGame(d.lobby.seats, life, false);
+      g.online = true;
+      d.game = packGame(g);
+      d.lobby.seats = d.lobby.seats.map(({ entries, ...rest }) => rest);   // decks now live in the game
+      d.lobby.life = life;
+      G = null;
+    });
+  };
+}
+
+/* ====================== Init ====================== */
+(async () => {
+  // Room links connect straight away; decks load alongside
+  const room = roomFromHash();
+  if (room && LOCAL) netJoin(room);
+  window.addEventListener('hashchange', () => { const r = roomFromHash(); if (r && LOCAL && (!NET || NET.room !== r)) netJoin(r); });
+  try {
+    Cards.add(await DB.allCards() || []);
+    decks = (await DB.get('decks')) || [];
+    savedGame = (await DB.get('game')) || null;
+    aliases = (await DB.get('aliases')) || {};
+  } catch (e) { console.warn(e); }
+  curDeck = decks[0] || null;
+  renderAddTo();
+  if (NET && !G && $('#play').classList.contains('on')) renderLobby();   // show the decks that just loaded
+  await runSearch(false);
+  if (STARTERS.some(s => !decks.some(d => d.starter === s.key))) {
+    await installStarters(false);
+    curDeck = decks.find(d => d.starter === STARTERS[0].key) || decks[0];
+    renderAddTo(); renderBrowse();
+  }
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,27 @@
+window.addEventListener('load', () => setTimeout(async () => {
+  const out = [];
+  try {
+    const mk = (name, type, mana, text, pt) => ({ id: 'tst-' + name.toLowerCase().replace(/\W+/g, '-'), name, mana: mana || '', cmc: 0, type, text: text || '', pt: pt || '', loy: '', img: '', sm: '', back: '' });
+    const forest = mk('Forest', 'Basic Land — Forest', '', '');
+    const put = (card, p, extra) => { const x = inst(card, p); delete x.sick; Object.assign(x, extra || {}); G.players[p].z.battlefield.push(x); return x; };
+    const T = (label, text, type, check) => {
+      G = buildGame([0, 1].map(i => ({ name: 'P' + i, bot: false, entries: [{ card: forest, n: 30, cmdr: false }] })), 40, false);
+      const src = put(mk('Source ' + label.replace(/W+/g, ''), type || 'Creature — Cat', '{1}', text, '2/2'), 0);
+      const cat = put(mk('Cat', 'Creature — Cat Ally', '{1}', '', '1/1'), 0), dog = put(mk('Dog', 'Creature — Dog', '{1}', 'Flying', '1/1'), 0), boss = put(mk('Boss', 'Legendary Creature — Human', '{1}', '', '3/3'), 0, { cmdr: true });
+      render(); out.push('T ' + label + ' => ' + check({ src, cat, dog, boss }));
+    };
+    const s = x => pt(x, 0).join('/') + ' [' + [...kws(x, 0)].join(',') + ']';
+    T('Other Cats you control get +1/+1.', 'Other Cats you control get +1/+1.', 0, o => `src ${s(o.src)} cat ${s(o.cat)} dog ${s(o.dog)}`);
+    T('Commander creatures', 'Commander creatures you control get +2/+2 and have indestructible.', 'Enchantment', o => `boss ${s(o.boss)} cat ${s(o.cat)}`);
+    T('Other Allies have menace and prowess', 'Other Allies you control have menace and prowess.', 'Creature — Human Ally', o => `src ${s(o.src)} cat ${s(o.cat)} dog ${s(o.dog)}`);
+    T('hexproof as long as untapped', 'Source has hexproof as long as it\'s untapped.', 0, o => { const a = s(o.src); o.src.tapped = true; render(); return `untapped ${a} tapped ${s(o.src)}`; });
+    T('no abilities get +1/+1', 'Creatures you control with no abilities get +1/+1.', 'Enchantment', o => `cat ${s(o.cat)} dog ${s(o.dog)}`);
+    T('Equipped creatures you control get +1/+1', 'Equipped creatures you control get +1/+1.', 'Enchantment', o => { const e = put(mk('Sword', 'Artifact — Equipment', '{1}', 'Equip {1}'), 0, { att: o.cat.uid }); render(); return `cat(equipped) ${s(o.cat)} dog ${s(o.dog)}`; });
+    T('Creatures you control get +1/+1 and have trample', 'Creatures you control get +1/+1 and have trample.', 'Enchantment', o => `cat ${s(o.cat)}`);
+    T('loses flying', 'Equipped creature gets +2/+2 and loses flying.\nEquip {1}', 'Artifact — Equipment', o => { o.src.att = o.dog.uid; render(); return `dog ${s(o.dog)}`; });
+    T('Dragons you control have haste', 'Dragons you control have haste.\nOther Cats you control have flying.', 'Enchantment', o => `cat ${s(o.cat)} dog ${s(o.dog)}`);
+    const P = t => { const p = effectProgram(t); return p.manual.length ? 'BY HAND: ' + p.manual.join(' / ') : 'ok ' + p.steps.map(x => x.op).join(','); };
+    for (const t of ['Target creature gains vigilance until end of turn and can\'t be blocked this turn.', 'Target creature gets +2/+2 until end of turn. That creature also gains trample until end of turn.', 'Put a +1/+1 counter on target creature with a +1/+1 counter on it.', 'Creatures you control gain indestructible until end of turn.', 'Destroy target creature. Its controller loses 2 life.', 'Exile target creature. Its controller gains life equal to its power.', 'Target player draws two cards and loses 2 life.', 'Return target creature to its owner\'s hand. Draw a card.', 'Destroy all artifacts and enchantments.', 'Each opponent loses 2 life and you gain 2 life.', 'Create two 1/1 white Soldier creature tokens with lifelink.', 'Target creature gets -3/-3 until end of turn.', 'Counter target spell unless its controller pays {3}.', 'Draw cards equal to the number of creatures you control.', 'Untap target creature. It gains haste until end of turn.', 'Goad target creature.', 'Target opponent reveals their hand. You choose a nonland card from it. That player discards that card.', 'Exile target card from a graveyard.', 'You may put a creature card from your hand onto the battlefield.', 'Put two +1/+1 counters on each creature you control.', 'Creatures you control get +2/+2 and gain trample until end of turn.', 'Target creature fights another target creature.', 'Sacrifice a creature.', 'Each player sacrifices a creature of their choice.', 'Investigate.', 'Create a Treasure token.', 'Amass 2.', 'Venture into the dungeon.', 'You get {E}{E}.', 'Each creature you control gets +1/+1 until end of turn.', 'Tap all creatures your opponents control.', 'Gain control of target creature until end of turn. Untap that creature. It gains haste until end of turn.', 'Destroy target nonland permanent.', 'Exile all creatures.', 'Return all creatures to their owners\' hands.', 'Target player mills three cards.', 'Double target creature\'s power until end of turn.', 'Search your library for a card, put it into your hand, then shuffle.', 'Draw a card, then discard a card.', 'Each player draws a card.', 'Target creature gains flying and lifelink until end of turn.', 'Destroy target creature with flying.', 'Target creature can\'t be blocked this turn.', 'You gain 2 life for each creature you control.']) out.push('T ' + t + ' => ' + P(t));
+  } catch (e) { out.push('T EXCEPTION ' + e.message + '\n' + e.stack); }
+  document.body.insertAdjacentHTML('beforeend', '<pre id="testout">' + esc(out.join('\n')) + '\nEND</pre>');
+}, 1500));

@@ -1,0 +1,356 @@
+ARCANE TABLE - PLAYING ONLINE WITH FRIENDS
+==========================================
+
+HOSTING (you)
+1. Double-click "Start Arcane Table.bat". Keep the black window open while
+   you play.
+2. Go to the Play tab, pick your deck and press "Create room". The first time
+   you are asked to make a profile (a name and a picture).
+3. In the room, press "Get an invite link". After a few seconds a link appears
+   (https://....trycloudflare.com/...). Press Copy and send it to your friends.
+4. When everyone shows up in the player list, press "Start game".
+
+JOINING (your friends)
+1. Open the invite link in Chrome/Edge/Brave.
+2. Make a profile when asked (a name and a picture).
+3. First time only: go to the Decks tab and paste your decklist (Arena, Moxfield
+   or MTGO text all work), then go back to the Play tab.
+4. Pick your deck and press "Join". Wait for the host to start.
+If you close the page by accident, open the same link again and sign in to the
+same profile: you get your seat back. A friend who only has the 6-letter room
+code can type it under "Got a room code?" on the host's link.
+
+
+THE INVITE LINK
+- "Get an invite link" uses Cloudflare's free "quick tunnel". No account.
+- The first time, the game downloads Cloudflare's tunnel program
+  (cloudflared.exe, from Cloudflare's official release page on GitHub) into
+  this folder, and only keeps it if Windows confirms Cloudflare signed it.
+- While the black window is open, anyone who has the link can reach the game
+  pages and rooms on this computer. Nothing else on the computer is shared.
+  Only send the link to people you want to play with.
+- The link stops working when you close the black window, and is different
+  every time you start the game, so send the new one each session.
+- Only the host computer can open the link; friends can't do it from their
+  side. "Play online (internet link).bat" opens it straight away at start-up
+  once the tunnel program is there.
+
+
+FRIENDS ON THE SAME WI-FI (no internet link needed)
+Run "Allow friends on my Wi-Fi.bat" once (Windows asks for admin permission).
+After that, the room shows a "Same Wi-Fi" link. Your Wi-Fi must be set to
+"Private network" in Windows Settings > Network & internet > Wi-Fi > (your network).
+
+
+DECKS
+- The game comes with no decks. The deck list starts empty and only holds
+  decks you make or import on the Decks tab ("+ New deck", then paste a list).
+- You need at least one deck before you can create a room, join one, or
+  start a game on this computer. The Play tab tells you if you have none.
+- A profile has no usual deck until you pick one.
+- Commander decks follow the colour rule: every card has to be inside the
+  commander's colours (its colour identity: the mana symbols in its cost and
+  in its rules text). Mark your commander with the crown button first.
+  - On the Cards tab, a card outside those colours is refused.
+  - A pasted decklist can still bring wrong colours in. The Decks tab then
+    lists them in red, with a "Remove them" button.
+  - A deck with cards outside its colours can't be used to create or join a
+    room or to start a game, and bots are never given one.
+  - The Decks tab also warns about extra copies (only basic lands may
+    repeat) and a card count that isn't 100, but those don't stop you
+    playing.
+  - Decks set to another format (casual, modern...) are not checked.
+- "+ Add the built-in decks" on the Decks tab adds Freedom Fire, The
+  Ur-Dragon and Soverpain if you want them. Nothing is added unless you
+  press it. If an earlier version had put them in your list, they were taken
+  off once and set aside; that button brings them back exactly as they were.
+
+PROFILES, SIGN IN AND SIGN OUT
+- Your profile is at the top right of the page: a name, a picture, an
+  optional PIN, your usual deck, and your record (wins and games).
+- Click it for Edit profile, Switch profile and Sign out. Signed out, the
+  button says "Sign in" and shows everyone who has a profile on this computer.
+- Several people can each have a profile on one computer. A PIN keeps the
+  others out of yours. It is a lock for family and friends, not real security.
+- Profiles are saved in this browser only. Nothing is sent to a server, so
+  there is no password to recover, and a profile made on one computer does
+  not exist on another. Clearing the browser's site data deletes them.
+- Decks are shared by everyone on the same computer; they are not per profile.
+- A finished game counts on your record if you were signed in and had a seat.
+- Signing out or switching profile takes you out of the room you are in.
+
+
+BOTS
+- In the room, the host picks a "Table size". Seats nobody has taken when the
+  game starts are played by bots, using the host's decks ("Bots play" picks
+  which one). Choose "Only the people here" for no bots.
+- The host's browser moves the bots, so they stop if the host closes the page.
+- When a bot attacks you, pick your blockers and press "Deal combat damage".
+- Bots play lands and permanents, attack and block, and cast the instants,
+  sorceries and auras the game fully understands (see below).
+- Playing on one computer: on the New game screen, set each seat to Human or Bot.
+
+MANA AND TRIGGERS
+- Every spell says what it cost and what was tapped for it: in the log, on the
+  stack ("paid ..."), and as a pop-up when a bot or another player casts.
+- Next to each name, "N/M untapped" counts that player's lands and mana rocks.
+- Pain lands and talismans deal their 1 damage when tapped for coloured mana.
+- Simple triggered abilities happen by themselves: draw cards, gain or lose
+  life, damage to each opponent, +1/+1 counters, pumps, plain creature tokens,
+  prowess. This covers "whenever ... casts a spell" (Esper Sentinel, Rhystic
+  Study), "when this enters", "whenever this attacks", "whenever this deals
+  combat damage to a player", and upkeep / end step / start of combat.
+- "Unless that player pays": a person is asked; a bot pays whenever it has
+  untapped mana left, and the log says which it did.
+- Anything more complicated is written in the log as "Trigger - card (owner)"
+  for you to do by hand.
+- Abilities that watch for other things happen by themselves too:
+  "whenever a creature enters" (Soul Warden, Cathars' Crusade), landfall,
+  "whenever a Cat you control enters", "whenever you gain life" (Ajani's
+  Pridemate; lifelink counts), and "whenever you cast a white spell".
+  Tokens entering count.
+- Proliferate (Inexorable Tide and others): a box lists everything that has
+  counters, including planeswalkers and poisoned players. Your own good
+  counters and opponents' bad ones start ticked; change the ticks and press OK.
+- Lands that enter tapped do so by themselves. "Unless" lands are checked for
+  you (two or more opponents, two or more basic lands, other lands, "a Swamp
+  or a Mountain"). Pay-2-life lands ask you. A condition the game does not
+  know enters tapped with a note; right-click the land to untap it if needed.
+- "Costs {N} less to cast" is taken off for you (Avatar of Fury, "Dragon
+  spells you cast cost {2} less", "for each creature on the battlefield").
+  The log line for the cast shows what came off and why.
+- Chat: the "Chat" button in the bottom right corner of the Play tab. In a
+  room, everyone sees the messages, in the lobby and during the game. A red
+  number on the button shows unread messages. Without a room the messages
+  stay on your own screen.
+- Nothing is tapped, given counters or moved by hand. Right-clicking a
+  permanent only offers its abilities. If a card says to do something the
+  game cannot do by itself, tick "Allow changes by hand" in the side panel:
+  the by-hand tools come back and each use is written in the log as BY HAND.
+
+PLAYING TOGETHER
+- Your own picture: click your name (top right) → Change profile → "Use my
+  own picture". Any photo works; it is cropped to a small circle. It shows
+  in the room lobby, at your seat and next to your chat messages.
+- A green dot next to a name means that player's screen is open; grey means
+  nothing has been heard from them for over a minute.
+- "Mike joined the room" / "left the room" pops up with a soft chime.
+- What someone says in the chat also pops up as a speech bubble at their seat.
+- Right-click any card on the table → "Point at this": it lights up on
+  everyone's screen with your name.
+- A chime plays when it becomes your turn, when you get priority online, and
+  when a chat message arrives. Untick "Sounds" in the side panel to stop it.
+
+MORE CARDS THE GAME NOW PLAYS BY ITSELF
+- Cards you may play from somewhere else wait next to your hand with an
+  orange edge and a label: cards exiled with "you may play it this turn"
+  (or "until the end of your next turn"), and the top card of your library
+  when a permanent lets you look at it or play it (Courser of Kruphix,
+  Future Sight, Vizier of the Menagerie). Double-click to play, as from hand.
+- Crucible of Worlds: right-click a land in your graveyard, "Play this land".
+- Extra costs are asked for as you cast: "As an additional cost, sacrifice
+  a creature / discard a card / pay 2 life" (Village Rites, Fling, Thrill of
+  Possibility). Fling uses the sacrificed creature's power.
+- Cascade, Torrential Gearhulk: the free spell is found and cast for you.
+- Triggers that now go on the stack by themselves: a creature you control
+  deals combat damage to a player (Coastal Piracy, Swords), equipped creature
+  dies (Skullclamp), you or an opponent discards, a player loses life
+  (Exquisite Blood), your draw step, your first main phase, one or more
+  creatures enter, playing a card from exile. "Only once each turn" is kept.
+- Also read now: Brainstorm, Ephemerate / Cloudshift, Windfall, Splendid
+  Reclamation, Goblin Guide, adapt, bolster, the Enduring cycle (comes back
+  as an enchantment), "look at the top three, put them back in any order".
+- Always-on effects: Hardened Scales / Branching Evolution (more counters),
+  Boon Reflection (double life), Vedalken Orrery (flash for everything),
+  Grand Abolisher (no spells on its controller's turn), Authority of the
+  Consuls (enter tapped), "spells you control can't be countered",
+  Vanquisher's Banner (chosen type), Caged Sun (chosen colour), changeling,
+  affinity for artifacts, improvise.
+- Still by hand: Class levels, copying spells, changing targets, evoke,
+  extort, dash, Bolas's Citadel paying life, sacrificing for mana (altars).
+
+LIKE ARENA
+- Cards you can play right now glow light blue in your hand; permanents with
+  an ability you can use glow gold.
+- Arrows: gold from a spell on the stack to its target, red from an attacker
+  to the player it attacks, blue from a blocker to what it blocks.
+- New game: you see your opening hand with Keep and Mulligan. The game waits
+  until every person has kept. With 3 or more players the first is free.
+- Scry and surveil show each card with two buttons (keep on top / bottom or
+  graveyard).
+- "Pass until end of turn" under the stack stops the game asking you for the
+  rest of that turn.
+- Tapped a land by mistake? Click it again before you spend the mana.
+- Turn timer (online): after 90 seconds of nothing the game moves on without
+  that player; a countdown shows for the last 30. The host can untick it.
+- The game now does by itself: "you may pay {2}. If you do…", "you may
+  sacrifice a land. If you do…", "if you control…/Otherwise…", "where X is
+  the number of…", "for each…", "sacrifices a creature of their choice",
+  cards from the graveyard, "exile until this leaves the battlefield",
+  "your second spell each turn", "choose two" on a permanent, and Propaganda
+  (you pay when you declare the attacker, or it can't attack that player).
+- Bots mulligan bad hands, trade and double-block, push when you are low,
+  hold creatures back when they are, use planeswalkers and abilities, and say
+  a few friendly things in the chat. Online bots are called Ember, Glim,
+  Flicker, Wisp, Pip, Mote and Zap.
+- More abilities that happen by themselves: "whenever a Dragon you control
+  attacks", "whenever equipped creature attacks", "enters or attacks",
+  "whenever you / an opponent draws a card", "your second card each turn",
+  "whenever another creature you control dies", "one or more Cats die",
+  "this or another Cat enters", "when this Equipment enters", exalted.
+- "As this enters, choose a creature type" asks you (it suggests your most
+  common type) and remembers it; Herald's Horn then makes that type cheaper
+  and checks your top card at upkeep. "Choose Khans or Dragons" asks too.
+- Also done for you now: a token copy of target creature, "look at the top
+  three, one into your hand", "reveal until a creature card", an additional
+  combat phase, "untap all creatures that attacked", protection from a colour
+  you choose, Terror of the Peaks, "each player discards their hand, then
+  draws seven", "destroy all creatures except commanders", "doesn't untap
+  during its controller's next untap step".
+- Smothering Tithe asks the opponent to pay {2}. Trygon Predator only offers
+  the hit player's artifacts and enchantments. Kemba, Ruxa, Avenger of
+  Zendikar's landfall, Hydra's Growth and Forgotten Ancient (you choose where
+  the counters go) work by themselves.
+- Bonuses for a group work: "Other Cats you control get +1/+1", "Commander
+  creatures you control…", "Equipped creatures you control…", "Creatures you
+  control with no abilities…", and "has hexproof as long as it's untapped".
+- "If you control a commander, you may cast this spell without paying its
+  mana cost" asks you and casts it free. "Choose one… you may choose both
+  instead" lets you pick both when you control a commander.
+- Goad: the creature has to attack, and not the player who goaded it if it
+  can attack someone else. Investigate, "can't be blocked this turn",
+  "sacrifice a creature", "double target creature's power" and "exile target
+  card from a graveyard" are done for you.
+- Vehicles: right-click → Crew. Eternalize / Embalm: right-click the card in
+  your graveyard.
+- Token doublers double, "can't be countered" spells can't be countered, and
+  "no more than one creature can attack you" is enforced.
+- Chat has one-click emotes. When a game ends a summary card shows the winner
+  and everyone's final life; it never blocks the table.
+
+AURAS AND EQUIPMENT
+- Casting an Aura asks which creature it goes on, and it arrives attached.
+  It goes to the graveyard if that creature leaves.
+- What the Aura or Equipment says about its creature is applied: +N/+N,
+  keywords such as lifelink or trample, "+1/+1 for each enchantment you
+  control", "can't attack or block" (Pacifism), "doesn't untap".
+- A keyword counter (a lifelink counter, a flying counter) gives that keyword.
+- Clicking a creature does not tap it. Creatures tap by attacking or by
+  paying for an ability (right-click). If a card effect taps something,
+  right-click it and choose Tap / untap.
+
+SPELLS, TARGETS AND THE STACK (plays like Arena)
+- Casting a spell asks for its targets first. Hexproof, shroud and protection
+  are respected, and ward adds its cost. No legal target = it can't be cast.
+- When a spell resolves the game does what the card says: destroy, exile,
+  bounce, counter, damage, draw, discard, mill, gain or lose life, tokens,
+  +1/+1 counters, pumps, tap/untap, searching for lands or tutoring, fight,
+  gaining control. Parts it can't read are written in the log as "do this
+  part by hand", and the rest still happens.
+- Triggered abilities ("when this enters", "whenever this attacks", "when
+  this dies"...) go on the stack like in the real game.
+- Priority: after anything goes on the stack, every other player gets a
+  chance to respond. If you have nothing you could cast or use, you pass by
+  yourself. If you do, press "Pass priority" or respond. When everyone has
+  passed, the top item resolves. Untick "Auto-pass when I can't respond" to
+  always be asked. "Resolve now" and "Counter" are still there, by hand.
+- The stack is shown at the top right of the table as cards: the one that
+  resolves next is in front, older ones peek out to its left. Under it you
+  see what it targets and who has priority, and under that the buttons:
+  "Pass priority", "Resolve now" and "Counter". Hover a card to see it big.
+- Abilities: right-click a permanent for its "cost: effect" abilities, Equip
+  and planeswalker loyalty abilities (one per turn, main phase only).
+  Right-click a card in hand for Cycling, or "Cast for a different cost"
+  (cost reductions, evoke and so on). Right-click a card in your graveyard
+  for Flashback. Kicker and convoke are asked about when you cast.
+- "Choose one" spells ask which mode you want.
+- Turns now have Upkeep and Draw steps. The game walks through them by
+  itself; tick "Stop at upkeep + draw" if you want to act there.
+- You can't move to the next step while something is on the stack.
+- Attack button: planeswalkers can be attacked. An attacker with two or more
+  blockers asks how to split its damage.
+- Bots cast removal, burn, card draw, ramp and auras when the game fully
+  understands the card, and equip their equipment. They don't respond on
+  other players' turns and don't use modal or X spells.
+
+YOUR COMMANDER
+- Your commander is shown at the front of your hand with a purple-blue glow,
+  like in Arena. Double-click it (or drag it onto your battlefield) to cast
+  it. It is still in the command zone: it is not a card in your hand, so it
+  never counts towards the 7-card hand size and is never discarded.
+- When it dies or is exiled it goes back there, and a "tax +2" tag shows how
+  much more it costs each time.
+- It is also in the COMMAND slot at the left of your battlefield.
+
+BATTLEFIELD TABLE VIEW
+- With 2 or more players the Play tab shows the Battlefield table: you sit at
+  the bottom with a full-size battlefield, and every other player has one of
+  the same size around the table.
+- Move the mouse to the left or right edge to turn towards the next player,
+  to the top edge to see the whole table. Arrow keys turn too, Space shows
+  the whole table, H comes back to your seat. The little map in the corner
+  jumps to any player; the gold dot is whose turn it is.
+- Each seat: lands nearest the player, artifacts / enchantments /
+  planeswalkers in the middle, creatures in front. Library and graveyard on
+  the right, command zone and exile on the left. Click the library to draw,
+  the graveyard or exile to look through it.
+- Click a life total to open that player's full board beside the table
+  (life buttons, mulligan, search library). Click it again to close it.
+- With 2 players both boards are always on screen.
+- "Theme" (top left of the table) changes the colours. "Table style" in the
+  side panel switches back to the old picture table.
+
+RULEBOOK AND RULES THE GAME ENFORCES
+- The "Rules" tab is the official Magic Comprehensive Rules (effective
+  November 6, 2026), searchable by word or rule number. It lives in
+  magic-rules.html next to the game.
+- Right-click a card > "Oracle text & rulings" now has a "Rulebook:" row with
+  a button for each keyword on the card (Trample, Ward, Scry...).
+- Start of game: with 3 or more players everyone draws on their first turn
+  and the first mulligan is free. With 2 players, whoever goes first skips
+  their first draw.
+- One land a turn, or more with cards like Exploration.
+- You can't end your turn with more than 7 cards in hand: discard first.
+- Legend rule: two legendary permanents with the same name make you choose
+  one to keep (Mirror Gallery switches this off).
+- Blocking: fear, intimidate, islandwalk and the other landwalks, and
+  protection are checked. Protection also prevents combat damage.
+- An Aura goes to the graveyard when its creature leaves. +1/+1 and -1/-1
+  counters cancel out. A stun counter keeps a permanent tapped once.
+- Damage to a planeswalker (right-click > Deal damage) removes loyalty.
+- When a player loses, their cards leave the game and anything they had
+  taken goes back to its owner.
+- Using an effect on an opponent's permanent warns you if it has hexproof,
+  shroud, ward or protection.
+- Log lines quote the rule number, so you can look it up in the Rules tab.
+
+GOOD TO KNOW
+- Up to 8 players per room (people and bots together).
+- With 2 or more players the game shows one shared table (two players sit
+  opposite each other at the square one): everyone's cards sit
+  in their own section, with life in the circle and library / graveyard on the
+  two card slots. You sit at the bottom and turns go clockwise. Click a life
+  total to open that player's full board beside the table. Hover a card to see
+  it large. Untick "Table view" in the side panel for the old stacked boards.
+- The table pictures live in the "battlefields" folder next to the game.
+- The rules engine runs turn steps, mana, casting costs, targets, the stack,
+  priority and combat, and carries out the card text it can read (keywords
+  and effects come from each card's Oracle text).
+- You control only your own seat: your cards, your life, your turn. On another
+  player's permanent the right-click menu offers only what your own spell could
+  do to it (damage, -1/-1 counter, tap, destroy, exile, bounce), and the log
+  says who did it. Only the player whose turn it is can end it or move it
+  to the next step: nobody else can, not even the host. On one shared
+  screen that means the player whose hand is showing.
+- Spells have to be paid for. A tapped land stays tapped until your next turn,
+  "Untap all" is off during a game, dragging a card into play costs the same as
+  double-clicking it, and a spell you can't afford is refused. For card effects
+  that put something into play for free, right-click the card and choose
+  "Battlefield without paying"; the log records it.
+- Anyone can switch the rules engine off at the table to play fully by hand.
+- Right-click a card > "Oracle text & rulings (Gatherer)" looks the card up on
+  Wizards' Gatherer through the host's server.
+- Hands and libraries are hidden on screen. It's a game between friends, not
+  cheat-proof: someone who knows browser developer tools could peek.
+- If two people act at the exact same moment, one of them gets a message to redo
+  their last move.

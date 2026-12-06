@@ -1,0 +1,536 @@
+# Arcane Table: Magic: The Gathering Play App Spec
+
+Handoff document for finishing the app with agentic coding (Claude Code, etc.).
+Owner: Mike. Last updated: 2026-11-18.
+
+---
+
+## 1. What this is
+
+An app for playing Magic: The Gathering in the style of MTG Arena, with **every real card available**, including cards that are not on Arena. It also supports **custom cards**, so Mike's homemade cards can be played next to real ones.
+
+It does **not** use anything from the MTG Arena client. Card data and images come from **Scryfall**, under Wizards of the Coast's Fan Content Policy (see §9).
+
+### Core goals (from Mike)
+
+1. **Search a card and see it with its art.** This must be dead simple: type a name, see the card, the way scryfall.com does it.
+2. Look and feel like **MTG Arena**: the actual card images on screen.
+3. **Three players** (support 1–4), and each seat can be **human or bot**.
+4. **Networked**: each human plays on their own machine. Hotseat on one screen is a nice extra.
+5. **Commander format first**: 40 life, command zone, commander damage.
+6. **Custom cards** with art, playable alongside real cards.
+7. Mike's own decks are built in (§7), with the **names he gave them kept exactly**.
+8. A **starter set plus a card-file loader** (decklists and custom-card files).
+
+### Non-goals (for now)
+
+- Reproducing anything extracted from the Arena client, its data files or its servers.
+- Charging money, ads, or paywalling any part of the app. This keeps it inside the Fan Content Policy.
+- Full rules enforcement for every card (see §6, which takes a phased approach).
+
+---
+
+## 2. Current state (prototypes already built)
+
+Two single-file HTML prototypes exist. Attach them alongside this doc.
+
+### 2.1 `card-finder.html`: the simple search (the priority)
+
+- One search box with autocomplete (`/cards/autocomplete`).
+- Enter or click → `/cards/named?fuzzy=` → then `/cards/search?unique=art&q=!"<name>"` to show **every artwork** of the card, newest first.
+- Click a card → large view (both faces for double-faced cards).
+- Fallback: if `fetch` fails, it puts `https://api.scryfall.com/cards/named?format=image&version=large&fuzzy=<name>` straight into an `<img>`.
+- **Status: did not work on Mike's machine.** It reported "Failed to fetch", and the image fallback failed too. See §3. Not yet resolved.
+
+### 2.2 `arcane-table.html`: the full table (Mike said it was too complex as a first step)
+
+Vanilla JS, with IndexedDB for storage. Features:
+
+- **Cards tab:** Scryfall search defaulting to `-game:arena f:commander order:edhrec` (most-played non-Arena cards first). Has filters for format, "Not on Arena" and sort order, plus "Fetch top N" paging that caches everything it fetches.
+- **Decks tab:**
+  - Import pasted decklists in Arena, Moxfield or MTGO text formats, with `Commander` / `Deck` / `Sideboard` headers.
+  - Name lookup: `/cards/collection` in batches of 75 names, then a `/cards/named?fuzzy=` fallback (handles missing commas and curly apostrophes). Name→id aliases are saved.
+  - Deck editing: card counts, a ♛ commander toggle, export, and a custom-card editor (art-only or full-card image, downscaled to 488px wide JPEG).
+  - Custom cards save to and load from a JSON card file.
+- **Built-in decks** that auto-import on first run: "Mike's Deck" and "The Ur-Dragon (Draconic Domination)".
+- **Play tab:**
+  - Hotseat for 1–4 players: life, poison, library, hand, battlefield (lands in a separate row), graveyard, exile and command zone.
+  - Moving and tapping cards: drag and drop between zones, click to tap, double-click to play.
+  - Right-click menu: counters (+1/+1 and −1/−1 cancel each other, loyalty, custom), transform, face-down, token copy, give control to another player, library top or bottom.
+  - Library tools: Top N, search library, mulligan.
+  - Tokens looked up on Scryfall (`t:token !"name"`), with a custom token as fallback.
+  - Dice, coin flip, game log, hidden hands on pass, and a saved or resumable game.
+- **Rules engine (added 2026-11-27, switchable at the table):** turn steps, mana pool and automatic payment, land drop, timing checks, commander tax, a stack, combat (flying, reach, first/double strike, trample, deathtouch, lifelink, vigilance, haste, menace, defender, indestructible, infect, toxic), state-based actions, team and equipment bonuses. All of it is read from each card's Oracle text. Spell and ability effects are still resolved by hand; trigger reminders go to the log.
+- **Gatherer:** `server.ps1` has `/gatherer?mvid=<multiverse id>`, which reads Oracle text and rulings from the card's page on gatherer.wizards.com (no public API, so it parses the data embedded in the page) and caches it in `cache/api`. The right-click menu shows it; it falls back to Scryfall's copy of the rulings.
+- **Table view and 8 players (added 2026-11-27):** 1–8 seats locally and online. With 3+ players, `stageHTML()` lays every player out on a shared table picture from `battlefields/` (triangle for 3 up to octagon for 8; Mike's `multiplayer-battlefields.zip`, converted to JPEG). Geometry for each picture is in the `BF` table in `arcane-table.html`.
+- **Triggers and visible mana (added 2026-11-27):** `castTriggers` / `fire` / `runTrigger` / `parseOps` in `arcane-table.html` read triggered abilities from Oracle text and carry out the simple ones (draw, life, damage to each opponent, counters, pumps, vanilla tokens, prowess, "unless that player pays"); the rest are logged. Payments are logged with the sources tapped, shown on the stack, and pain-land damage is applied. Restricted mana ("Spend this mana only…") is never used automatically.
+- **Built-in decks (updated 2026-11-27):** "Mike's Deck" is now **Freedom Fire** with partner commanders Kediss, Emberclaw Familiar and Ishai, Ojutai Dragonspeaker (existing installs are renamed in place, cards untouched). **Soverpain** was added: Sovereign Okinec Ahau as commander, Kaheera, the Orphanguard as companion, 71 other cards, 10 Forest, 15 Plains (3 cards short of 100).
+- **Rulebook and more rules (added 2026-11-28):** `magic-rules.html` is the official Comprehensive Rules (effective 2026-11-06) with search, rule-number links and the glossary; the **Rules** tab shows it in an iframe (`openRulebook()`), and the rulings pop-up links each keyword on a card to its rule (`RULE_KW`, `ruleWords`). To update it, download the new `.txt` from magic.wizards.com/rules and paste it into the `<script id="src">` block. Engine additions in `arcane-table.html`: first-turn draw and free multiplayer mulligan (103.5c, 103.8), extra land drops (`landLimit`, 305.2), hand-size discard at cleanup (514.1), legend rule (`legendGroups` / `legendRule`, 704.5j), Auras falling off (704.5m), counter cancelling (704.5q), stun counters (122.1d), fear / intimidate / landwalk / protection in `cantBlock`, protection preventing combat damage (`protections`, `protectedFrom`, colours from the mana cost via `colorsOf`), planeswalker damage (120.3c), and players leaving the game (`leaveGame`, 800.4a). Tested in headless Edge with made-up cards; not yet played live. Still by hand: monarch / initiative / day-night, and the colour of tokens made by hand or looked up on Scryfall (tokens made by a card's own text get their colour).
+- **Spells, targets, priority, abilities (added 2026-11-28, second pass):** the section of that name near the end of `arcane-table.html`.
+  - `parseSentence` / `effectProgram` turn Oracle text into steps (`destroy`, `exile`, `bounce`, `counter`, `damage`, `draw`, `life`, `discard`, `mill`, `pump`, `ctr`, `tap`, `token`, `search`, `scry`, `control`, `mana`, `fight`, `attach`…); `runProgram` carries them out. A sentence it can't read becomes a `manual` step that is logged for the players. A target phrase with any unknown word makes the whole sentence manual, on purpose.
+  - Targets: `parseSpec`, `candidates` (hexproof, shroud, protection), `chooseTargets`, `tgAlive` (re-check on resolution, rule 608.2b), `wardTax`. Spells and activated abilities choose targets up front; triggered abilities choose them when they resolve.
+  - Stack and priority: `pushAbility` puts triggered and activated abilities on the stack as token-like objects with `x.abil`; `G.passed` / `G.pstart` / `prioSeat` track priority; `priorityTick` (every 450 ms) auto-passes for bots and for people with nothing to respond with (`canRespond`), resolves the top item on its controller's screen (`resolveTop`), and walks through upkeep and draw.
+  - Casting (`playCard`): modes, X, kicker, convoke, flashback and "another cost" (`opt.alt`, `opt.fb`), ward, Aura targets. Activated abilities: `abilitiesOf`, `activate` (mana, {T}, sacrifice, life, loyalty, counters, discard; equip; cycling). Right-click entries come from `ctxExtra` / `ctxExtraAct`.
+  - Turn: `PHASES` now starts with upkeep and draw; `nextPhase` and `endTurn` refuse to move while the stack is not empty. Combat: `toggleAttack` accepts `"pw:<uid>"`, `askAssign` lets a human divide damage among blockers.
+  - Bots: `botWants`, `botTarget`, `tgPolarity`, async `botStep`.
+  - Tested in headless Edge: about 100 checks with made-up cards, and the parser was run over the 418 real cards in `cache/api` without errors (35 of 84 instants and sorceries read completely, 25 partly, 24 not at all; 51 of 84 activated abilities). **Not tested: online rooms with these changes, and no full game has been played by a person yet.** Known gaps: copy effects, "each player sacrifices", graveyard targets, replacement and prevention effects, cost changes ("costs {1} less"), additional costs, creature-type words in mass effects ("all Dragon creatures"), triggers on other objects' events ("whenever a creature you control dies"), bots responding at instant speed.
+- **Battlefield table view (added 2026-11-28):** built from Mike's `Battlefield Table View.html` mock-up and now the default table (`#tvKind` = `bf`; `pic` is the older picture table). Code: the "Battlefield view" section of `arcane-table.html` (`BF_THEMES`, `BFV`, `bfGeometry`, `bfDraw`, `bfSeatsHTML`, `bfRender`, `bfTick`). The table is drawn in world units (each seat 1600 wide, 500 deep) as one SVG, built once per player count and theme; seats are HTML `div.wedge.bfseat` elements placed and rotated in the same world, so cards keep their normal click, drag, right-click and hover behaviour. `render()` only replaces the `#bfSeats` layer. The camera (`BFV.cur` easing to `BFV.tgt`) sets one CSS transform on `#bfWorld`; edge-of-stage mouse position turns it. Two players use a closer table with both boards in view. Seats across from the camera get the `flip` class so their cards read upright. Tests: `tests/tests5.js` (18 checks) plus screenshots taken with headless Edge.
+- **Profiles and one-click invite links (added 2026-11-28):**
+  - Profiles: the "Profiles" section of `arcane-table.html` (`PROF`, `me()`, `profScreen`, `profEdit`, `profMenu`, `profSignOut`, `requireProfile`, `profRecord`). Stored in `localStorage['at-profiles']` as `{ list: [{ id, name, av, pin, salt, cid, deck, stats: { games, wins }, lastGid }], cur }`. No server accounts. `clientId()` returns the signed-in profile's `cid`, which is what a room seat is tied to. The PIN is a non-cryptographic hash (the page can be served over plain http, where Web Crypto is unavailable); it only keeps other people at the same computer out. Each game has `G.gid`; `profRecord` counts a finished game once.
+  - Play tab: `renderSetup` leads with "Create room" and a room-code box; `renderLobby` shows the room, invite links and, on the host computer, "Get an invite link".
+  - Server: `POST /tunnel/start` (host computer only, see `Test-HostRequest`) downloads `cloudflared.exe` from Cloudflare's GitHub release if missing, checks its Authenticode signature is Cloudflare's, starts a quick tunnel and returns `{ public }`. `/info` now also returns `isHost` and `hasTunnelProgram`.
+  - Tested: `tests/tests9.js` (16 checks from a file, 31 through `tests/run-server.sh`, which starts a real `server.ps1` on port 8799 and creates, joins and starts a room). **Not tested: the tunnel itself** (downloading cloudflared and opening a public link), and two different computers in one room.
+- **No decks by default (changed 2026-11-28, at Mike's request):** the built-in decks are no longer installed on first run. `retireStarterDecks()` (called once from Init, guarded by the `startersRemoved` key) moves any deck with a `starter` tag from `decks` to the `decksArchived` key. The Decks-tab button `#reStarters` ("Add the built-in decks") restores archived copies, or downloads fresh ones via `installStarters(true)` after a confirm. The `STARTERS` lists are still in the file. Tests: `tests/tests10.js` (runs with in-memory storage; the IndexedDB path uses the same code but was not exercised headless).
+- **Commander colour identity (added 2026-11-28):** `colorIdentity(card)` uses the `ci` field that `slim()` now stores from Scryfall's `color_identity`; for cards cached before that, it reads the mana cost, the mana symbols in the rules text outside reminder text, and basic land types. Against the 426 real cards in `cache/api` that reading matched Scryfall on 421 and was never wider; the 5 misses are split and double-faced cards whose second face isn't kept, so they err towards allowing a card. `deckIdentity`, `whyNotInDeck`, `deckIssues`, `deckBlock` do the checks: adding from the Cards tab is refused, the Decks tab shows a legality box, and `startGame`, `netCreate`, lobby join / change deck and bot deck choice all refuse decks with off-colour cards. Duplicates and a count other than 100 are warnings only (Mike's own lists are short of 100). Tests: `tests/tests11.js`.
+- **Keywords that are really "enters" triggers (added 2026-11-28):** Job select, Living weapon and For Mirrodin! only spell their effect out in reminder text, which the engine strips. `KEYWORD_ETB` / `keywordEtb()` in `arcane-table.html` gives each one its rules text (702.182, 702.92, 702.163) and puts it on the stack when the Equipment enters. Supporting changes: `makeTok` returns the tokens it made, the `token` step makes "it" mean the new token, and `parseSentence` reads "attach ~ to it". Other keywords with hidden effects (e.g. fabricate, afterlife, exalted, annihilator) are **not** done yet and still show nothing; add them to the same table. Tests: `tests/tests12.js`.
+- **No free tapping, ability words, "for as long as" (added 2026-11-28):** with the rules on, a left-click no longer toggles tapped on a permanent that has no mana ability (it attacks in the attack step, blocks in the block step, taps lands for mana, otherwise shows a hint); right-click → Tap / untap remains for card effects and is logged "BY HAND". `trigLines` drops ability words ("Royal Guard — ", "Landfall — ", rule 207.2c) so the ability behind them is recognised. `parseSentence` reads "…gains <keywords> for as long as you control ~" (stored on the target as `kwW: [{ kw, src, p }]`, honoured by `kws()` while the source stays with that player) and "another target …". Tests: `tests/tests13.js` (uses Thancred Waters' wording typed from memory, since the card was not in `cache/api`).
+- **Auras, lifelink, watcher abilities and self-play (added 2026-11-28):**
+  - Attached restrictions: `attachedSays()` enforces "Enchanted/equipped creature can't attack", "can't (attack or) block" and "doesn't untap during its controller's untap step".
+  - Counting bonuses: `grantClause` keeps "for each …" and `countEach()` counts "<type> you control" and "Aura / Equipment attached to it". A count it can't do adds nothing.
+  - Keyword counters (lifelink, flying, first strike…) are read by `kws()`.
+  - Watchers: `watchEnter()` ("Whenever a/another <thing> enters…", landfall, creature types, "with power N or greater", tokens included, "it" = what entered) and `gainedLife()` ("Whenever you gain life…", "that much / that many", "for the first time each turn"; driven by `pl.lifeSeen` in `checkState`, so lifelink and by-hand life changes both count). `spellMatches` now knows colours, so "Whenever you cast a white spell" works.
+  - Self-play: `tests/soak.sh [games] [turns] [seed]` makes four bots play full games with the real cards in `cache/api` (582 at the time) and prints crashes, stuck games and the text most often left by hand. Twenty games: 0 stuck, 0 errors. Still by hand most often: conditions ("if a player lost 4 or more life this turn"), "for each" token counts, "where X is…", proliferate, sacrifice choices, copy tokens, graveyard targets, "one or more" batch triggers, "whenever you cast your second spell".
+  - Tests: `tests/tests14.js`, `tests/tests15.js`.
+- Online rooms exist (see `README-ONLINE.txt`).
+- **Bots (added 2026-11-27):** any local seat can be Human or Bot; in an online room the seats nobody took (up to the host's table size) become bots, driven by the host's browser. Heuristic only: land per turn, most expensive affordable permanent, safe attacks or good trades, blocks. No instants, sorceries, auras or card abilities.
+- Tested only against a fake Scryfall (jsdom), never live, because the build sandbox has no access to Scryfall.
+
+---
+
+## 3. Known problem: "Could not reach Scryfall" / "Failed to fetch"
+
+Mike can open scryfall.com in Chrome, but the page could not reach `api.scryfall.com`. The `<img>` fallback also failed. Likely causes, most likely first:
+
+1. **The page was running inside the Claude app's file preview**, a sandboxed frame that blocks outside network calls and images. The fix is to open the downloaded file directly (the address bar shows `file:///…`), or to serve it from localhost.
+2. **The network or a browser extension blocks the API subdomain.** A work firewall, DNS filter or ad blocker can allow `scryfall.com` but block `api.scryfall.com` and/or the image server `cards.scryfall.io`.
+3. Opening it on a phone, where the file can only open inside the Claude app's preview.
+
+**Diagnostic to run first:** open `https://api.scryfall.com/cards/named?fuzzy=kediss&format=image` in a normal Chrome tab.
+
+- If the card image loads → the page's environment is the problem (cause 1).
+- If it doesn't load → the network is blocking the API (cause 2), so use the bulk-data/local approach in §5.2.
+
+**Design response:** don't depend on live API calls from the browser at play time. Ship a **local card database** built from Scryfall's bulk data (§5.2) and serve everything from a small local server. This removes CORS, sandbox and rate-limit problems. A blocked image host is the one problem it doesn't remove, so add local image caching too.
+
+---
+
+## 4. Recommended architecture
+
+Mike's primary stack is C++/Qt with Boost.Asio. The earlier decision was a **browser game**. Two viable paths:
+
+### Option A: Web (recommended; matches the earlier decision)
+
+```
+/server   Node + TypeScript (or Bun)
+  - REST: /api/cards/search, /api/cards/:id, /api/cards/named?fuzzy=, /api/decks
+  - WebSocket: authoritative game state, one room per game
+  - SQLite card DB built from Scryfall bulk data
+  - Image proxy + disk cache: /img/:id/:face/:size → cards.scryfall.io
+/client   TypeScript + Vite (React or Svelte), talks only to /server
+/shared   Types: Card, CardInstance, GameState, Action, protocol messages
+/tools    build-card-db.ts (download bulk data → SQLite)
+```
+
+- One machine runs the server, and other players connect over the LAN by IP. Remote play works through a tunnel or a small VPS.
+- The server is authoritative. Clients send intents (actions), and the server validates them and broadcasts state.
+
+### Option B: C++/Qt desktop
+
+- Qt 6 (QML for the table UI), Boost.Asio or Qt WebSockets for networking, and SQLite for the card DB.
+- The same server-authoritative model and the same protocol. This is a better fit if Mike wants a native app or to run it on the Toradex boards, but it means more UI work.
+
+Either way, keep the **game engine pure and deterministic**: `(state, action) → newState`, with a seeded RNG. That makes it testable, replayable and network-safe.
+
+---
+
+## 5. Card data: Scryfall
+
+### 5.1 API essentials
+
+Base URL: `https://api.scryfall.com`. Verify the current rules at https://scryfall.com/docs/api.
+
+- **Headers:** send `Accept: application/json` and a descriptive `User-Agent` on server-side requests. Browsers set the User-Agent themselves.
+- **Rate limit:** Scryfall asks for about 50–100 ms between requests (≤10/s). On HTTP 429, back off. Cache aggressively.
+- Useful endpoints:
+  - `GET /cards/autocomplete?q=` → up to 20 names (search-as-you-type)
+  - `GET /cards/named?fuzzy=<name>` or `?exact=` → one card. Add `&format=image&version=normal|large|png` to get the image directly.
+  - `GET /cards/search?q=<query>&unique=cards|art|prints&order=edhrec|name|cmc|released|usd&dir=asc|desc` → 175 cards per page, paged with `has_more` / `next_page`. A query with no matches returns **404** with `object: "error"`.
+  - `POST /cards/collection` with `{ identifiers: [{name}|{id}|{set,collector_number}] }` → up to 75 cards per request, and returns a `not_found` list.
+  - `GET /bulk-data` → links to the daily bulk JSON files.
+- Useful search syntax:
+  - `-game:arena` → cards with no Arena printing ("cards Arena doesn't have")
+  - `f:commander` → Commander-legal
+  - `order:edhrec` → sort by EDHREC popularity ("most important first")
+  - `t:token !"Treasure"` → token lookup
+  - `!"Exact Name"` → exact-name match
+- Card object fields used: `id`, `oracle_id`, `name`, `mana_cost`, `cmc`, `type_line`, `oracle_text`, `power`, `toughness`, `loyalty`, `colors`, `color_identity`, `keywords`, `legalities`, `games` (contains `"arena"` if the card is on Arena), `edhrec_rank`, `image_uris{small,normal,large,png,art_crop}`, `card_faces[]` (double-faced and split cards; images live on the faces when `image_uris` is missing), `all_parts` (related tokens), `scryfall_uri`, `set`, `collector_number`, `layout`.
+
+### 5.2 Bulk data (preferred for the real app)
+
+- Download the **Oracle Cards** bulk file (one entry per card) daily or weekly. Add **Default Cards** if per-printing art choices are wanted.
+- Build a SQLite DB: a `cards` table plus an FTS5 index on name and oracle text, a `prints` table (for `unique=art`), and an `aliases` table (fuzzy fixes).
+- Fuzzy search locally: normalize (lowercase, strip punctuation, `’`→`'`, collapse spaces), try exact, then trigram or Levenshtein.
+- Images: serve through a local proxy with a disk cache (`/img/<id>/<face>/<size>.jpg`). Load each image from Scryfall once and keep it for personal use. Don't redistribute the cache.
+
+### 5.3 Image usage rules
+
+- Show the full card image. Don't crop out or cover the artist credit or the copyright line.
+- Credit Scryfall and Wizards (see the footer text in §9).
+
+---
+
+## 6. Rules engine: phased plan
+
+Scryfall gives card text, not executable abilities. Plan:
+
+| Phase | What | Notes |
+|---|---|---|
+| **0** | Manual table (done in the prototype) | Players apply the rules themselves, like at a real table, for any card. |
+| **1** | Turn structure + zones | Phases and steps, priority passing, untap/upkeep/draw automation, mana pool, casting from hand or the command zone with commander tax, the stack, combat (attack, block, damage), state-based actions (0 life, 21 commander damage, 10 poison, 0 toughness, legend rule, empty-library draw). |
+| **2** | Keyword abilities | Flying, reach, first and double strike, trample, deathtouch, lifelink, vigilance, haste, menace, hexproof, indestructible, flash, defender, ward, partner. |
+| **3** | Scripted cards | Start with every card in Mike's decks (§7). Write card scripts in a small DSL or as TS/C++ functions keyed by `oracle_id`. Anything not scripted falls back to manual resolution, so a game never gets stuck. |
+| **4** | Bots | Start with a heuristic bot: play a land, cast the biggest affordable spell, attack when it's favourable. Then add a simple lookahead. Seat type `human | bot`. |
+
+**Reference engines (open source, worth studying for rules structure and card scripting):** Forge (Java; most cards scripted, has AI) and XMage (Java; client/server, online multiplayer). Respect their licenses (GPL). Study their design, don't copy code into a differently licensed project.
+
+---
+
+## 7. Mike's content (keep these names exactly)
+
+### 7.1 Custom cards
+
+These need art. Only Nightwound's ability is known so far; collect the rest from Mike.
+
+| Card | Known details |
+|---|---|
+| **Scourge** | Goes in the Y'shtola deck. (Mike also has a separate game called Scourge, about a cat wizard. Don't confuse the two.) |
+| **Cryovain's Bane** | Planeswalker |
+| **Nightwound** | Deals 1 damage for each creature card in that player's graveyard. Companion to Joshua. |
+| **Swift Scratcher** | Cat |
+| **Joshua** | Commander (with Nightwound as companion) |
+| **Fanged Fighter** | Snake |
+
+Custom card JSON format (already supported by the prototype):
+
+```json
+[{ "name": "Nightwound", "mana": "{2}{B}", "type": "Creature — ...", "text": "...",
+   "pt": "3/3", "loyalty": "", "image": "<url or data: URL>", "imageKind": "art" }]
+```
+
+`imageKind`: `"art"` = the app draws a frame around the picture; `"card"` = the picture is the whole card.
+
+### 7.2 Mike's Commander decks (lists still needed from Mike)
+
+- **Freedom Fire**
+- **Soverpain**: cats, with Kaheera as companion
+- **Quantum Quandrix**: Adrix and Nev
+- **Y'shtola**: with Wizard's Staff and Displacer Kitten (and the custom card Scourge)
+- **Joshua** (custom commander) + **Nightwound** (custom companion)
+
+### 7.3 Built-in deck: "Mike's Deck" (97 cards, as Mike gave them)
+
+No commander is marked yet, and there are no basic lands (3 short of 100). Ask Mike which card is the commander. Names have been normalized with commas and straight apostrophes. Some may not be real printed cards (unverified: Sally Pride, Patriot Shield Wielder, Lightning Runner, Kid Loki, Super Speed, Lizard Blades, Avatar of Fury). Anything Scryfall can't match should become a custom card.
+
+```
+Kediss, Emberclaw Familiar
+Ishai, Ojutai Dragonspeaker
+Bastion Protector
+Kid Loki
+Sally Pride
+Slash, Reptile Rampager
+Dragon Turtle
+Lightning Runner
+Pym Particles
+Zetalpa, Primal Dawn
+Patriot Shield Wielder
+Feather, the Redeemed
+Thancred Waters
+Terror of the Peaks
+Leonin Shikari
+Tempered Veteran
+Kykar, Wind's Fury
+Balmor, Battlemage Captain
+Avatar of Fury
+Thundering Raiju
+Dragonlord Ojutai
+Sigarda's Summons
+Sokka, Tenacious Tactician
+Esper Sentinel
+Jeska, Thrice Reborn
+Cait Sith, Fortune Teller
+Sol Ring
+Arcane Signet
+Talisman of Creativity
+Talisman of Progress
+Commander's Sphere
+Mind Stone
+Fellwar Stone
+Thought Vessel
+Lightning Greaves
+Swiftfoot Boots
+Colossus Hammer
+Super Speed
+Aetheric Amplifier
+Wizard's Staff
+Sunforger
+Blade of Selves
+Mirror Gallery
+Champion's Helm
+Bloodforged Battle-Axe
+Captain America's Shield
+Lizard Blades
+Reyav, Master Smith
+Pennon Blade
+Dancer's Chakrams
+Cathars' Crusade
+Ghostly Prison
+True Conviction
+Paladin Class
+Commander's Insignia
+Aggravated Assault
+Fiery Emancipation
+Propaganda
+Sphere of Safety
+Aetherflux Reservoir
+Ajani's Anguish
+Slash the Ranks
+Chaos Warp
+Swords to Plowshares
+Path to Exile
+Reforge the Soul
+Rite of Replication
+Chandra's Ignition
+Waves of Aggression
+Boros Charm
+Temur Battle Rage
+Deflecting Palm
+Generous Gift
+Flaming Fist
+Obelisk of Urd
+Whirlwind of Thought
+Inexorable Tide
+Tandem Lookout
+Gisela, Blade of Goldnight
+Balefire Dragon
+Seachrome Coast
+Dragon-Cursed Halls
+Command Tower
+Path of Ancestry
+Mystic Monastery
+Sulfur Falls
+Exotic Orchard
+Skycloud Expanse
+Prairie Stream
+Clifftop Retreat
+Spirebluff Canal
+Shivan Reef
+Battlefield Forge
+Deserted Beach
+Cascade Bluffs
+Vivid Creek
+Vivid Crag
+```
+
+### 7.4 Built-in deck: "The Ur-Dragon (Draconic Domination)", Commander 2017 precon, 100 cards
+
+```
+Commander
+1 The Ur-Dragon
+
+Deck
+1 O-Kagachi, Vengeful Kami
+1 Ramos, Dragon Engine
+1 Scalelord Reckoner
+1 Boneyard Scourge
+1 Territorial Hellkite
+1 Taigam, Ojutai Master
+1 Wasitora, Nekoru Queen
+1 Ryusei, the Falling Star
+1 Scourge of Valkas
+1 Utvara Hellkite
+1 Sunscorch Regent
+1 Deathbringer Regent
+1 Hellkite Charger
+1 Tyrant's Familiar
+1 Atarka, World Render
+1 Bladewing the Risen
+1 Broodmate Dragon
+1 Crosis, the Purger
+1 Dromoka, the Eternal
+1 Intet, the Dreamer
+1 Kolaghan, the Storm's Fury
+1 Niv-Mizzet, Dracogenius
+1 Ojutai, Soul of Winter
+1 Scion of the Ur-Dragon
+1 Silumgar, the Drifting Death
+1 Spellbound Dragon
+1 Teneb, the Harvester
+1 Steel Hellkite
+1 Orator of Ojutai
+1 Dragonlord's Servant
+1 Dragonspeaker Shaman
+1 Savage Ventmaw
+1 Fortunate Few
+1 Fractured Identity
+1 Crux of Fate
+1 Painful Truths
+1 Earthquake
+1 Cultivate
+1 Farseek
+1 Kodama's Reach
+1 Rain of Thorns
+1 Fist of Suns
+1 Herald's Horn
+1 Mirror of the Forebears
+1 Armillary Sphere
+1 Commander's Sphere
+1 Darksteel Ingot
+1 Dreamstone Hedron
+1 Lightning Greaves
+1 Nihil Spellbomb
+1 Sol Ring
+1 Wayfarer's Bauble
+1 Kindred Discovery
+1 Monastery Siege
+1 Palace Siege
+1 Crucible of Fire
+1 Dragon Tempest
+1 Frontier Siege
+1 Curse of Verbosity
+1 Curse of Opulence
+1 Curse of Bounty
+1 Elemental Bond
+1 Crucible of the Spirit Dragon
+1 Haven of the Spirit Dragon
+6 Mountain
+3 Swamp
+3 Forest
+3 Plains
+3 Island
+1 Path of Ancestry
+1 Arcane Sanctum
+1 Command Tower
+1 Crumbling Necropolis
+1 Frontier Bivouac
+1 Jungle Shrine
+1 Mystic Monastery
+1 Nomad Outpost
+1 Opulent Palace
+1 Sandsteppe Citadel
+1 Savage Lands
+1 Seaside Citadel
+1 Vivid Crag
+1 Vivid Creek
+1 Vivid Grove
+1 Vivid Marsh
+1 Vivid Meadow
+```
+
+---
+
+## 8. Data model (shared types)
+
+```ts
+type Card = {                 // one per oracle card (or custom card)
+  id: string;                 // Scryfall id, or "custom-<uuid>"
+  oracleId?: string;
+  name: string; manaCost: string; cmc: number;
+  typeLine: string; oracleText: string;
+  power?: string; toughness?: string; loyalty?: string;
+  colorIdentity: string[]; keywords: string[];
+  faces?: CardFace[];         // double-faced, split and adventure cards
+  image?: { small: string; normal: string; large: string; artCrop?: string };
+  onArena: boolean; edhrecRank?: number;
+  custom?: { imageKind: 'art' | 'card'; imageData?: string };
+  relatedTokens?: string[];   // from all_parts
+};
+
+type DeckEntry = { cardId: string; count: number; zone: 'main' | 'commander' | 'companion' | 'side' };
+type Deck = { id: string; name: string; format: 'commander' | string; entries: DeckEntry[]; builtInKey?: string };
+
+type CardInstance = {
+  uid: number; cardId: string; owner: number; controller: number;
+  tapped: boolean; faceDown: boolean; transformed: boolean; token: boolean;
+  counters: Record<string, number>; attachedTo?: number; summoningSick: boolean;
+};
+
+type Zone = 'library' | 'hand' | 'battlefield' | 'graveyard' | 'exile' | 'command' | 'stack';
+
+type Player = {
+  seat: number; name: string; kind: 'human' | 'bot';
+  life: number; poison: number;
+  commanderDamage: Record<number /*commander uid*/, number>;
+  commanderTax: Record<number, number>;
+  zones: Record<Zone, number[]>;     // instance uids; library index 0 = top
+};
+
+type GameState = {
+  id: string; seed: number; rngState: number;
+  players: Player[]; instances: Record<number, CardInstance>;
+  turn: number; activeSeat: number; phase: Phase; prioritySeat: number;
+  stack: StackItem[]; log: LogEntry[];
+};
+
+type Action =                               // client → server intents
+  | { t: 'move'; uid: number; to: Zone; toSeat?: number; pos?: 'top' | 'bottom' }
+  | { t: 'tap'; uid: number } | { t: 'draw'; n: number } | { t: 'shuffle' }
+  | { t: 'life'; seat: number; delta: number } | { t: 'counter'; uid: number; kind: string; delta: number }
+  | { t: 'cast'; uid: number; targets?: number[]; xValue?: number }
+  | { t: 'pass' } | { t: 'attack'; attackers: { uid: number; target: number }[] }
+  | { t: 'block'; blocks: { blocker: number; attacker: number }[] } | { t: 'mulligan' } | { t: 'concede' };
+```
+
+Hidden information: the server sends each client a **redacted view**. Other players' hands and every library show only card counts and backs. Face-down cards hide their identity from everyone but their controller.
+
+---
+
+## 9. Legal / attribution
+
+- **Wizards of the Coast Fan Content Policy:** the app must be free (no paywall, no selling access). Show this notice in the app:
+  > Unofficial Fan Content permitted under the Fan Content Policy. Not approved/endorsed by Wizards. Portions of the materials used are property of Wizards of the Coast. ©Wizards of the Coast LLC.
+- Credit **Scryfall** as the card data and image source, and follow their API and image guidelines (§5.3).
+- Do **not** decompile, extract from, or connect to the MTG Arena client, its data files or its servers. That breaks the Arena EULA, and it isn't needed, since Scryfall covers every card.
+- Don't use Wizards logos (the Magic logo, mana-symbol branding) as the app's own branding. Use an original name and logo ("Arcane Table" is a placeholder).
+
+---
+
+## 10. Milestones and acceptance criteria
+
+**M1: Card search that just works**
+- [ ] Type a partial name, see suggestions within about 300 ms, and see the card image(s) on Enter.
+- [ ] `Kediss Emberclaw Familiar` (no comma) shows Kediss, Emberclaw Familiar.
+- [ ] Works on Mike's machine and network. Run the §3 diagnostic first.
+- [ ] Works offline for any card fetched before (local DB and image cache).
+
+**M2: Decks**
+- [ ] Both built-in decks (§7.3, §7.4) load. The Ur-Dragon deck is 100 cards with its commander set. Anything unmatched in Mike's Deck is listed.
+- [ ] Paste-import works with Arena, Moxfield and MTGO formats. Export round-trips.
+- [ ] Custom cards can be created, given art, saved to and loaded from JSON, and added to decks.
+- [ ] Commander legality check: color identity, singleton, 100 cards.
+
+**M3: Hotseat table (port of the prototype)**
+- [ ] Everything in §2.2's Play tab works, using the new engine and shared types.
+
+**M4: Networked play**
+- [ ] Host a game; 2 more players join from other machines on the LAN.
+- [ ] Hidden information is enforced by the server, not the client.
+- [ ] Reconnecting restores a player's view, and a game in progress survives a page refresh.
+
+**M5: Rules (Phase 1–2 of §6)**
+- [ ] Turn and phase engine, mana, casting with commander tax, the stack, combat, state-based actions, and keywords.
+- [ ] Unit tests for each state-based action and keyword, plus replay tests from a fixed seed.
+
+**M6: Bots and scripted cards (Phase 3–4)**
+- [ ] Each seat can be set to Human or Bot.
+- [ ] Every card in Mike's decks is scripted, or explicitly marked "manual".
+
+---
+
+## 11. Open questions for Mike
+
+1. Which card is the commander of "Mike's Deck"? Which basic lands fill the last 3 slots?
+2. Decklists for Freedom Fire, Soverpain, Quantum Quandrix and Y'shtola.
+3. Full text, mana cost, P/T and art for the custom cards (Scourge, Cryovain's Bane, Swift Scratcher, Joshua, Fanged Fighter; plus Nightwound's cost, type and P/T).
+4. Web (Option A) or C++/Qt (Option B)?
+5. Result of the §3 diagnostic: does `api.scryfall.com` load on the machine you'll play on?
+6. Is online play over the internet needed, or is home LAN enough?

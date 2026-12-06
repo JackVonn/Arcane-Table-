@@ -1,0 +1,2723 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arcane Table</title>
+<style>
+:root{--bg:#0d0f14;--panel:#161a23;--panel2:#1f2431;--line:#2d3445;--gold:#d8b35a;--text:#e8e6e1;--dim:#9299a6;--accent:#5aa0d8;--red:#d86060;--green:#5ac98a;--cw:76px}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:radial-gradient(ellipse at top,#1a2030 0%,#0a0c11 70%);color:var(--text);font:14px/1.4 system-ui,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+header{display:flex;align-items:center;gap:18px;padding:8px 16px;background:#08090d;border-bottom:1px solid var(--line);flex:none}
+h1{font:600 19px Georgia,"Times New Roman",serif;color:var(--gold);margin:0;letter-spacing:.6px}
+h2,h3,h4{font-family:Georgia,serif;color:var(--gold);font-weight:600;margin:.4em 0}
+nav{display:flex;gap:4px}
+nav button{background:none;border:none;border-bottom:2px solid transparent;border-radius:0;padding:6px 14px;color:var(--dim);font-size:15px}
+nav button.on{color:var(--text);border-bottom-color:var(--gold)}
+header .fine{margin-left:auto;color:var(--dim);font-size:11px;max-width:520px;text-align:right}
+main{flex:1;min-height:0;display:flex}
+section{display:none;flex:1;min-width:0;min-height:0}
+section.on{display:flex}
+button,.btnlike{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:5px 10px;cursor:pointer;font:inherit;line-height:1.2;display:inline-block}
+button:hover,.btnlike:hover{border-color:var(--gold)}
+button.primary{background:#5e4a1c;border-color:var(--gold)}
+button.danger:hover{border-color:var(--red);color:#ffb3b3}
+button:disabled{opacity:.5;cursor:default}
+input,select,textarea{background:#0e1117;color:var(--text);border:1px solid var(--line);border-radius:6px;padding:5px 8px;font:inherit}
+textarea{width:100%;resize:vertical;font-family:ui-monospace,Consolas,monospace;font-size:12.5px}
+label{color:var(--dim)}
+.dim{color:var(--dim)}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+
+/* ---------- Browse ---------- */
+#browse{flex-direction:column;padding:10px 14px;gap:8px;overflow:hidden}
+.toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.toolbar .sep{flex:1}
+#grid{flex:1;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px;padding:4px 4px 20px;align-content:start}
+.tile{position:relative;cursor:pointer;border-radius:5%;transition:transform .12s}
+.tile:hover{transform:translateY(-3px)}
+.tile img,.tile .frame{width:100%;display:block;border-radius:4.75%;box-shadow:0 4px 14px #0009}
+.tile .rank{position:absolute;top:6px;left:6px;background:#000c;color:var(--gold);font-size:11px;padding:1px 6px;border-radius:9px;border:1px solid #d8b35a66}
+.tile .indeck{position:absolute;top:6px;right:6px;background:var(--green);color:#03140a;font-weight:700;font-size:12px;padding:1px 7px;border-radius:9px}
+#moreWrap{text-align:center}
+
+/* ---------- Card frame (cards with no image) ---------- */
+.frame{aspect-ratio:63/88;width:100%;container-type:inline-size;background:linear-gradient(160deg,#4a3f2c,#211c14);border:2px solid #0a0a0a;border-radius:4.75%;padding:5%;display:flex;flex-direction:column;gap:2.5cqw;overflow:hidden;color:#f3ead6}
+.frame .fn{display:flex;justify-content:space-between;gap:4px;font:700 7.5cqw/1.1 Georgia,serif;background:#0006;padding:2cqw 3cqw;border-radius:2cqw}
+.frame .fm{font-family:ui-monospace,monospace;font-weight:400;white-space:nowrap}
+.frame .fa{flex:0 0 38%;background:linear-gradient(135deg,#2c3a4f,#4b3b5e);border-radius:2cqw;background-size:cover;background-position:center}
+.frame .ft{font:600 6.5cqw/1.1 Georgia,serif;background:#0006;padding:1.5cqw 3cqw;border-radius:2cqw}
+.frame .fx{flex:1;font-size:6cqw;line-height:1.25;background:#f3ead6;color:#1d1912;padding:3cqw;border-radius:2cqw;overflow:hidden}
+.frame .fp{align-self:flex-end;font:700 8cqw Georgia,serif;background:#0008;padding:1cqw 4cqw;border-radius:2cqw}
+
+/* ---------- Decks ---------- */
+#decks{padding:12px 14px;gap:16px;overflow:hidden}
+.deckcol{width:270px;flex:none;overflow:auto;display:flex;flex-direction:column;gap:6px}
+.ditem{padding:7px 10px;border:1px solid var(--line);border-radius:6px;cursor:pointer;background:var(--panel);display:flex;justify-content:space-between;gap:6px}
+.ditem.on{border-color:var(--gold);background:#2a2416}
+.ditem small{color:var(--dim)}
+#deckMain{flex:1;min-width:0;overflow:auto}
+.dhead{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+.dhead input{font-size:16px;width:320px}
+.dgrid{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:18px}
+.group h4{margin:12px 0 4px;font-size:14px}
+.dline{display:flex;align-items:center;gap:6px;padding:2px 4px;border-radius:4px}
+.dline:hover{background:var(--panel2)}
+.dline .n{width:22px;text-align:right;color:var(--gold)}
+.dline .nm{flex:1;cursor:default}
+.dline .mc{color:var(--dim);font-family:ui-monospace,monospace;font-size:12px}
+.dline button{padding:0 6px;font-size:12px}
+.dline .crown.on{color:var(--gold);border-color:var(--gold)}
+.dimport textarea{height:200px}
+.cust{display:flex;justify-content:space-between;align-items:center;gap:6px;padding:4px 8px;border:1px solid var(--line);border-radius:6px;background:var(--panel)}
+.cust span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cust button{padding:1px 6px;font-size:12px}
+
+/* ---------- Play ---------- */
+#play{overflow:hidden}
+#setup{margin:30px auto;max-width:620px;width:100%;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px 22px;align-self:flex-start;display:flex;flex-direction:column;gap:12px}
+.seat{display:flex;gap:8px;align-items:center}
+.seat input{width:160px}
+.seat select{flex:1}
+#table{flex:1;display:flex;min-width:0}
+#tmain{flex:1;display:flex;flex-direction:column;min-width:0}
+#boards{flex:1;display:flex;flex-direction:column;gap:6px;padding:6px;overflow:auto;min-height:0}
+.pboard{flex:1;min-height:200px;display:flex;flex-direction:column;background:#141820cc;border:1px solid var(--line);border-radius:8px}
+.pboard.active{border-color:var(--gold);box-shadow:0 0 0 1px #d8b35a44,0 0 18px #d8b35a22}
+.phead{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:5px 8px;border-bottom:1px solid var(--line);font-size:13px}
+.phead b{font:600 15px Georgia,serif}
+.phead button{padding:2px 8px;font-size:12px}
+.tag{background:var(--gold);color:#1b1404;font-size:11px;font-weight:700;padding:1px 7px;border-radius:9px}
+.life{display:inline-flex;align-items:center;gap:3px;background:#0008;border-radius:8px;padding:1px 4px}
+.life .lv{font:700 18px Georgia,serif;min-width:34px;text-align:center}
+.life.low .lv{color:var(--red)}
+.poison{display:inline-flex;align-items:center;gap:3px;color:#9fd88a}
+.cnt{padding:2px 8px;border:1px dashed var(--line);border-radius:6px;color:var(--dim)}
+.pbody{flex:1;display:flex;min-height:0}
+.bf{flex:1;display:flex;flex-direction:column;gap:6px;padding:6px;overflow:auto;min-width:0}
+.bfrow{display:flex;flex-wrap:wrap;gap:6px;align-items:flex-start;min-height:calc(var(--cw)*1.0)}
+.bfrow.land{border-top:1px dashed #ffffff14;padding-top:6px}
+.piles{display:flex;gap:6px;padding:6px;border-left:1px solid var(--line);align-items:flex-start}
+.pile{width:calc(var(--cw) + 8px);display:flex;flex-direction:column;align-items:center;gap:3px;padding:3px;border:1px dashed var(--line);border-radius:6px;cursor:pointer;min-height:calc(var(--cw)*1.4 + 22px)}
+.pile .pl{font-size:11px;color:var(--dim);white-space:nowrap}
+.pile .stack{display:flex;flex-direction:column;gap:2px}
+.drop.over{outline:2px solid var(--accent);outline-offset:-2px;background:#5aa0d812}
+.ci{width:var(--cw);aspect-ratio:63/88;position:relative;flex:none;transition:transform .15s,margin .15s;cursor:grab;border-radius:5%}
+.ci img,.ci .frame{width:100%;height:100%;display:block;border-radius:4.75%;box-shadow:0 2px 6px #000a;object-fit:cover}
+.ci.tapped{transform:rotate(90deg);margin:0 calc(var(--cw)*.2)}
+.ci.token::after{content:"TOKEN";position:absolute;bottom:3px;left:50%;transform:translateX(-50%);font-size:8px;background:#000c;color:#ddd;padding:0 4px;border-radius:4px}
+.cback{width:100%;height:100%;border-radius:4.75%;border:2px solid #0a0a0a;background:radial-gradient(ellipse at center,#7a5a2a 0 22%,transparent 23%),repeating-linear-gradient(45deg,#3a2817 0 6px,#47321c 6px 12px);box-shadow:0 2px 6px #000a}
+.ctrs{position:absolute;bottom:19px;left:3px;right:3px;display:flex;flex-wrap:wrap;gap:2px;justify-content:center}
+.ptb{position:absolute;bottom:3px;right:3px;background:#000d;border:1px solid #fff6;color:#fff;font-size:10px;font-weight:700;padding:0 4px;border-radius:6px}
+.ptb.up{color:#9be8b6;border-color:var(--green)}
+.ptb.hurt{color:#ffb0b0;border-color:var(--red)}
+.ci.sick img,.ci.sick .frame{filter:saturate(.55) brightness(.85)}
+.ci.sel{outline:3px solid var(--accent);outline-offset:1px}
+.ci.atking{box-shadow:0 0 0 2px var(--red);border-radius:5%}
+.atkb.blk{background:#1f4f7ae6;top:16px}
+.atkb.att{background:#3d3d3de6;top:16px}
+.pool{display:inline-flex;gap:4px;align-items:center;background:#0008;border-radius:8px;padding:1px 7px;cursor:pointer}
+.pool b{font-size:12px}
+.pool .mW{color:#f5efc9}.pool .mU{color:#7fb8ff}.pool .mB{color:#b9a3d6}.pool .mR{color:#ff8f7a}.pool .mG{color:#7fd69a}.pool .mC{color:#c9c9c9}
+/* ---------- Table view: everyone's board on the shared battlefield picture ---------- */
+#boards.tv{overflow:hidden;flex-direction:row}
+#boards.tv .pboard{flex:1 1 0;min-width:0;min-height:0}
+#boards.tv .pbody{flex-direction:column}
+#boards.tv .piles{border-left:none;border-top:1px solid var(--line);overflow-x:auto}
+/* the picture is 1920 wide but the table sits in the middle 1260, so only that part is shown (7:6) */
+#stageWrap{flex:none;align-self:stretch;aspect-ratio:7/6;max-width:66%;min-height:0;container-type:size;display:flex;align-items:center;justify-content:center}
+#stage{position:relative;width:min(100cqw,calc(100cqh*7/6));aspect-ratio:7/6;container-type:size;background:#000 center/152.381% 100% no-repeat;border-radius:8px;overflow:hidden;--u:calc(100cqw/1260)}
+.wedge{position:absolute;width:0;height:0}
+.wedge>*{position:absolute}
+.wzone{clip-path:polygon(50% 0,100% 100%,0 100%)}
+.wedge.active .wzone{background:linear-gradient(#d8b35a00 20%,#d8b35a2e)}
+.wedge.lost{filter:grayscale(1) brightness(.6)}
+.wband{display:flex;flex-wrap:wrap;justify-content:center;align-content:center;gap:calc(var(--cw)*.08)}
+.wedge .ptb,.wedge .atkb,.wedge .ctr{font-size:max(7px,calc(var(--cw)*.2));padding:0 2px;border-width:1px}
+.wedge .ptb{bottom:1px;right:1px}.wedge .atkb{top:1px}.wedge .ctrs{bottom:30%}
+.wedge .ci.token::after{display:none}
+.wslot{display:flex;align-items:center;justify-content:center;cursor:pointer;border-radius:8%}
+.wslot .wcount{position:absolute;inset:auto 0 2% 0;text-align:center;font-weight:700;color:#fff;text-shadow:0 0 3px #000,0 0 3px #000;font-size:max(8px,calc(var(--cw)*.42));pointer-events:none}
+.wlife{border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer;color:#fff;font-family:Georgia,serif;font-weight:700;text-shadow:0 0 4px #000,0 0 4px #000}
+.wlife:hover{background:#ffffff22}
+.wlife.focus{box-shadow:0 0 0 2px var(--gold)}
+.wlife small{display:block;font:600 45%/1 system-ui,sans-serif;color:#9fd88a;text-align:center}
+.wname{width:0;height:0;pointer-events:none}
+.wname span{position:absolute;transform-origin:0 0;white-space:nowrap;font-size:max(9px,calc(15*var(--u)));background:#000a;color:var(--text);padding:0 6px;border-radius:9px}
+.wedge.active .wname span{background:var(--gold);color:#1b1404;font-weight:700}
+.whub{position:absolute;transform:translate(-50%,-50%);text-align:center;color:#fff;font-family:Georgia,serif;line-height:1.15;text-shadow:0 0 4px #000,0 0 4px #000;pointer-events:none}
+#phases{display:flex;flex-wrap:wrap;gap:3px}
+#phases span{font-size:11px;padding:1px 6px;border:1px solid var(--line);border-radius:9px;color:var(--dim)}
+#phases span.on{background:var(--gold);color:#1b1404;border-color:var(--gold);font-weight:700}
+#stackBox{display:flex;flex-direction:column;gap:3px}
+.stki{display:flex;flex-wrap:wrap;gap:4px;align-items:center;padding:3px 6px;border:1px solid var(--accent);border-radius:6px;font-size:12px;background:#5aa0d814}
+.stki span{flex:1;min-width:90px}
+.stki button{padding:1px 6px;font-size:11px}
+.rtext{white-space:pre-wrap;background:#0e1117;border:1px solid var(--line);border-radius:6px;padding:8px}
+.rul{max-height:38vh;overflow:auto;display:flex;flex-direction:column;gap:8px;font-size:13px}
+.rul small{color:var(--gold)}
+.atkb{position:absolute;top:3px;left:2px;right:2px;text-align:center;background:#7a1f1fe6;color:#fff;font-size:9px;font-weight:700;padding:0 3px;border-radius:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cmddmg{color:#e8a060;font-size:12px}
+.pick{display:flex;flex-direction:column;gap:4px;max-height:220px;overflow:auto}
+.pick label{color:var(--text)}
+.ctr{background:#000d;border:1px solid var(--gold);color:var(--gold);font-size:10px;font-weight:700;padding:0 4px;border-radius:7px}
+#handbar{flex:none;border-top:1px solid var(--line);background:#0b0d12;padding:6px 8px;display:flex;gap:10px;align-items:center;min-height:calc(var(--cw)*1.5 + 16px)}
+#handbar .hand{flex:1;display:flex;gap:6px;overflow-x:auto;padding:4px;min-height:calc(var(--cw)*1.45);--cw:92px}
+#handbar .hinfo{display:flex;flex-direction:column;gap:4px;width:150px;flex:none}
+#handbar .hinfo button{font-size:12px;padding:3px 6px}
+#tside{width:230px;flex:none;border-left:1px solid var(--line);background:#0b0d12;padding:8px;display:flex;flex-direction:column;gap:7px;min-height:0}
+#tside .turn{font:600 15px Georgia,serif;color:var(--gold)}
+#log{flex:1;overflow:auto;font-size:12px;color:var(--dim);border-top:1px solid var(--line);padding-top:6px;display:flex;flex-direction:column;gap:2px}
+#log .t{color:var(--gold);margin-top:4px}
+
+/* ---------- Floating UI ---------- */
+#preview{position:fixed;right:14px;bottom:14px;width:300px;pointer-events:none;z-index:50;display:none;filter:drop-shadow(0 10px 30px #000)}
+#preview img,#preview .frame{width:100%;border-radius:4.75%;display:block}
+#preview.left{right:auto;left:14px}
+#ctx{position:fixed;z-index:60;background:#12151d;border:1px solid var(--gold);border-radius:8px;padding:4px;display:none;min-width:190px;box-shadow:0 10px 30px #000c;max-height:80vh;overflow:auto}
+#ctx div,#ctx a{display:block;padding:5px 10px;border-radius:5px;cursor:pointer;color:var(--text);text-decoration:none;font-size:13px}
+#ctx div:hover,#ctx a:hover{background:#2a2416}
+#ctx hr{border:none;border-top:1px solid var(--line);margin:3px 0}
+#viewer{position:fixed;top:60px;right:250px;width:460px;max-height:calc(100vh - 90px);z-index:40;background:#12151dee;border:1px solid var(--gold);border-radius:10px;display:none;flex-direction:column;box-shadow:0 10px 40px #000c}
+#viewer .vh{display:flex;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid var(--line)}
+#viewer .vh b{flex:1;font-family:Georgia,serif;color:var(--gold)}
+#viewer .vb{overflow:auto;padding:10px;display:flex;flex-wrap:wrap;gap:8px;--cw:96px}
+#overlay{position:fixed;inset:0;background:#000a;z-index:70;display:none;align-items:center;justify-content:center}
+#overlay .box{background:var(--panel);border:1px solid var(--gold);border-radius:10px;padding:16px 18px;min-width:340px;max-width:560px;display:flex;flex-direction:column;gap:10px}
+#overlay .box .row{justify-content:flex-end}
+.form{display:grid;grid-template-columns:110px 1fr;gap:6px 10px;align-items:center}
+.form textarea{height:90px;font-family:inherit;font-size:13px}
+#toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#2a2416;border:1px solid var(--gold);padding:7px 16px;border-radius:20px;z-index:80;display:none}
+</style>
+</head>
+<body>
+<header>
+  <h1>Arcane Table</h1>
+  <nav>
+    <button data-tab="browse" class="on">Cards</button>
+    <button data-tab="decks">Decks</button>
+    <button data-tab="play">Play</button>
+  </nav>
+  <div class="fine">Unofficial Fan Content permitted under the Fan Content Policy. Not approved/endorsed by Wizards. Portions of the materials used are property of Wizards of the Coast. ©Wizards of the Coast LLC. Card data &amp; images: <a href="https://scryfall.com" style="color:var(--dim)">Scryfall</a>.</div>
+</header>
+
+<main>
+<!-- ================= CARDS ================= -->
+<section id="browse" class="on">
+  <div class="toolbar">
+    <input id="q" size="38" placeholder="Search — Scryfall syntax works (t:cat, o:draw, c:g, cmc<3)">
+    <select id="fmt" title="Format legality">
+      <option value="commander" selected>Commander-legal</option>
+      <option value="legacy">Legacy</option>
+      <option value="vintage">Vintage</option>
+      <option value="pauper">Pauper</option>
+      <option value="modern">Modern</option>
+      <option value="">Any format</option>
+    </select>
+    <label><input type="checkbox" id="notArena" checked> Not on Arena</label>
+    <select id="order">
+      <option value="edhrec" selected>Most played first</option>
+      <option value="name">Name</option>
+      <option value="cmc">Mana value</option>
+      <option value="released">Newest</option>
+      <option value="usd">Price</option>
+    </select>
+    <button id="go" class="primary">Search</button>
+    <button id="fetchTop" title="Keep loading pages until you have this many cards">Fetch top…</button>
+    <span class="sep"></span>
+    <label>Click adds to <select id="addTo"></select></label>
+    <span class="dim" style="font-size:12px">Shift-click = commander</span>
+  </div>
+  <div id="bstatus" class="dim"></div>
+  <div id="grid"></div>
+  <div id="moreWrap"><button id="more" hidden>Load more</button></div>
+</section>
+
+<!-- ================= DECKS ================= -->
+<section id="decks">
+  <div class="deckcol">
+    <h3>Decks</h3>
+    <div id="deckList" style="display:flex;flex-direction:column;gap:5px"></div>
+    <button id="newDeck">+ New deck</button>
+    <button id="reStarters" title="Re-download Freedom Fire, The Ur-Dragon and Soverpain from Scryfall (replaces any edits to those decks)">↻ Reload built-in decks</button>
+    <h3 style="margin-top:16px">Custom cards</h3>
+    <div id="customList" style="display:flex;flex-direction:column;gap:4px"></div>
+    <div class="row">
+      <button id="newCustom">+ New custom card</button>
+      <label class="btnlike">Load card file<input type="file" id="cardFile" accept=".json,application/json" hidden></label>
+      <button id="saveCustoms">Save card file</button>
+    </div>
+  </div>
+  <div id="deckMain"></div>
+</section>
+
+<!-- ================= PLAY ================= -->
+<section id="play">
+  <div id="setup"></div>
+  <div id="table" style="display:none">
+    <div id="tmain">
+      <div id="boards"></div>
+      <div id="handbar"></div>
+    </div>
+    <aside id="tside">
+      <div class="turn" id="turnInfo"></div>
+      <div id="phases"></div>
+      <div id="phaseHint" class="dim" style="font-size:11px"></div>
+      <div id="atkBox" style="display:flex;flex-direction:column;gap:4px"></div>
+      <button class="primary" data-act="nextphase" id="nextBtn">Next step ▶</button>
+      <button data-act="endturn">End turn ⏭</button>
+      <div id="stackBox"></div>
+      <label title="Turn steps, mana, casting costs, combat and keywords are worked out from each card's Oracle text. Turn it off to play fully by hand."><input type="checkbox" id="rulesOn" checked> Rules engine</label>
+      <label><input type="checkbox" id="autoUD" checked> Auto untap + draw</label>
+      <label title="Everyone's cards are laid out around one shared table. Click a life total to open that player's full board."><input type="checkbox" id="tableView" checked> Table view</label>
+      <div class="row"><button data-act="d20">d20</button><button data-act="d6">d6</button><button data-act="coin">Coin</button></div>
+      <button data-act="token">Create token…</button>
+      <button data-act="players" title="Damage, life loss or life gain for several players at once">Damage / drain players…</button>
+      <button data-act="endcombat" title="Exiles myriad tokens and clears attack markers">End combat</button>
+      <label>Card size <input type="range" id="csize" min="56" max="120" value="76"></label>
+      <button class="danger" data-act="quit">End game</button>
+      <div id="log"></div>
+    </aside>
+  </div>
+</section>
+</main>
+
+<div id="preview"></div>
+<div id="ctx"></div>
+<div id="viewer"><div class="vh"><b id="vTitle"></b><span id="vBtns" class="row"></span><button id="vClose">✕</button></div><div class="vb" id="vBody"></div></div>
+<div id="overlay"><div class="box" id="ovBox"></div></div>
+<div id="toast"></div>
+
+<script>
+'use strict';
+// Through the local server (Start Arcane Table.bat) when available; straight to Scryfall otherwise.
+const LOCAL = location.protocol.startsWith('http');   // served by server.ps1 (yours, or a friend's room link)
+const API = LOCAL ? '/api' : 'https://api.scryfall.com';
+const imgSrc = u => (LOCAL && u && /^https:\/\/(cards|svgs)\.scryfall\.io\//.test(u)) ? '/img?u=' + encodeURIComponent(u) : u;
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const uidGen = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+
+/* ====================== Storage (IndexedDB, falls back to memory) ====================== */
+const DB = (() => {
+  const mem = { cards: new Map(), kv: new Map() };
+  let dbp = null, ok = true;
+  function open() {
+    if (dbp) return dbp;
+    dbp = new Promise((res, rej) => {
+      try {
+        const r = indexedDB.open('arcane-table', 1);
+        r.onupgradeneeded = () => { const d = r.result; d.createObjectStore('cards', { keyPath: 'id' }); d.createObjectStore('kv'); };
+        r.onsuccess = () => res(r.result);
+        r.onerror = () => rej(r.error);
+      } catch (e) { rej(e); }
+    }).catch(e => { ok = false; console.warn('IndexedDB unavailable, using memory', e); return null; });
+    return dbp;
+  }
+  async function run(store, mode, fn) {
+    const d = await open();
+    if (!d) return fn(null);
+    return new Promise((res, rej) => {
+      const t = d.transaction(store, mode), s = t.objectStore(store);
+      const req = fn(s);
+      t.oncomplete = () => res(req && 'result' in req ? req.result : undefined);
+      t.onerror = () => rej(t.error);
+    });
+  }
+  return {
+    putCards: cs => run('cards', 'readwrite', s => { if (!s) { cs.forEach(c => mem.cards.set(c.id, c)); return; } cs.forEach(c => s.put(c)); }),
+    delCard: id => run('cards', 'readwrite', s => s ? s.delete(id) : mem.cards.delete(id)),
+    allCards: () => run('cards', 'readonly', s => s ? s.getAll() : { result: [...mem.cards.values()] }),
+    get: k => run('kv', 'readonly', s => s ? s.get(k) : { result: mem.kv.get(k) }),
+    set: (k, v) => run('kv', 'readwrite', s => s ? s.put(v, k) : mem.kv.set(k, v)),
+    del: k => run('kv', 'readwrite', s => s ? s.delete(k) : mem.kv.delete(k)),
+  };
+})();
+
+/* ====================== Card cache ====================== */
+const Cards = {
+  byId: new Map(), byName: new Map(),
+  add(cs) {
+    for (const c of cs) {
+      this.byId.set(c.id, c);
+      const n = c.name.toLowerCase();
+      this.byName.set(n, c);
+      const front = n.split(' // ')[0];
+      if (!this.byName.has(front) || c.custom) this.byName.set(front, c);
+    }
+  },
+  find(name) { return this.byName.get(String(name).toLowerCase().trim()); },
+  customs() { return [...this.byId.values()].filter(c => c.custom).sort((a, b) => a.name.localeCompare(b.name)); },
+};
+function cacheCards(cs) { Cards.add(cs); DB.putCards(cs).catch(e => console.warn(e)); }
+
+/* ====================== Scryfall ====================== */
+let lastCall = 0;
+async function sf(url, body) {
+  const wait = lastCall + 110 - Date.now();   // Scryfall asks for ~10 requests/second max
+  if (wait > 0) await sleep(wait);
+  lastCall = Date.now();
+  const opt = { headers: { Accept: 'application/json' } };
+  if (body) { opt.method = 'POST'; opt.headers['Content-Type'] = 'application/json'; opt.body = JSON.stringify(body); }
+  let r;
+  try { r = await fetch(url, opt); }
+  catch (e) { throw new Error('Could not reach Scryfall. Check your internet connection.'); }
+  if (r.status === 429) { await sleep(1000); return sf(url, body); }
+  const j = await r.json();
+  if (j.object === 'error') { const e = new Error(j.details || 'Scryfall error'); e.status = j.status; throw e; }
+  return j;
+}
+function slim(c) {
+  const f = c.card_faces || [];
+  const iu = c.image_uris || (f[0] && f[0].image_uris) || {};
+  const bu = (!c.image_uris && f[1] && f[1].image_uris) || null;
+  const pick = k => (c[k] ?? (f[0] && f[0][k]));
+  const pw = pick('power');
+  return {
+    id: c.id, name: c.name,
+    mana: pick('mana_cost') || '', cmc: c.cmc || 0,
+    type: c.type_line || pick('type_line') || '',
+    text: c.oracle_text ?? f.map(x => x.name + ': ' + (x.oracle_text || '')).join('\n\n'),
+    pt: pw != null ? pw + '/' + pick('toughness') : '',
+    loy: pick('loyalty') || '',
+    img: iu.normal || '', sm: iu.small || iu.normal || '',
+    back: bu ? bu.normal : '', backSm: bu ? (bu.small || bu.normal) : '',
+    rank: c.edhrec_rank || null,
+    arena: (c.games || []).includes('arena'),
+    uri: c.scryfall_uri || '',
+    bpt: f[1] && f[1].power != null ? f[1].power + '/' + f[1].toughness : '',
+    mvid: (c.multiverse_ids || [])[0] || 0,          // Gatherer's id for this card
+  };
+}
+
+/* ====================== Card rendering ====================== */
+function frameHTML(c) {
+  return `<div class="frame"><div class="fn"><span>${esc(c.name)}</span><span class="fm">${esc(c.mana)}</span></div>` +
+    `<div class="fa" ${c.art ? `style="background-image:url('${c.art}')"` : ''}></div>` +
+    `<div class="ft">${esc(c.type)}</div><div class="fx">${esc(c.text).replace(/\n/g, '<br>')}</div>` +
+    (c.pt || c.loy ? `<div class="fp">${esc(c.pt || c.loy)}</div>` : '') + `</div>`;
+}
+function faceHTML(c, big, backFace) {
+  const src = backFace ? (big ? c.back : c.backSm || c.back) : (big ? c.img : c.sm || c.img);
+  return src ? `<img src="${esc(imgSrc(src))}" alt="${esc(c.name)}" draggable="false" loading="lazy">` : frameHTML(c);
+}
+
+/* ====================== UI helpers ====================== */
+function toast(msg, ms = 1800) {
+  const t = $('#toast'); t.textContent = msg; t.style.display = 'block';
+  clearTimeout(toast._t); toast._t = setTimeout(() => t.style.display = 'none', ms);
+}
+function overlay(html) { $('#ovBox').innerHTML = html; $('#overlay').style.display = 'flex'; }
+function closeOverlay() { $('#overlay').style.display = 'none'; $('#ovBox').innerHTML = ''; }
+function askText(title, def = '', placeholder = '') {
+  return new Promise(res => {
+    overlay(`<b>${esc(title)}</b><input id="askIn" value="${esc(def)}" placeholder="${esc(placeholder)}"><div class="row"><button id="askNo">Cancel</button><button id="askOk" class="primary">OK</button></div>`);
+    const inp = $('#askIn'); inp.focus(); inp.select();
+    const done = v => { closeOverlay(); res(v); };
+    $('#askOk').onclick = () => done(inp.value.trim());
+    $('#askNo').onclick = () => done(null);
+    inp.onkeydown = e => { if (e.key === 'Enter') done(inp.value.trim()); if (e.key === 'Escape') done(null); };
+  });
+}
+function confirmBox(msg) {
+  return new Promise(res => {
+    overlay(`<div>${esc(msg)}</div><div class="row"><button id="cNo">Cancel</button><button id="cOk" class="primary">OK</button></div>`);
+    $('#cOk').onclick = () => { closeOverlay(); res(true); };
+    $('#cNo').onclick = () => { closeOverlay(); res(false); };
+  });
+}
+function download(name, text) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+  a.download = name; document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+}
+
+/* Hover preview */
+document.addEventListener('mouseover', e => {
+  const el = e.target.closest && e.target.closest('[data-prev]');
+  const pv = $('#preview');
+  if (!el) { pv.style.display = 'none'; return; }
+  const c = Cards.byId.get(el.dataset.prev) || (G && findCardObj(el.dataset.prev));
+  if (!c) return;
+  pv.innerHTML = faceHTML(c, true, el.dataset.pb === '1');
+  pv.classList.toggle('left', e.clientX > innerWidth * 0.6);
+  pv.style.display = 'block';
+});
+function hidePreview() { $('#preview').style.display = 'none'; }
+
+/* Tabs */
+$$('nav button').forEach(b => b.onclick = () => showTab(b.dataset.tab));
+function showTab(t) {
+  $$('nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
+  $$('main > section').forEach(s => s.classList.toggle('on', s.id === t));
+  if (t === 'decks') renderDecks();
+  if (t === 'play') renderPlay();
+  if (t === 'browse') renderBrowse();
+}
+
+/* ====================== Decks data ====================== */
+let decks = [], curDeck = null;
+const saveDecks = () => DB.set('decks', decks).catch(e => console.warn(e));
+function newDeck(name = 'New deck', format = 'commander') {
+  const d = { id: uidGen(), name, format, cards: [] }; decks.push(d); saveDecks(); return d;
+}
+function deckCount(d) { return d.cards.reduce((a, x) => a + x.n, 0); }
+function deckAdd(d, card, n = 1, cmdr = false) {
+  let e = d.cards.find(x => x.id === card.id);
+  if (!e) { e = { id: card.id, n: 0, cmdr: false }; d.cards.push(e); }
+  e.n += n; if (cmdr) e.cmdr = true;
+  if (e.n <= 0) d.cards = d.cards.filter(x => x !== e);
+  cacheCards([card]); saveDecks();
+}
+
+/* ====================== Browse ====================== */
+let browseResults = [], browseNext = null, browseTotal = 0, searching = false;
+function buildQuery() {
+  const parts = [$('#q').value.trim()];
+  if ($('#notArena').checked) parts.push('-game:arena');
+  if ($('#fmt').value) parts.push('f:' + $('#fmt').value);
+  const q = parts.filter(Boolean).join(' ');
+  return q || 'f:vintage';
+}
+async function runSearch(more) {
+  if (searching) return;
+  searching = true;
+  let url;
+  if (more && browseNext) url = browseNext;
+  else {
+    const order = $('#order').value;
+    url = `${API}/cards/search?unique=cards&order=${order}${order === 'usd' || order === 'released' ? '&dir=desc' : ''}&q=${encodeURIComponent(buildQuery())}`;
+    browseResults = []; browseNext = null;
+  }
+  $('#bstatus').textContent = 'Fetching from Scryfall…';
+  try {
+    const j = await sf(url);
+    const cs = j.data.map(slim);
+    browseResults.push(...cs);
+    browseNext = j.has_more ? j.next_page : null;
+    browseTotal = j.total_cards || browseResults.length;
+    cacheCards(cs);
+  } catch (e) {
+    if (e.status === 404) { browseResults = []; browseTotal = 0; browseNext = null; }
+    else $('#bstatus').textContent = e.message;
+  }
+  searching = false;
+  renderBrowse();
+}
+function renderBrowse() {
+  const d = decks.find(x => x.id === $('#addTo').value);
+  const inDeck = new Map(d ? d.cards.map(x => [x.id, x.n]) : []);
+  $('#grid').innerHTML = browseResults.map((c, i) =>
+    `<div class="tile" data-i="${i}" data-prev="${c.id}">${faceHTML(c, false)}` +
+    `<span class="rank">${$('#order').value === 'edhrec' && c.rank ? '#' + c.rank.toLocaleString() : i + 1}</span>` +
+    (inDeck.get(c.id) ? `<span class="indeck">${inDeck.get(c.id)}</span>` : '') + `</div>`).join('');
+  if (!searching) $('#bstatus').textContent = browseTotal
+    ? `Showing ${browseResults.length.toLocaleString()} of ${browseTotal.toLocaleString()} cards${$('#notArena').checked ? ' not on Arena' : ''}. ${Cards.byId.size.toLocaleString()} cards cached on this computer.`
+    : 'No cards matched that search.';
+  $('#more').hidden = !browseNext;
+}
+function renderAddTo() {
+  const sel = $('#addTo'), keep = sel.value || (curDeck && curDeck.id);
+  sel.innerHTML = decks.map(d => `<option value="${d.id}">${esc(d.name)} (${deckCount(d)})</option>`).join('');
+  if (keep && decks.some(d => d.id === keep)) sel.value = keep;
+}
+$('#go').onclick = () => runSearch(false);
+$('#q').onkeydown = e => { if (e.key === 'Enter') runSearch(false); };
+['#fmt', '#notArena', '#order'].forEach(s => $(s).onchange = () => runSearch(false));
+$('#more').onclick = () => runSearch(true);
+$('#addTo').onchange = () => { curDeck = decks.find(d => d.id === $('#addTo').value) || curDeck; renderBrowse(); };
+$('#grid').onclick = e => {
+  const t = e.target.closest('.tile'); if (!t) return;
+  const c = browseResults[+t.dataset.i];
+  const d = decks.find(x => x.id === $('#addTo').value);
+  if (!d) { toast('Make a deck first'); return; }
+  deckAdd(d, c, 1, e.shiftKey);
+  toast(`${e.shiftKey ? 'Commander' : 'Added'}: ${c.name} → ${d.name}`);
+  renderAddTo(); renderBrowse();
+};
+$('#fetchTop').onclick = async () => {
+  const v = await askText('Fetch how many cards for the current search? (175 per page)', '1000');
+  const n = parseInt(v, 10); if (!n) return;
+  await runSearch(false);
+  while (browseNext && browseResults.length < n) {
+    $('#bstatus').textContent = `Fetching… ${browseResults.length.toLocaleString()} / ${Math.min(n, browseTotal).toLocaleString()}`;
+    await runSearch(true);
+  }
+  toast(`Fetched ${browseResults.length.toLocaleString()} cards. They're cached for deck imports.`);
+};
+
+/* ====================== Decks UI ====================== */
+const GROUPS = [['Creature', 'Creatures'], ['Planeswalker', 'Planeswalkers'], ['Battle', 'Battles'], ['Instant', 'Instants'], ['Sorcery', 'Sorceries'], ['Artifact', 'Artifacts'], ['Enchantment', 'Enchantments'], ['Land', 'Lands']];
+function groupOf(c) {
+  const t = (c.type || '').split(' // ')[0];
+  if (/\bLand\b/.test(t)) return 'Lands';
+  for (const [k, g] of GROUPS) if (t.includes(k)) return g;
+  return 'Other';
+}
+function renderDecks() {
+  if (!curDeck && decks.length) curDeck = decks[0];
+  $('#deckList').innerHTML = decks.map(d =>
+    `<div class="ditem ${curDeck && d.id === curDeck.id ? 'on' : ''}" data-id="${d.id}"><span>${esc(d.name)}</span><small>${deckCount(d)} · ${esc(d.format)}</small></div>`).join('');
+  $('#customList').innerHTML = Cards.customs().map(c =>
+    `<div class="cust" data-prev="${c.id}"><span>${esc(c.name)}</span><button data-cadd="${c.id}" title="Add to the open deck">+</button><button data-cedit="${c.id}">Edit</button></div>`).join('') || '<div class="dim">None yet.</div>';
+  const m = $('#deckMain');
+  if (!curDeck) { m.innerHTML = '<p class="dim">Make a deck to get started.</p>'; return; }
+  const d = curDeck;
+  const entries = d.cards.map(e => ({ e, c: Cards.byId.get(e.id) })).filter(x => x.c);
+  const missing = d.cards.length - entries.length;
+  const groups = {};
+  for (const x of entries) { const g = x.e.cmdr ? 'Commander / Companion' : groupOf(x.c); (groups[g] = groups[g] || []).push(x); }
+  const order = ['Commander / Companion', ...GROUPS.map(g => g[1]).filter(g => g !== 'Lands'), 'Other', 'Lands'];
+  const list = order.filter(g => groups[g]).map(g => {
+    const xs = groups[g].sort((a, b) => a.c.cmc - b.c.cmc || a.c.name.localeCompare(b.c.name));
+    return `<div class="group"><h4>${g} (${xs.reduce((a, x) => a + x.e.n, 0)})</h4>` + xs.map(({ e, c }) =>
+      `<div class="dline" data-id="${c.id}"><span class="n">${e.n}</span><button data-d="-1">−</button><button data-d="1">+</button>` +
+      `<span class="nm" data-prev="${c.id}">${esc(c.name)}${c.custom ? ' <span class="dim">(custom)</span>' : ''}</span><span class="mc">${esc(c.mana)}</span>` +
+      `<button class="crown ${e.cmdr ? 'on' : ''}" data-cm title="Commander / companion (starts in the command zone)">♛</button></div>`).join('') + `</div>`;
+  }).join('');
+  m.innerHTML = `
+    <div class="dhead">
+      <input id="dName" value="${esc(d.name)}">
+      <select id="dFormat">${['commander', 'casual', 'standard', 'pioneer', 'modern', 'legacy', 'vintage', 'pauper'].map(f => `<option ${f === d.format ? 'selected' : ''}>${f}</option>`).join('')}</select>
+      <span class="dim">${deckCount(d)} cards${missing ? ` · ${missing} not cached` : ''}</span>
+      <button id="dupDeck">Duplicate</button>
+      <button id="delDeck" class="danger">Delete</button>
+    </div>
+    <div class="dgrid">
+      <div class="dlist">${list || '<p class="dim">Empty deck. Paste a decklist on the right, or click cards on the Cards tab.</p>'}</div>
+      <div class="dimport">
+        <h4>Import decklist</h4>
+        <textarea id="dImport" placeholder="Commander&#10;1 Joshua&#10;&#10;Deck&#10;1 Sol Ring&#10;1 Displacer Kitten&#10;35 Island&#10;&#10;Arena / Moxfield / MTGO text formats all work."></textarea>
+        <div class="row" style="margin-top:6px"><button id="doImport" class="primary">Add to deck</button><button id="doReplace">Replace deck</button></div>
+        <div id="impStatus" class="dim" style="margin-top:6px;white-space:pre-wrap"></div>
+        <h4 style="margin-top:14px">Export</h4>
+        <textarea id="dExport" readonly style="height:140px"></textarea>
+        <div class="row" style="margin-top:6px"><button id="copyExport">Copy</button><button id="saveDeckFile">Save as file</button></div>
+      </div>
+    </div>`;
+  $('#dExport').value = exportDeck(d);
+}
+function exportDeck(d) {
+  const line = e => { const c = Cards.byId.get(e.id); return c ? `${e.n} ${c.name}` : null; };
+  const cm = d.cards.filter(e => e.cmdr).map(line).filter(Boolean);
+  const main = d.cards.filter(e => !e.cmdr).map(line).filter(Boolean);
+  return (cm.length ? 'Commander\n' + cm.join('\n') + '\n\nDeck\n' : '') + main.join('\n');
+}
+function parseList(txt) {
+  const out = []; let sec = 'main';
+  txt = txt.replace(/[’‘`]/g, "'").replace(/\s*[·•]\s*/g, '\n');
+  for (let raw of txt.split(/\r?\n/)) {
+    let line = raw.trim();
+    if (!line || line.startsWith('//') || line.startsWith('#')) continue;
+    const h = line.toLowerCase().replace(/[:\s]+$/, '');
+    if (['commander', 'commanders', 'companion'].includes(h)) { sec = 'cmdr'; continue; }
+    if (['deck', 'main', 'mainboard', 'main deck'].includes(h)) { sec = 'main'; continue; }
+    if (['sideboard', 'maybeboard', 'considering', 'tokens'].includes(h)) { sec = 'skip'; continue; }
+    if (sec === 'skip') continue;
+    let cmdr = sec === 'cmdr';
+    if (/\*cmdr\*|\[commander\]/i.test(line)) { cmdr = true; line = line.replace(/\*cmdr\*|\[commander\]/ig, '').trim(); }
+    line = line.replace(/\s\*[A-Z]+\*$/, '').replace(/\s+\^[^^]*\^$/, '').replace(/\s+#\S.*$/, '');
+    const m = line.match(/^(\d+)\s*x?\s+(.+)$/i);
+    let n = 1, name = line;
+    if (m) { n = +m[1]; name = m[2]; }
+    name = name.replace(/\s+\([A-Za-z0-9]{2,6}\)(\s+[\w★-]+)?$/, '').replace(/\s+\[[A-Za-z0-9]{2,6}\]$/, '').trim();
+    name = name.replace(/\s+\/\s+/, ' // ');
+    if (name) out.push({ n, name, cmdr });
+  }
+  return out;
+}
+/* Aliases: a typed name (e.g. missing commas) → the real card id. Saved so fuzzy lookups only happen once. */
+let aliases = {};
+function lookup(name) { const n = String(name).toLowerCase().trim(); return Cards.find(n) || (aliases[n] && Cards.byId.get(aliases[n])); }
+function setStatus(msg) { const s = $('#impStatus'); if (s) s.textContent = msg; else $('#bstatus').textContent = msg; }
+async function resolveNames(names) {
+  const need = [...new Set(names.map(n => n.toLowerCase().trim()))].filter(n => !lookup(n));
+  const notFound = [];
+  for (let i = 0; i < need.length; i += 75) {
+    setStatus(`Looking up cards on Scryfall… ${i}/${need.length}`);
+    const chunk = need.slice(i, i + 75);
+    const j = await sf(`${API}/cards/collection`, { identifiers: chunk.map(name => ({ name })) });
+    cacheCards(j.data.map(slim));
+    (j.not_found || []).forEach(x => notFound.push(x.name));
+  }
+  // Second chance: Scryfall's fuzzy match handles missing commas, typos and partial names.
+  const still = [];
+  for (let k = 0; k < notFound.length; k++) {
+    const n = notFound[k];
+    setStatus(`Fuzzy-matching names… ${k + 1}/${notFound.length}`);
+    try {
+      const c = slim(await sf(`${API}/cards/named?fuzzy=${encodeURIComponent(n)}`));
+      cacheCards([c]); aliases[n.toLowerCase()] = c.id;
+    } catch (e) { still.push(n); }
+  }
+  DB.set('aliases', aliases).catch(() => { });
+  return still;
+}
+async function importInto(d, replace, text) {
+  const items = parseList(text ?? $('#dImport').value);
+  if (!items.length) { setStatus('Nothing to import.'); return; }
+  let notFound = [];
+  try { notFound = await resolveNames(items.map(x => x.name)); }
+  catch (e) { setStatus(e.message); return; }
+  if (replace) d.cards = [];
+  let added = 0; const missing = new Set(notFound.map(n => n.toLowerCase()));
+  for (const it of items) {
+    const c = lookup(it.name);
+    if (!c) { missing.add(it.name.toLowerCase()); continue; }
+    deckAdd(d, c, it.n, it.cmdr); added += it.n;
+  }
+  d.missing = [...missing];
+  saveDecks(); renderDecks(); renderAddTo();
+  setStatus(`Imported ${added} cards into ${d.name}.` + (missing.size ? `\nNot found (check spelling, or make it a custom card):\n• ${[...missing].join('\n• ')}` : ''));
+  if (!missing.size && text == null && $('#dImport')) $('#dImport').value = '';
+  return { added, missing: [...missing] };
+}
+
+/* ====================== Built-in decks ====================== */
+const STARTERS = [
+  // v + was + cmdrs: decks already installed under the old name get renamed and their commanders marked, without touching the card list
+  { key: 'mike-1', name: 'Freedom Fire', v: 2, was: ["Mike's Deck"], cmdrs: ['Kediss, Emberclaw Familiar', 'Ishai, Ojutai Dragonspeaker'], format: 'commander', list: `Kediss, Emberclaw Familiar *CMDR* · Ishai, Ojutai Dragonspeaker *CMDR* · Bastion Protector · Kid Loki · Sally Pride · Slash, Reptile Rampager · Dragon Turtle · Lightning Runner · Pym Particles · Zetalpa, Primal Dawn · Patriot Shield Wielder · Feather, the Redeemed · Thancred Waters · Terror of the Peaks · Leonin Shikari · Tempered Veteran · Kykar, Wind's Fury · Balmor, Battlemage Captain · Avatar of Fury · Thundering Raiju · Dragonlord Ojutai · Sigarda's Summons · Sokka, Tenacious Tactician · Esper Sentinel · Jeska, Thrice Reborn · Cait Sith, Fortune Teller · Sol Ring · Arcane Signet · Talisman of Creativity · Talisman of Progress · Commander's Sphere · Mind Stone · Fellwar Stone · Thought Vessel · Lightning Greaves · Swiftfoot Boots · Colossus Hammer · Super Speed · Aetheric Amplifier · Wizard's Staff · Sunforger · Blade of Selves · Mirror Gallery · Champion's Helm · Bloodforged Battle-Axe · Captain America's Shield · Lizard Blades · Reyav, Master Smith · Pennon Blade · Dancer's Chakrams · Cathars' Crusade · Ghostly Prison · True Conviction · Paladin Class · Commander's Insignia · Aggravated Assault · Fiery Emancipation · Propaganda · Sphere of Safety · Aetherflux Reservoir · Ajani's Anguish · Slash the Ranks · Chaos Warp · Swords to Plowshares · Path to Exile · Reforge the Soul · Rite of Replication · Chandra's Ignition · Waves of Aggression · Boros Charm · Temur Battle Rage · Deflecting Palm · Generous Gift · Flaming Fist · Obelisk of Urd · Whirlwind of Thought · Inexorable Tide · Tandem Lookout · Gisela, Blade of Goldnight · Balefire Dragon · Seachrome Coast · Dragon-Cursed Halls · Command Tower · Path of Ancestry · Mystic Monastery · Sulfur Falls · Exotic Orchard · Skycloud Expanse · Prairie Stream · Clifftop Retreat · Spirebluff Canal · Shivan Reef · Battlefield Forge · Deserted Beach · Cascade Bluffs · Vivid Creek · Vivid Crag` },
+  { key: 'c17-ur-dragon', name: 'The Ur-Dragon (Draconic Domination)', format: 'commander', list: `Commander
+1 The Ur-Dragon
+Deck
+1 O-Kagachi, Vengeful Kami
+1 Ramos, Dragon Engine
+1 Scalelord Reckoner
+1 Boneyard Scourge
+1 Territorial Hellkite
+1 Taigam, Ojutai Master
+1 Wasitora, Nekoru Queen
+1 Ryusei, the Falling Star
+1 Scourge of Valkas
+1 Utvara Hellkite
+1 Sunscorch Regent
+1 Deathbringer Regent
+1 Hellkite Charger
+1 Tyrant's Familiar
+1 Atarka, World Render
+1 Bladewing the Risen
+1 Broodmate Dragon
+1 Crosis, the Purger
+1 Dromoka, the Eternal
+1 Intet, the Dreamer
+1 Kolaghan, the Storm's Fury
+1 Niv-Mizzet, Dracogenius
+1 Ojutai, Soul of Winter
+1 Scion of the Ur-Dragon
+1 Silumgar, the Drifting Death
+1 Spellbound Dragon
+1 Teneb, the Harvester
+1 Steel Hellkite
+1 Orator of Ojutai
+1 Dragonlord's Servant
+1 Dragonspeaker Shaman
+1 Savage Ventmaw
+1 Fortunate Few
+1 Fractured Identity
+1 Crux of Fate
+1 Painful Truths
+1 Earthquake
+1 Cultivate
+1 Farseek
+1 Kodama's Reach
+1 Rain of Thorns
+1 Fist of Suns
+1 Herald's Horn
+1 Mirror of the Forebears
+1 Armillary Sphere
+1 Commander's Sphere
+1 Darksteel Ingot
+1 Dreamstone Hedron
+1 Lightning Greaves
+1 Nihil Spellbomb
+1 Sol Ring
+1 Wayfarer's Bauble
+1 Kindred Discovery
+1 Monastery Siege
+1 Palace Siege
+1 Crucible of Fire
+1 Dragon Tempest
+1 Frontier Siege
+1 Curse of Verbosity
+1 Curse of Opulence
+1 Curse of Bounty
+1 Elemental Bond
+1 Crucible of the Spirit Dragon
+1 Haven of the Spirit Dragon
+6 Mountain
+3 Swamp
+3 Forest
+3 Plains
+3 Island
+1 Path of Ancestry
+1 Arcane Sanctum
+1 Command Tower
+1 Crumbling Necropolis
+1 Frontier Bivouac
+1 Jungle Shrine
+1 Mystic Monastery
+1 Nomad Outpost
+1 Opulent Palace
+1 Sandsteppe Citadel
+1 Savage Lands
+1 Seaside Citadel
+1 Vivid Crag
+1 Vivid Creek
+1 Vivid Grove
+1 Vivid Marsh
+1 Vivid Meadow` },
+  { key: 'soverpain', name: 'Soverpain', format: 'commander', list: `Commander
+1 Sovereign Okinec Ahau
+Companion
+1 Kaheera, the Orphanguard
+Deck
+1 Path to Exile
+1 Adorned Pouncer
+1 Cubwarden
+1 Blossoming Sands
+1 Back to Nature
+1 Condemn
+1 Feline Sovereign
+1 King Harald's Revenge
+1 Curse of Bounty
+1 Loam Lion
+1 Enlarge
+1 Wild Nacatl
+1 Ajani, Nacatl Pariah
+1 Qasali Pridemage
+1 Duelist's Heritage
+1 Behemoth Sledge
+1 Metallic Mimic
+1 Sacred Cat
+1 King of the Pride
+1 Banner of Kinship
+1 Mirri, Weatherlight Duelist
+1 Steppe Lynx
+1 You Cannot Pass!
+1 Glittering Lynx
+1 Kodama's Reach
+1 Authority of the Consuls
+1 Raksha Golden Cub
+1 Prideful Parent
+1 Cultivate
+1 Jazal Goldmane
+1 Shelter
+1 Gods Willing
+1 Leonin Warleader
+1 Taj-Nar Swordsmith
+1 Kemba, Kha Enduring
+1 Hydra's Growth
+1 Trained Caracal
+1 Gold Pan
+1 Coordinated Clobbering
+1 Ajani, Valiant Protector
+1 White Sun's Zenith
+1 Commander's Sphere
+1 Brace for Impact
+1 Baseball Bat
+1 Ajani, Caller of the Pride
+1 Kemba, Kha Regent
+1 Garruk's Uprising
+1 Phantom Nishoba
+1 Seized from Slumber
+1 Skyknight Squire
+1 Kutzil, Malamet Exemplar
+1 Bronzehide Lion
+1 Hungry Lynx
+1 Pride Sovereign
+1 Arahbo, the First Fang
+1 Setessan Training
+1 Requisition Raid
+1 Arahbo, Roar of the World
+1 Alpha Status
+1 Cobbled Wings
+1 Key to the City
+1 Short Sword
+1 Gaelicat
+1 Fractal Harness
+1 Oran-Rief, the Vastwood
+1 Regal Caracal
+1 Solidarity of Heroes
+1 Oreskos Explorer
+1 Traverse the Outlands
+1 Primal Might
+1 Selesnya Sanctuary
+10 Forest
+15 Plains` },
+];
+const startersPending = () => STARTERS.some(s => { const d = decks.find(x => x.starter === s.key); return !d || (s.v && (d.starterV || 1) < s.v); });
+async function installStarters(force) {
+  const done = [];
+  for (const s of STARTERS) {
+    let d = decks.find(x => x.starter === s.key);
+    if (d && !force) {
+      if (s.v && (d.starterV || 1) < s.v) {                 // an older copy: new name and commanders, same cards
+        if ((s.was || []).includes(d.name)) d.name = s.name;
+        for (const e of d.cards) { const c = Cards.byId.get(e.id); if (c && (s.cmdrs || []).includes(c.name)) e.cmdr = true; }
+        d.starterV = s.v; saveDecks();
+        done.push(`${s.name}: renamed, commanders set to ${(s.cmdrs || []).join(' and ')}`);
+      }
+      continue;
+    }
+    if (!d) { d = newDeck(s.name, s.format); d.starter = s.key; }
+    else if ((s.was || []).includes(d.name)) d.name = s.name;
+    if (s.v) d.starterV = s.v;
+    const r = await importInto(d, true, s.list);
+    if (r) done.push(`${s.name}: ${r.added} cards` + (r.missing.length ? ` (not found: ${r.missing.join(', ')})` : ''));
+  }
+  if (done.length) { toast('Built-in decks loaded', 2500); setStatus(done.join('\n')); }
+  return done;
+}
+$('#deckList').onclick = e => { const it = e.target.closest('.ditem'); if (!it) return; curDeck = decks.find(d => d.id === it.dataset.id); renderDecks(); renderAddTo(); $('#addTo').value = curDeck.id; };
+$('#reStarters').onclick = async () => { await installStarters(true); renderDecks(); };
+$('#newDeck').onclick = async () => { const n = await askText('Deck name', 'New deck'); if (!n) return; curDeck = newDeck(n); renderDecks(); renderAddTo(); $('#addTo').value = curDeck.id; };
+$('#deckMain').addEventListener('click', async e => {
+  const d = curDeck; if (!d) return;
+  const t = e.target;
+  if (t.id === 'doImport') return importInto(d, false);
+  if (t.id === 'doReplace') { if (await confirmBox(`Replace every card in "${d.name}" with this list?`)) importInto(d, true); return; }
+  if (t.id === 'delDeck') { if (await confirmBox(`Delete deck "${d.name}"?`)) { decks = decks.filter(x => x !== d); curDeck = decks[0] || null; saveDecks(); renderDecks(); renderAddTo(); } return; }
+  if (t.id === 'dupDeck') { const c = newDeck(d.name + ' (copy)', d.format); c.cards = d.cards.map(x => ({ ...x })); saveDecks(); curDeck = c; renderDecks(); renderAddTo(); return; }
+  if (t.id === 'copyExport') { try { await navigator.clipboard.writeText($('#dExport').value); toast('Copied'); } catch { $('#dExport').select(); toast('Press Ctrl+C to copy'); } return; }
+  if (t.id === 'saveDeckFile') { const blob = exportDeck(d); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([blob], { type: 'text/plain' })); a.download = d.name.replace(/[^\w -]+/g, '') + '.txt'; a.click(); return; }
+  const line = t.closest('.dline'); if (!line) return;
+  const ent = d.cards.find(x => x.id === line.dataset.id); if (!ent) return;
+  if (t.dataset.d) { ent.n += +t.dataset.d; if (ent.n <= 0) d.cards = d.cards.filter(x => x !== ent); }
+  else if ('cm' in t.dataset) ent.cmdr = !ent.cmdr;
+  else return;
+  saveDecks(); renderDecks(); renderAddTo();
+});
+$('#deckMain').addEventListener('change', e => {
+  if (!curDeck) return;
+  if (e.target.id === 'dName') { curDeck.name = e.target.value.trim() || 'Untitled'; saveDecks(); renderDecks(); renderAddTo(); }
+  if (e.target.id === 'dFormat') { curDeck.format = e.target.value; saveDecks(); renderDecks(); }
+});
+
+/* ---------- Custom cards ---------- */
+function readImage(file, maxW = 488) {
+  return new Promise((res, rej) => {
+    const fr = new FileReader();
+    fr.onload = () => {
+      const im = new Image();
+      im.onload = () => {
+        const s = Math.min(1, maxW / im.width);
+        const cv = document.createElement('canvas'); cv.width = Math.round(im.width * s); cv.height = Math.round(im.height * s);
+        cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height);
+        res(cv.toDataURL('image/jpeg', 0.88));
+      };
+      im.onerror = rej; im.src = fr.result;
+    };
+    fr.onerror = rej; fr.readAsDataURL(file);
+  });
+}
+function editCustom(c) {
+  c = c || { id: 'custom-' + uidGen(), custom: true, name: '', mana: '', type: '', text: '', pt: '', loy: '', img: '', sm: '', art: '', back: '' };
+  overlay(`<b>${c.name ? 'Edit' : 'New'} custom card</b>
+    <div class="form">
+      <label>Name</label><input id="cName" value="${esc(c.name)}">
+      <label>Mana cost</label><input id="cMana" value="${esc(c.mana)}" placeholder="{2}{U}{B}">
+      <label>Type line</label><input id="cType" value="${esc(c.type)}" placeholder="Legendary Creature — Cat Wizard">
+      <label>Rules text</label><textarea id="cText">${esc(c.text)}</textarea>
+      <label>Power/Toughness</label><input id="cPT" value="${esc(c.pt)}" placeholder="3/3">
+      <label>Loyalty</label><input id="cLoy" value="${esc(c.loy)}" placeholder="for planeswalkers">
+      <label>Picture</label><input type="file" id="cImg" accept="image/*">
+      <label>Picture is</label><select id="cKind"><option value="art" ${!c.img ? 'selected' : ''}>Art only (frame drawn for you)</option><option value="card" ${c.img ? 'selected' : ''}>The whole card</option></select>
+    </div>
+    <div class="row">${c.name ? '<button id="cDel" class="danger">Delete</button>' : ''}<button id="cNo">Cancel</button><button id="cOk" class="primary">Save</button></div>`);
+  $('#cNo').onclick = closeOverlay;
+  if ($('#cDel')) $('#cDel').onclick = () => { Cards.byId.delete(c.id); DB.delCard(c.id); closeOverlay(); renderDecks(); };
+  $('#cOk').onclick = async () => {
+    const name = $('#cName').value.trim(); if (!name) { toast('Give it a name'); return; }
+    Object.assign(c, { name, mana: $('#cMana').value.trim(), type: $('#cType').value.trim(), text: $('#cText').value, pt: $('#cPT').value.trim(), loy: $('#cLoy').value.trim() });
+    const f = $('#cImg').files[0], kind = $('#cKind').value;
+    if (f) {
+      const url = await readImage(f);
+      if (kind === 'card') { c.img = c.sm = url; c.art = ''; } else { c.art = url; c.img = c.sm = ''; }
+    } else if (kind === 'art' && c.img) { c.art = c.art || c.img; c.img = c.sm = ''; }
+    cacheCards([c]); closeOverlay(); renderDecks(); toast('Saved ' + name);
+  };
+}
+$('#newCustom').onclick = () => editCustom(null);
+$('#customList').onclick = e => {
+  const a = e.target.dataset.cadd, ed = e.target.dataset.cedit;
+  if (ed) editCustom(Cards.byId.get(ed));
+  if (a) { if (!curDeck) { toast('Open a deck first'); return; } deckAdd(curDeck, Cards.byId.get(a)); renderDecks(); renderAddTo(); toast('Added to ' + curDeck.name); }
+};
+$('#saveCustoms').onclick = () => {
+  const out = Cards.customs().map(c => ({ name: c.name, mana: c.mana, type: c.type, text: c.text, pt: c.pt, loyalty: c.loy, image: c.img || c.art || '', imageKind: c.img ? 'card' : 'art' }));
+  download('custom-cards.json', JSON.stringify(out, null, 2));
+};
+$('#cardFile').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try {
+    let arr = JSON.parse(await f.text()); if (!Array.isArray(arr)) arr = [arr];
+    const cs = arr.filter(x => x && x.name).map(x => {
+      const ex = Cards.customs().find(c => c.name.toLowerCase() === String(x.name).toLowerCase());
+      const kindCard = (x.imageKind || 'art') === 'card';
+      return { id: ex ? ex.id : 'custom-' + uidGen(), custom: true, name: x.name, mana: x.mana || x.mana_cost || '', type: x.type || x.type_line || '', text: x.text || x.oracle_text || '', pt: x.pt || (x.power != null ? x.power + '/' + x.toughness : ''), loy: x.loyalty || '', img: kindCard ? x.image || '' : '', sm: kindCard ? x.image || '' : '', art: kindCard ? '' : x.image || '', back: '' };
+    });
+    cacheCards(cs); renderDecks(); toast(`Loaded ${cs.length} custom cards`);
+  } catch (err) { toast('That file is not a valid card file'); }
+  e.target.value = '';
+};
+
+/* ====================== PLAY ====================== */
+let G = null, savedGame = null, U = 1;
+const ZLABEL = { library: 'Library', hand: 'Hand', battlefield: 'Battlefield', graveyard: 'Graveyard', exile: 'Exile', command: 'Command', stack: 'Stack' };
+const PUBLIC = new Set(['battlefield', 'graveyard', 'exile', 'command', 'stack']);
+let saveT = null;
+function saveGame() { clearTimeout(saveT); saveT = setTimeout(() => DB.set('game', G).catch(e => console.warn(e)), 400); }
+function log(msg, cls = '') { if (!G) return; G.log.push({ msg, cls }); if (G.log.length > 400) G.log.shift(); }
+function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function inst(card, owner, token = false) { return { uid: U++, card, owner, tapped: false, counters: {}, faceDown: false, flipped: false, token, sick: token }; }
+function findInst(uid) {
+  for (let p = 0; p < G.players.length; p++) for (const z in G.players[p].z) {
+    const i = G.players[p].z[z].findIndex(x => x.uid === uid);
+    if (i >= 0) return { p, zone: z, i, x: G.players[p].z[z][i] };
+  }
+  return null;
+}
+function findCardObj(id) { for (const pl of G.players) for (const z in pl.z) for (const x of pl.z[z]) if (x.card.id === id) return x.card; return null; }
+function draw(p, n = 1) {
+  const pl = G.players[p]; let k = 0;
+  for (; k < n && pl.z.library.length; k++) pl.z.hand.push(pl.z.library.shift());
+  if (k) log(`${pl.name} draws ${k}`);
+  if (k < n) { log(`${pl.name} tried to draw from an empty library!`, 't'); if (G.rules) pl.drewEmpty = true; }
+}
+function cname(x, from, to) { return (PUBLIC.has(from) || PUBLIC.has(to)) && !x.faceDown ? x.card.name : 'a card'; }
+function moveInst(uid, toP, toZone, pos = 'top') {
+  const f = findInst(uid); if (!f) return;
+  const { p: fromP, zone: fromZone, i, x } = f;
+  if (toZone !== 'battlefield') toP = x.owner;          // cards only go to their owner's hand/library/graveyard/exile
+  if (fromP === toP && fromZone === toZone && toZone !== 'library') return;
+  G.players[fromP].z[fromZone].splice(i, 1);
+  if (fromZone === 'battlefield') leaveBattlefield(x, toZone === 'battlefield');
+  if (G.stk) G.stk = G.stk.filter(u => u !== uid);
+  if (toZone !== 'stack') delete x.paid;
+  const who = G.players[toP].name;
+  if (x.token && toZone !== 'battlefield') { log(`${x.card.name} token is gone`); return render(); }
+  if (toZone !== 'battlefield') { x.tapped = false; x.counters = {}; x.faceDown = false; x.flipped = false; }
+  else if (fromZone !== 'battlefield' && x.card.loy && !isNaN(+x.card.loy)) x.counters = { loyalty: +x.card.loy };
+  const dest = G.players[toP].z[toZone];
+  if (toZone === 'library' && pos === 'top') dest.unshift(x); else dest.push(x);
+  const nm = cname(x, fromZone, toZone);
+  log(fromP !== toP && toZone === 'battlefield' && fromZone === 'battlefield'
+    ? `${who} gains control of ${nm}`
+    : `${G.players[fromP].name}: ${nm} ${ZLABEL[fromZone]} → ${ZLABEL[toZone]}${toZone === 'library' ? ' (' + pos + ')' : ''}`);
+  if (toZone === 'stack') (G.stk = G.stk || []).push(uid);
+  if (toZone === 'battlefield' && fromZone !== 'battlefield') { x.sick = true; if (G.rules) enterBattlefield(x); }
+  render();
+}
+
+/* ---------- Setup ---------- */
+function renderSetup() {
+  $('#table').style.display = 'none'; const s = $('#setup'); s.style.display = 'flex';
+  const n = +(s.dataset.n || 3);
+  const prev = $$('.seat', s).map(x => ({ name: $('input', x).value, deck: $('select.deck', x).value, kind: $('select.kind', x).value }));
+  const opts = decks.map(d => `<option value="${d.id}">${esc(d.name)} (${deckCount(d)})</option>`).join('');
+  s.innerHTML = `<h2>New game</h2>
+    <label>Players <select id="np">${[1, 2, 3, 4, 5, 6, 7, 8].map(k => `<option ${k === n ? 'selected' : ''}>${k}</option>`).join('')}</select></label>
+    <div id="seats" style="display:flex;flex-direction:column;gap:6px">${Array.from({ length: n }, (_, i) =>
+      `<div class="seat"><input value="${esc(prev[i] ? prev[i].name : i ? 'Bot ' + i : 'Player 1')}"><select class="deck">${opts}</select>` +
+      `<select class="kind" style="flex:none" title="A bot plays this seat by itself">${['human', 'bot'].map(k => `<option value="${k}" ${(prev[i] ? prev[i].kind : i ? 'bot' : 'human') === k ? 'selected' : ''}>${k === 'bot' ? 'Bot' : 'Human'}</option>`).join('')}</select></div>`).join('')}</div>
+    <div class="row"><label>Starting life <input id="startLife" type="number" value="40" style="width:70px"></label>
+    <label><input type="checkbox" id="hideHands" ${n > 1 ? 'checked' : ''}> Hide hands when the turn passes (one shared screen)</label></div>
+    <div class="row"><button class="primary" id="startGame">Start game</button>${savedGame ? '<button id="resume">Resume last game</button>' : ''}</div>
+    <p class="dim" style="margin:0">The rules engine runs the turn for you: double-click a card in hand to play it (lands are tapped to pay for it), spells go on the stack, and combat works out flying, first strike, trample, deathtouch, lifelink and the rest from each card's Oracle text. Spells must be paid for: a tapped land stays tapped until your next turn, and you only control your own seat. Simple triggers happen by themselves; anything else a spell does is up to you, using the right-click menu (every by-hand change is written in the log). The "Rules engine" switch at the table turns it all off. Right-click any card for its Gatherer rulings.</p>
+    <hr style="border:none;border-top:1px solid var(--line);width:100%">
+    <h2>Play online with friends</h2>
+    <p class="dim" style="margin:0">Make a room, send the link, and each friend plays from their own computer with their own deck. Everyone only sees their own hand.</p>
+    <div class="row"><label>Your name <input id="onName" value="${esc(myName())}" style="width:150px"></label>
+      <label>Your deck <select id="onDeck">${opts}</select></label></div>
+    <div class="row"><button class="primary" id="onCreate">Create room</button>
+      <span class="dim">or open a friend's room link to join</span></div>`;
+  $('#onCreate').onclick = () => netCreate();
+  $$('.seat select.deck', s).forEach((sel, i) => { if (prev[i] && decks.some(d => d.id === prev[i].deck)) sel.value = prev[i].deck; else if (decks[i]) sel.value = decks[i].id; });
+  const setLife = () => { const anyC = $$('.seat select.deck', s).some(sel => { const d = decks.find(x => x.id === sel.value); return d && d.format === 'commander'; }); $('#startLife').value = anyC ? 40 : 20; };
+  setLife();
+  $$('.seat select.deck', s).forEach(sel => sel.onchange = setLife);
+  $('#np').onchange = e => { s.dataset.n = e.target.value; renderSetup(); };
+  $('#startGame').onclick = startGame;
+  if ($('#resume')) $('#resume').onclick = () => { G = savedGame; U = 1 + Math.max(0, ...G.players.flatMap(p => Object.values(p.z).flat().map(x => x.uid))); render(); };
+}
+// A deck as card objects + counts (what an online seat sends to the room)
+const deckEntries = d => d.cards.map(e => ({ card: Cards.byId.get(e.id), n: e.n, cmdr: !!e.cmdr })).filter(x => x.card);
+function startGame() {
+  if (!decks.length) { toast('Build a deck first (Decks tab)'); return; }
+  const seats = $$('#seats .seat').map(x => ({ name: $('input', x).value.trim() || 'Player', bot: $('select.kind', x).value === 'bot', entries: deckEntries(decks.find(d => d.id === $('select.deck', x).value)) }));
+  G = buildGame(seats, +$('#startLife').value || 20, $('#hideHands').checked);
+  render();
+}
+function buildGame(seats, life, hideHands) {
+  U = 1;
+  const g = { players: [], active: 0, turn: 1, log: [], viewHand: 0, revealed: true, hideHands, rules: true, phase: 'main1', stk: [] };
+  G = g;
+  seats.forEach((st, p) => {
+    const pl = { name: st.name, life, poison: 0, z: { library: [], hand: [], battlefield: [], graveyard: [], exile: [], command: [], stack: [] } };
+    if (st.cid) pl.cid = st.cid;
+    if (st.bot) pl.bot = true;
+    for (const e of st.entries) {
+      for (let k = 0; k < e.n; k++) { const x = inst(e.card, p); if (e.cmdr) x.cmdr = true; (e.cmdr ? pl.z.command : pl.z.library).push(x); }
+    }
+    shuffle(pl.z.library);
+    g.players.push(pl);
+  });
+  log('Game start', 't');
+  g.players.forEach((_, p) => draw(p, 7));
+  log(`— Turn 1: ${g.players[0].name} —`, 't');
+  const humans = g.players.map((pl, i) => pl.bot ? -1 : i).filter(i => i >= 0);
+  g.viewHand = humans.length ? humans[0] : 0;
+  g.revealed = !hideHands || humans.length === 1;      // one person at the screen: nothing to hide from
+  return g;
+}
+
+/* ---------- Table render ---------- */
+function ciHTML(x, hidden = false, bp = -1) {
+  const c = x.card, back = x.faceDown || hidden;
+  let cls = '', badges = '';
+  if (bp >= 0 && G.rules && !back) {          // on the battlefield with the rules engine on
+    if (isCreature(x)) {
+      const [a, b] = pt(x, bp), k = kws(x, bp), base = String(c.pt || '').split('/').map(v => parseInt(v, 10) || 0);
+      badges += `<div class="ptb ${x.dmg ? 'hurt' : (a !== base[0] || b !== (base[1] || 0)) ? 'up' : ''}" title="${esc([...k].join(', ') || 'no keywords')}">${a}/${b}${x.dmg ? ' −' + x.dmg : ''}</div>`;
+      if (x.sick && !k.has('haste')) cls += ' sick';
+    }
+    if (x.atkP != null) cls += ' atking';
+    if (x.blk != null) { const a = findInst(x.blk); if (a) badges += `<div class="atkb blk" title="Blocking ${esc(a.x.card.name)}">🛡 ${esc(a.x.card.name)}</div>`; }
+    if (x.att != null) { const h = findInst(x.att); if (h) badges += `<div class="atkb att" title="Attached to ${esc(h.x.card.name)}">↪ ${esc(h.x.card.name)}</div>`; }
+    if (x.uid === selBlk) cls += ' sel';
+  }
+  const ctr = Object.entries(x.counters || {}).filter(([, v]) => v).map(([k, v]) => `<span class="ctr">${k === 'loyalty' ? '◆' + v : k === '+1/+1' ? '+' + v + '/+' + v : k === '-1/-1' ? '−' + v + '/−' + v : esc(k) + ' ' + v}</span>`).join('');
+  return `<div class="ci ${x.tapped ? 'tapped' : ''} ${x.token ? 'token' : ''}${cls}" draggable="true" data-uid="${x.uid}" ${back ? '' : `data-prev="${c.id}" ${x.flipped ? 'data-pb="1"' : ''}`}>` +
+    (back ? '<div class="cback"></div>' : faceHTML(c, false, x.flipped && !!c.back)) + (ctr ? `<div class="ctrs">${ctr}</div>` : '') + badges +
+    (x.atk ? `<div class="atkb" title="Attacking ${esc(x.atk)}">⚔ ${esc(x.atk)}</div>` : '') + `</div>`;
+}
+function pileHTML(pl, zone) {
+  const z = pl.z[zone];
+  let inner = '';
+  if (zone === 'library') inner = z.length ? '<div class="ci" style="cursor:pointer"><div class="cback"></div></div>' : '';
+  else if (zone === 'command') inner = `<div class="stack">${z.map(x => ciHTML(x)).join('')}</div>`;
+  else if (z.length) inner = ciHTML(z[z.length - 1]);
+  return `<div class="pile drop" data-zone="${zone}" data-act="view"><div class="pl">${ZLABEL[zone]} (${z.length})</div>${inner}</div>`;
+}
+function render() {
+  if (!G) return NET ? renderLobby() : renderSetup();
+  if (G.online) { const me = NET ? NET.me : -1; G.viewHand = me >= 0 ? me : 0; G.revealed = me >= 0; }
+  for (const pl of G.players) if (!pl.z.stack) pl.z.stack = [];      // games saved before the stack existed
+  if (G.rules) checkState();
+  $('#setup').style.display = 'none'; $('#table').style.display = 'flex';
+  const boardHTML = (pl, i) => {
+    const bf = pl.z.battlefield;
+    const lands = bf.filter(x => !x.faceDown && /\bLand\b/.test(x.card.type.split(' // ')[0]) && !/Creature/.test(x.card.type));
+    const other = bf.filter(x => !lands.includes(x));
+    return `<div class="pboard ${i === G.active ? 'active' : ''}" data-p="${i}">
+      <div class="phead"><b>${esc(pl.name)}</b>${i === G.active ? '<span class="tag">TURN</span>' : ''}${pl.bot ? '<span class="tag" style="background:var(--accent)">BOT</span>' : ''}${pl.lost ? '<span class="tag" style="background:var(--red);color:#fff">OUT</span>' : ''}
+        ${G.rules ? poolHTML(pl) : ''}
+        <span class="life ${pl.life <= 5 ? 'low' : ''}" title="Shift-click for ±5"><button data-act="life" data-d="-1">−</button><span class="lv">${pl.life}</span><button data-act="life" data-d="1">+</button></span>
+        <span class="poison" title="Poison counters">☠<button data-act="poison" data-d="-1">−</button>${pl.poison}<button data-act="poison" data-d="1">+</button></span>
+        <span class="cnt drop" data-zone="hand" title="Drop here to put into this player's hand">Hand ${pl.z.hand.length}</span>
+        <button data-act="draw">Draw</button><button data-act="untap">Untap all</button><button data-act="shuffle">Shuffle</button>
+        <button data-act="mull">Mulligan</button><button data-act="viewlib">Search library</button><button data-act="look">Top N…</button>
+        <button data-act="seehand">Hand</button>
+        ${cmdDmgHTML(pl)}
+      </div>
+      <div class="pbody">
+        <div class="bf drop" data-zone="battlefield"><div class="bfrow">${other.map(x => ciHTML(x, false, i)).join('')}</div><div class="bfrow land">${lands.map(x => ciHTML(x, false, i)).join('')}</div></div>
+        <div class="piles">${pileHTML(pl, 'library')}${pileHTML(pl, 'graveyard')}${pileHTML(pl, 'exile')}${pileHTML(pl, 'command')}</div>
+      </div></div>`;
+  };
+  const tv = $('#tableView').checked && G.players.length >= 2;
+  $('#boards').classList.toggle('tv', tv);
+  if (tv) {                                   // the shared table, with one player's full board beside it
+    const f = focusP == null ? G.viewHand : focusP;
+    $('#boards').innerHTML = stageHTML(f) + (G.players[f] ? boardHTML(G.players[f], f) : '');
+  } else $('#boards').innerHTML = G.players.map(boardHTML).join('');
+  const hp = G.players[G.viewHand];
+  if (G.online) {
+    const me = NET ? NET.me : -1;
+    $('#handbar').innerHTML = me >= 0
+      ? `<div class="hinfo" data-p="${me}"><b style="font-family:Georgia,serif">Your hand (${hp.z.hand.length})</b><span class="dim" style="font-size:12px">Room ${esc(NET.room)} · ${G.active === me ? '<span style="color:var(--gold)">your turn</span>' : esc(G.players[G.active].name) + "'s turn"}</span>
+          <span class="dim" style="font-size:11px">${netStatus()}</span></div><div class="hand drop" data-zone="hand" data-p="${me}">${hp.z.hand.map(x => ciHTML(x)).join('')}</div>`
+      : `<div class="hinfo"><b>Watching room ${esc(NET ? NET.room : '')}</b><span class="dim" style="font-size:11px">${netStatus()}</span></div><div class="hand dim" style="align-items:center">You're watching this game. Hands are hidden.</div>`;
+  } else
+  $('#handbar').innerHTML = `<div class="hinfo" data-p="${G.viewHand}"><b style="font-family:Georgia,serif">${esc(hp.name)}'s hand (${hp.z.hand.length})</b>
+      ${G.revealed ? '<button data-act="hide">Hide hand</button>' : ''}
+      <div class="row">${G.players.map((p, i) => i === G.viewHand ? '' : `<button data-act="viewhand" data-i="${i}">${esc(p.name)}</button>`).join('')}</div></div>` +
+    (G.revealed
+      ? `<div class="hand drop" data-zone="hand" data-p="${G.viewHand}">${hp.z.hand.map(x => ciHTML(x)).join('')}</div>`
+      : `<div class="hand" data-p="${G.viewHand}" style="align-items:center"><button class="primary" data-act="reveal">Show ${esc(hp.name)}'s hand</button><span class="dim" style="margin-left:10px">(${esc(hp.name)} only — others look away)</span></div>`);
+  $('#turnInfo').textContent = `Turn ${G.turn} · ${G.players[G.active].name}`;
+  renderRulesUI();
+  $('#log').innerHTML = G.log.slice(-200).map(l => `<div class="${l.cls}">${esc(l.msg)}</div>`).join('');
+  $('#log').scrollTop = 1e9;
+  if (G.view) renderViewer();
+  if (G.online) netChanged(); else saveGame();
+}
+function renderPlay() { render(); }
+
+/* ---------- Table view ----------
+   One background per player count (battlefields/ folder). Numbers are in the picture's own
+   1920x1080 units, measured from the artwork: cx,cy = middle of the table, A = middle to an
+   edge, B = edge length, hub = centre emblem radius, lr/ld = life circle radius and distance
+   from the middle, d1/h1 and d2/h2 = distance and half-width of the inner and outer ends of
+   each player's battlefield outline. */
+const BF = {
+  3: { f: 'triangle-3p', cx: 960, cy: 713.3, A: 346.7, B: 1200.8, hub: 111, lr: 62, ld: 308.6, d1: 104, h1: 137, d2: 298, h2: 454 },
+  4: { f: 'square-4p', cx: 960, cy: 540, A: 520, B: 1040, hub: 118, lr: 62, ld: 462.8, d1: 156, h1: 118.6, d2: 447.2, h2: 393.5 },
+  5: { f: 'pentagon-5p', cx: 960, cy: 594.9, A: 465.1, B: 675.8, hub: 92, lr: 51, ld: 413.9, d1: 139.5, h1: 77.1, d2: 400, h2: 255.7 },
+  6: { f: 'hexagon-6p', cx: 960, cy: 540, A: 520, B: 600.4, hub: 96, lr: 45, ld: 462.8, d1: 156, h1: 68.5, d2: 447.2, h2: 227.2 },
+  7: { f: 'heptagon-7p', cx: 960, cy: 567.1, A: 492.9, B: 474.8, hub: 88, lr: 36, ld: 438.7, d1: 147.9, h1: 54.1, d2: 423.9, h2: 179.6 },
+  8: { f: 'octagon-8p', cx: 960, cy: 540, A: 520, B: 430.8, hub: 90, lr: 32, ld: 462.8, d1: 156, h1: 49.1, d2: 447.2, h2: 163 },
+};
+let focusP = null;                 // whose full board shows beside the table (null = your own, -1 = none)
+const UU = v => `calc(${(+v).toFixed(1)}*var(--u))`;
+// Largest card width that lets n cards fit a W x H box (cards are 1.4 tall; a little slack for tapped ones)
+function fitCw(n, W, H) {
+  let best = 0;
+  for (let rows = 1; rows <= 6; rows++) best = Math.max(best, Math.min(W / (Math.ceil(n / rows) * 1.2), H / (rows * 1.5)));
+  return Math.min(best, 110);
+}
+function stageHTML(focus) {
+  const N = G.players.length, a = BF[N === 2 ? 4 : Math.min(N, 8)] || BF[8], base = G.viewHand || 0;   // two players sit opposite each other at the square table
+  const hw = d => a.h1 + (a.h2 - a.h1) * (d - a.d1) / (a.d2 - a.d1);          // half-width of the outline at distance d
+  const dOut = Math.min(a.d2, a.ld - a.lr - 26), D = dOut - a.d1, dIn = a.d1 + .1 * D, dMid = a.d1 + .6 * D;
+  const sw = a.lr * .95, sh = a.lr * 1.3, sx = a.lr * 2.1, sy = a.ld + a.lr * .17;
+  const box = (cards, i, x, W, y0, H) =>
+    `<div class="wband drop" data-zone="battlefield" style="left:${UU(x)};top:${UU(y0)};width:${UU(W)};height:${UU(H)};--cw:${UU(fitCw(cards.length || 1, W, H))}">${cards.map(c => ciHTML(c, false, i)).join('')}</div>`;
+  const band = (cards, i, y0, y1) => { const W = 2 * hw(y0) * .96; return box(cards, i, -W / 2, W, y0, y1 - y0); };
+  // Wide tables (3 and 4 players) have room either side of the life circle: lands go there, everything else gets the middle
+  const pockX = sx + sw / 2 + 10, pockW = hw(dOut) * .97 - pockX, pockH = a.d2 - dOut, pockets = pockW >= 120 && pockH >= 60;
+  const wedges = G.players.map((pl, i) => {
+    const rot = ((i - base + N) % N) * 360 / N;                             // you sit at the bottom; turn order goes clockwise
+    const bf = pl.z.battlefield, gy = pl.z.graveyard;
+    const lands = bf.filter(x => !x.faceDown && /\bLand\b/.test(x.card.type.split(' // ')[0]) && !/Creature/.test(x.card.type));
+    const other = bf.filter(x => !lands.includes(x));
+    const slot = (zone, side, inner, n, tip) =>
+      `<div class="wslot drop" data-zone="${zone}" data-act="view" title="${tip}" style="left:${UU(side * sx - sw / 2)};top:${UU(sy - sh / 2)};width:${UU(sw)};height:${UU(sh)};--cw:${UU(sw)}">${inner}<span class="wcount">${n}</span></div>`;
+    return `<div class="wedge ${i === G.active ? 'active' : ''} ${pl.lost ? 'lost' : ''}" data-p="${i}" style="left:${UU(a.cx - 330)};top:${UU(a.cy)};transform:rotate(${rot.toFixed(2)}deg)">
+      <div class="wzone drop" data-zone="battlefield" style="left:${UU(-a.B / 2)};top:0;width:${UU(a.B)};height:${UU(a.A)}"></div>
+      ${pockets
+        ? band(other, i, dIn, dOut) + box(lands.slice(0, Math.ceil(lands.length / 2)), i, -pockX - pockW, pockW, dOut, pockH) + box(lands.slice(Math.ceil(lands.length / 2)), i, pockX, pockW, dOut, pockH)
+        : band(other, i, dIn, dMid) + band(lands, i, dMid, dOut)}
+      ${slot('library', -1, pl.z.library.length ? '<div class="ci" style="cursor:pointer"><div class="cback"></div></div>' : '', pl.z.library.length, `${esc(pl.name)}: library. Click to draw.`)}
+      ${slot('graveyard', 1, gy.length ? ciHTML(gy[gy.length - 1]) : '', gy.length, `${esc(pl.name)}: graveyard. Click to look.`)}
+      <div class="wlife ${i === focus ? 'focus' : ''}" data-act="focus" title="${esc(pl.name)}: click to show or hide the full board" style="left:${UU(-a.lr)};top:${UU(a.ld - a.lr)};width:${UU(2 * a.lr)};height:${UU(2 * a.lr)};font-size:${UU(a.lr * .8)}"><div style="transform:rotate(${(-rot).toFixed(2)}deg)">${pl.life}${pl.poison ? `<small>☠${pl.poison}</small>` : ''}</div></div>
+      <div class="wname" style="left:0;top:${UU(a.ld)}"><span style="transform:rotate(${(-rot).toFixed(2)}deg) translate(-50%,calc(-50% ${Math.cos(rot * Math.PI / 180) < -.5 ? '+' : '-'} ${UU(a.lr + 12)}))">${esc(pl.name)}${pl.bot ? ' 🤖' : ''} · ✋${pl.z.hand.length}${G.rules ? ' · ⛰' + manaReady(i).join('/') : ''}</span></div>
+    </div>`;
+  }).join('');
+  const ph = G.rules ? (PHASES.find(p => p[0] === phase()) || [])[1] || '' : '';
+  return `<div id="stageWrap"><div id="stage" style="background-image:url('battlefields/${a.f}.jpg')">${wedges}
+    <div class="whub" style="left:${UU(a.cx - 330)};top:${UU(a.cy)};font-size:${UU(a.hub * .26)}">Turn ${G.turn}<br><span style="font-size:80%">${esc(ph)}</span></div></div></div>`;
+}
+$('#tableView').onchange = e => { try { localStorage.setItem('at-tv', e.target.checked ? '1' : '0'); } catch { } if (G) render(); };
+try { if (localStorage.getItem('at-tv') === '0') $('#tableView').checked = false; } catch { }
+
+/* ---------- Zone viewer ---------- */
+function openViewer(p, zone, limit) { G.view = { p, zone, limit }; $('#viewer').style.display = 'flex'; renderViewer(); }
+function closeViewer() { if (G) G.view = null; $('#viewer').style.display = 'none'; }
+function renderViewer() {
+  const v = G.view, pl = G.players[v.p]; if (!pl) return closeViewer();
+  let cards = pl.z[v.zone];
+  if (v.zone === 'library' && v.limit) cards = cards.slice(0, v.limit);
+  if (v.zone === 'hand' && !(G.revealed && G.viewHand === v.p)) cards = [];
+  if (G.online && (v.zone === 'hand' || v.zone === 'library') && v.p !== NET.me) cards = [];   // other players' hidden cards
+  $('#vTitle').textContent = `${pl.name} — ${ZLABEL[v.zone]}${v.limit ? ' (top ' + v.limit + ')' : ''} · ${pl.z[v.zone].length} cards`;
+  $('#vBtns').innerHTML = v.zone === 'library' ? `<button id="vShuf">Shuffle &amp; close</button>` : '';
+  $('#vBody').innerHTML = cards.map(x => ciHTML(x)).join('') || '<span class="dim">Empty.</span>';
+  if ($('#vShuf')) $('#vShuf').onclick = () => { shuffle(pl.z.library); log(`${pl.name} shuffles`); closeViewer(); render(); };
+}
+$('#vClose').onclick = closeViewer;
+
+/* ---------- Actions ---------- */
+/* ---------- Whose cards are whose ----------
+   Online you control only your own seat. On one shared screen you control the human seats, never a bot's. */
+const canControl = p => !!G && !!G.players[p] && (G.online ? !!NET && NET.me === p : !G.players[p].bot);
+// The seat that table-wide buttons (tokens, dice, effects) act for
+const actor = () => G.online ? (NET ? NET.me : -1) : (G.players[G.active] && !G.players[G.active].bot ? G.active : G.viewHand);
+const isHost = () => !!(G && G.online && NET && NET.data && NET.data.lobby && NET.data.lobby.host === NET.cid);
+function notYours(p) { toast(`That belongs to ${G.players[p] ? G.players[p].name : 'another player'}. You can only play your own cards.`, 2400); }
+const OWN_ONLY = new Set(['life', 'poison', 'draw', 'untap', 'shuffle', 'mull', 'viewlib', 'look', 'pool']);
+async function doAct(act, p, el, ev) {
+  if (G) {
+    if (OWN_ONLY.has(act) && !canControl(p)) return notYours(p);
+    if (act === 'view' && el.dataset.zone === 'library' && !canControl(p)) return notYours(p);
+    if (act === 'seehand' && !canControl(p)) return notYours(p);
+    if (act === 'viewhand' && !canControl(+el.dataset.i)) return notYours(+el.dataset.i);
+    if (act === 'nextphase' || act === 'endturn' || act === 'endcombat') {
+      const ap = G.players[G.active];
+      const mine = canControl(G.active) || (!G.rules && ap.bot && actor() >= 0)
+        || (act === 'nextphase' && G.rules && phase() === 'block' && attackers().some(a => canControl(a.x.atkP)));   // defenders finish their own blocks
+      if (!mine) {
+        if (!(isHost() && !ap.bot && act !== 'endcombat' && await confirmBox(`It is ${ap.name}'s turn. As host, move it along for them? Only do this if they are away.`))) return toast(`It is ${ap.name}'s turn`, 2000);
+      }
+    }
+    if (act === 'resolve') {
+      const s = stackItems(), top = s[s.length - 1];
+      if (top && !canControl(top.p)) return toast(`${G.players[top.p].name} resolves their own spell`, 2200);
+    }
+    if (['token', 'players', 'd20', 'd6', 'coin', 'counter'].includes(act) && actor() < 0) return toast("You're watching this game");
+  }
+  const pl = G && G.players[p];
+  switch (act) {
+    case 'life': { const d = +el.dataset.d * (ev.shiftKey ? 5 : 1); pl.life += d; log(`${pl.name} life ${d > 0 ? '+' : ''}${d} → ${pl.life}`); break; }
+    case 'poison': pl.poison = Math.max(0, pl.poison + +el.dataset.d); log(`${pl.name} poison → ${pl.poison}`); break;
+    case 'draw': draw(p, 1); break;
+    case 'untap':
+      if (G.rules && $('#autoUD').checked) return toast('Your permanents untap by themselves at the start of your turn', 3000);
+      pl.z.battlefield.forEach(x => x.tapped = false); log(`${pl.name} untaps everything by hand`, 't'); break;
+    case 'shuffle': shuffle(pl.z.library); log(`${pl.name} shuffles`); break;
+    case 'mull': {
+      pl.mulls = (pl.mulls || 0) + 1;
+      pl.z.library.push(...pl.z.hand.splice(0)); shuffle(pl.z.library); draw(p, 7);
+      log(`${pl.name} mulligans: put ${pl.mulls} card${pl.mulls > 1 ? 's' : ''} on the bottom (right-click → Library bottom)`, 't');
+      G.viewHand = p; break;
+    }
+    case 'viewlib': log(`${pl.name} searches their library`); openViewer(p, 'library'); break;
+    case 'look': { const n = parseInt(await askText('Look at how many cards from the top?', '3'), 10); if (n > 0) { log(`${pl.name} looks at the top ${n}`); openViewer(p, 'library', n); } break; }
+    case 'view': { const z = el.dataset.zone; if (z === 'library') { draw(p, 1); } else openViewer(p, z); break; }
+    case 'seehand': G.viewHand = p; G.revealed = !G.hideHands; break;
+    case 'viewhand': G.viewHand = +el.dataset.i; G.revealed = !G.hideHands; break;
+    case 'reveal': G.revealed = true; break;
+    case 'hide': G.revealed = false; break;
+    case 'players': await playersEffect(actor(), `${G.players[actor()].name}'s effect`); break;
+    case 'endcombat': endCombat(); break;
+    case 'focus': { const cur = focusP == null ? G.viewHand : focusP; focusP = cur === p ? -1 : p; break; }   // table view: open or close a player's full board
+    case 'endturn': endTurn(); break;
+    case 'nextphase': nextPhase(); break;
+    case 'atkmenu': atkPick = true; break;
+    case 'atkcancel': atkPick = false; break;
+    case 'atkpick': {
+      atkPick = false; atkTarget = +el.dataset.i;
+      const able = G.players[G.active].z.battlefield.filter(x => canAttackNow(x, G.active));
+      if (able.length === 1) return toggleAttack(able[0], G.active, atkTarget);        // only one creature can attack: send it straight in
+      if (!able.length) toast('None of your creatures can attack right now', 2600);
+      break;
+    }
+    case 'resolve': resolveTop(false); break;
+    case 'counter': resolveTop(true); break;
+    case 'pool': {
+      const v = await askText(`${pl.name}'s mana pool. Type mana to add (GG, WU, CC or a number for colourless). Leave blank to empty it.`, '', 'e.g. RR');
+      if (v === null) return;
+      const me = G.players[p]; if (!me) return;
+      if (!v) me.pool = null;
+      else { const po = poolOf(me); for (const m of v.toUpperCase().match(/\d+|[WUBRGC]/g) || []) { if (/\d/.test(m)) po.C += +m; else po[m]++; } log(`${me.name} adds mana BY HAND: ${v.toUpperCase()}`, 't'); }
+      break;
+    }
+    case 'd20': log(`${G.players[actor()].name} rolls d20: ${1 + Math.floor(Math.random() * 20)}`, 't'); break;
+    case 'd6': log(`${G.players[actor()].name} rolls d6: ${1 + Math.floor(Math.random() * 6)}`, 't'); break;
+    case 'coin': log(`${G.players[actor()].name} flips a coin: ${Math.random() < .5 ? 'Heads' : 'Tails'}`, 't'); break;
+    case 'token': await makeToken(actor()); break;
+    case 'quit':
+      if (G.online) { if (await confirmBox('Leave this online game? You can come back with the room link.')) netLeave(); return; }
+      if (await confirmBox('End this game?')) { G = null; savedGame = null; DB.del('game'); closeViewer(); renderSetup(); } return;
+    default: return;
+  }
+  render();
+}
+/* ====================== Multiplayer mechanics ====================== */
+const opponentsOf = p => G.players.map((_, i) => i).filter(i => i !== p);
+const hasText = (x, re) => !x.faceDown && re.test(x.card.text || '');
+const isCreature = x => { const t = (x.card.type || '').split(' // '); return /\bCreature\b/.test(x.flipped && t[1] ? t[1] : t[0]); };
+// Myriad: the card has it, or its controller has something that grants it (Blade of Selves, etc.)
+const hasMyriad = (x, p) => (hasText(x, /\bMyriad\b/i) && !/has myriad/i.test(x.card.text)) ||
+  G.players[p].z.battlefield.some(y => hasText(y, /(Equipped|Enchanted) creature has myriad|creatures you control have myriad/i));
+
+function cmdDmgHTML(pl) {
+  const ent = Object.entries(pl.cmdDmg || {}).filter(([, v]) => v > 0);
+  return ent.map(([k, v]) => `<span class="cmddmg" title="Commander damage taken">⚔ ${esc(k)} ${v}${v >= 21 ? ' ☠' : ''}</span>`).join('');
+}
+
+function pickPlayer(title, choices, def) {
+  return new Promise(res => {
+    overlay(`<b>${esc(title)}</b><select id="pp">${choices.map(i => `<option value="${i}" ${i === def ? 'selected' : ''}>${esc(G.players[i].name)}</option>`).join('')}</select>
+      <div class="row"><button id="ppNo">Cancel</button><button id="ppOk" class="primary">OK</button></div>`);
+    $('#ppOk').onclick = () => { const v = +$('#pp').value; closeOverlay(); res(v); };
+    $('#ppNo').onclick = () => { closeOverlay(); res(null); };
+  });
+}
+
+// Damage / life loss / life gain to any set of players (each opponent, each other opponent, everyone…)
+function playersEffect(p, source, opts = {}) {
+  return new Promise(res => {
+    const checked = opts.targets || opponentsOf(p);
+    overlay(`<b>${esc(source)}</b>
+      <div class="form"><label>Amount</label><input id="peN" type="number" value="${opts.amount ?? 1}">
+      <label>What</label><select id="peK"><option value="damage">Damage</option><option value="loss">Life loss</option><option value="gain">Life gain</option></select></div>
+      <div class="pick">${G.players.map((pl, i) => `<label><input type="checkbox" value="${i}" ${checked.includes(i) ? 'checked' : ''}> ${esc(pl.name)}${i === p ? ' (you)' : ''}</label>`).join('')}</div>
+      <div class="row"><button data-q="opp">Each opponent</button><button data-q="all">Everyone</button><span style="flex:1"></span><button id="peNo">Cancel</button><button id="peOk" class="primary">Apply</button></div>`);
+    const boxes = $$('.pick input');
+    $$('[data-q]').forEach(b => b.onclick = () => boxes.forEach(cb => cb.checked = b.dataset.q === 'all' || +cb.value !== p));
+    $('#peNo').onclick = () => { closeOverlay(); res(false); };
+    $('#peOk').onclick = () => {
+      const n = parseInt($('#peN').value, 10) || 0, k = $('#peK').value;
+      const who = boxes.filter(cb => cb.checked).map(cb => +cb.value);
+      closeOverlay();
+      if (!n || !who.length) return res(false);
+      for (const i of who) G.players[i].life += k === 'gain' ? n : -n;
+      if (k === 'gain' || k === 'loss') log(`${source}: ${who.map(i => G.players[i].name).join(', ')} ${k === 'gain' ? 'gain' : 'lose'} ${n} life`);
+      else log(`${source} deals ${n} damage to ${who.map(i => G.players[i].name).join(', ')}`);
+      render(); res(true);
+    };
+  });
+}
+
+// Combat damage to a player: handles commander damage and Kediss-style "each other opponent" triggers
+async function combatDamage(x, p) {
+  const opp = opponentsOf(p); if (!opp.length) return toast('No opponents');
+  const target = await pickPlayer(`${x.card.name} deals combat damage to…`, opp, opp[0]);
+  if (target == null) return;
+  const v = await askText(`How much combat damage does ${x.card.name} deal to ${G.players[target].name}?`, String(Math.max(0, pt(x, p)[0])));
+  const n = parseInt(v, 10); if (!n || n < 0) return;
+  hitPlayer(x, p, target, n, kws(x, p));
+  render();
+}
+// Combat damage from creature x (controlled by p) to a player: life or poison, lifelink, commander damage
+function hitPlayer(x, p, target, n, k) {
+  const tp = G.players[target], opp = opponentsOf(p);
+  if (k.has('infect')) { tp.poison += n; log(`${x.card.name} deals ${n} infect damage to ${tp.name} (poison → ${tp.poison})`, 't'); }
+  else { tp.life -= n; log(`${x.card.name} deals ${n} combat damage to ${tp.name} (life → ${tp.life})`, 't'); }
+  if (k.has('toxic')) { const tx = +((x.card.text || '').match(/toxic (\d+)/i) || [])[1] || 1; tp.poison += tx; log(`Toxic: ${tp.name} gets ${tx} poison (→ ${tp.poison})`); }
+  if (k.has('lifelink')) { G.players[p].life += n; log(`Lifelink: ${G.players[p].name} gains ${n} (life → ${G.players[p].life})`); }
+  if (G.rules) fire(x, p, 'hit');
+  if (x.cmdr) {
+    tp.cmdDmg = tp.cmdDmg || {};
+    tp.cmdDmg[x.card.name] = (tp.cmdDmg[x.card.name] || 0) + n;
+    if (tp.cmdDmg[x.card.name] >= 21) log(`${tp.name} has taken ${tp.cmdDmg[x.card.name]} commander damage from ${x.card.name} and loses!`, 't');
+  }
+  // Kediss, Emberclaw Familiar (and similar): commander combat damage to an opponent → that much to each other opponent
+  if (x.cmdr) for (const k of G.players[p].z.battlefield.filter(y => hasText(y, /commander you control deals combat damage to an opponent, it deals that much damage to each other opponent/i))) {
+    const others = opp.filter(i => i !== target);
+    others.forEach(i => G.players[i].life -= n);
+    if (others.length) log(`${k.card.name}: ${x.card.name} deals ${n} damage to each other opponent (${others.map(i => G.players[i].name).join(', ')})`, 't');
+  }
+}
+
+// Myriad (Blade of Selves etc.): attack one player, token copies attack each other opponent
+async function myriadAttack(x, p, def) {
+  const opp = opponentsOf(p).filter(i => !G.players[i].lost); if (!opp.length) return toast('No opponents');
+  if (def == null) def = await pickPlayer(`${x.card.name} attacks… (myriad copies attack everyone else)`, opp, opp[0]);
+  if (def == null) return;
+  const cur = findInst(x.uid); if (!cur || cur.zone !== 'battlefield') return;
+  x = cur.x;
+  if (!(G.rules && kws(x, p).has('vigilance'))) { x.tapped = true; x.atkTapped = true; }
+  x.atk = G.players[def].name; x.atkP = def;
+  const bf = G.players[p].z.battlefield;
+  const made = [];
+  for (const i of opp.filter(i => i !== def)) {
+    const t = inst(x.card, p, true);
+    Object.assign(t, { tapped: true, atk: G.players[i].name, atkP: i, eoc: true, counters: {} });
+    bf.push(t); made.push(G.players[i].name);
+  }
+  log(`${x.card.name} attacks ${G.players[def].name}` + (made.length ? `; myriad creates token copies attacking ${made.join(', ')}` : ''), 't');
+  render();
+}
+
+function endCombat() {
+  let n = 0;
+  for (const pl of G.players) {
+    const before = pl.z.battlefield.length;
+    pl.z.battlefield = pl.z.battlefield.filter(x => !x.eoc);
+    n += before - pl.z.battlefield.length;
+    pl.z.battlefield.forEach(x => { delete x.atk; delete x.atkP; delete x.atkTapped; delete x.blk; });
+  }
+  selBlk = null; atkPick = false; atkTarget = null;
+  if (n) log(`End of combat: ${n} myriad token${n > 1 ? 's' : ''} exiled`);
+}
+
+async function makeToken(p, name) {
+  name = name || await askText(`Token for ${G.players[p].name}. Name it (e.g. Treasure, Soldier, Cat, Zombie)`, '');
+  if (!name) return;
+  let card = null;
+  try {
+    const j = await sf(`${API}/cards/search?unique=cards&q=${encodeURIComponent('t:token !"' + name + '"')}`);
+    if (j.data && j.data.length) card = slim(j.data[0]);
+  } catch (e) {
+    try { const j = await sf(`${API}/cards/search?unique=cards&q=${encodeURIComponent('t:token ' + name)}`); if (j.data && j.data.length) card = slim(j.data[0]); } catch { }
+  }
+  if (!card) {
+    const pt = await askText(`No Scryfall token named "${name}". Power/toughness for a custom token? (blank = not a creature)`, '1/1');
+    if (pt === null) return;
+    card = { id: 'tok-' + uidGen(), name, mana: '', cmc: 0, type: pt ? 'Token Creature' : 'Token', text: '', pt, loy: '', img: '', sm: '', back: '' };
+  }
+  Cards.add([card]);
+  G.players[p].z.battlefield.push(inst(card, p, true));
+  log(`${G.players[p].name} creates a ${card.name} token`);
+  render();
+}
+$('#play').addEventListener('click', async e => {
+  if (!G) return;
+  const b = e.target.closest('[data-act]');
+  if (b && !(e.target.closest('.ci') && b.classList.contains('pile') && b.dataset.zone === 'command')) {
+    const pb = b.closest('[data-p]');
+    return doAct(b.dataset.act, pb ? +pb.dataset.p : G.active, b, e);
+  }
+  const ci = e.target.closest('.ci[data-uid]');
+  if (ci) {
+    const f = findInst(+ci.dataset.uid);
+    if (f && f.zone === 'battlefield') {
+      const x = f.x;
+      if (!canControl(f.p)) {                     // someone else's permanent: the only thing you may do is block it
+        if (G.rules && phase() === 'block' && x.atkP != null && !x.faceDown) return clickBlock(f);
+        return notYours(f.p);
+      }
+      if (G.rules && !x.faceDown) {
+        if (phase() === 'attack' && f.p === G.active && isCreature(x)) return toggleAttack(x, f.p);
+        if (phase() === 'block' && (x.atkP != null || (f.p !== G.active && isCreature(x)))) return clickBlock(f);
+        if (!x.tapped && manaAbilities(x.card).length) return tapForMana(x, f.p);
+        // a tapped permanent stays tapped until its controller's untap step: no clicking lands back up for more mana
+        if (x.tapped) return toast(`${x.card.name} untaps at the start of your turn. If a card effect untaps it, right-click it and choose Tap / untap.`, 3600);
+      }
+      x.tapped = !x.tapped; log(`${G.players[f.p].name} ${x.tapped ? 'taps' : 'untaps'} ${cname(x, 'battlefield')}`); render();
+    }
+  }
+});
+document.addEventListener('dblclick', e => {
+  if (!G) return;
+  const ci = e.target.closest && e.target.closest('.ci[data-uid]'); if (!ci) return;
+  const f = findInst(+ci.dataset.uid); if (!f) return;
+  if (!canControl(f.p)) return notYours(f.p);
+  if (G.rules && (f.zone === 'hand' || f.zone === 'command')) return playCard(f);
+  if (G.rules && f.zone !== 'battlefield' && f.zone !== 'stack') return toast('Cards only come back from there through a card effect: right-click it to move it', 3200);
+  if (['hand', 'command', 'graveyard', 'exile', 'library'].includes(f.zone)) moveInst(f.x.uid, f.p, 'battlefield');
+});
+
+/* ====================== Rules engine ======================
+   Works from each card's Oracle text (the text Gatherer publishes): keywords, mana abilities,
+   costs, "enters tapped", team and equipment bonuses. It runs the turn, pays for spells, uses
+   a stack, and works out combat. What a spell or ability actually does when it resolves is
+   still done by hand, so no card can get the game stuck. */
+const KEYWORDS = ['flying', 'reach', 'first strike', 'double strike', 'trample', 'deathtouch', 'lifelink', 'vigilance', 'haste', 'menace', 'defender', 'indestructible', 'hexproof', 'shroud', 'flash', 'infect', 'wither', 'toxic', 'shadow', 'horsemanship', 'skulk', 'ward', 'protection', 'prowess', 'myriad', 'unblockable'];
+const KW_RE = new RegExp('^(' + KEYWORDS.join('|') + ')\\b', 'i');
+const MANA = ['W', 'U', 'B', 'R', 'G', 'C'];
+const PHASES = [['main1', 'Main 1'], ['attack', 'Attack'], ['block', 'Block'], ['damage', 'Damage'], ['main2', 'Main 2'], ['end', 'End']];
+const phase = () => (G && G.phase) || 'main1';
+let selBlk = null;                 // the blocker picked on this screen, waiting for its attacker
+const memo = new Map();
+function memoize(card, tag, fn) {
+  const k = tag + '|' + card.id + '|' + (card.text || '').length;
+  if (!memo.has(k)) memo.set(k, fn());
+  return memo.get(k);
+}
+const oneLine = (s, n = 160) => { s = String(s || '').replace(/\s*\n\s*/g, ' / '); return s.length > n ? s.slice(0, n) + '…' : s; };
+
+/* ---------- Reading the card ---------- */
+// Double-faced cards keep both faces as "Name: text" blocks; this returns one face's text
+function faceText(card, back) {
+  const t = card.text || '', names = card.name.split(' // ');
+  if (names.length > 1 && t.startsWith(names[0] + ': ')) {
+    const part = t.split('\n\n')[back ? 1 : 0] || '';
+    return part.replace(/^[^\n:]{1,80}: /, '');
+  }
+  return t;
+}
+// Keywords printed on the card itself: lines like "Flying, vigilance" or "Ward {2}"
+function printedKeywords(card, back = false) {
+  return memoize(card, 'kw' + (back ? 'b' : ''), () => {
+    const out = new Set(), self = card.name.split(' // ')[back ? 1 : 0] || card.name;
+    for (const raw of faceText(card, back).replace(/\([^)]*\)/g, '').split('\n')) {
+      const line = raw.trim();
+      if (!line) continue;
+      if (line === `${self} can't be blocked.` || line === "This creature can't be blocked.") { out.add('unblockable'); continue; }
+      if (line.length > 90 || /[.:]/.test(line)) continue;
+      const parts = line.split(/[,;]\s*/);
+      if (!KW_RE.test(parts[0])) continue;
+      for (const part of parts) { const m = part.trim().match(KW_RE); if (m) out.add(m[1].toLowerCase()); }
+    }
+    return out;
+  });
+}
+// "gets +1/+1 and has first strike" → { pt: [1, 1], kw: ['first strike'] }
+function grantClause(clause) {
+  if (/until end of turn|for each|as long as|unless|equal to|where x/i.test(clause)) return null;
+  const m = clause.match(/gets? ([+-]\d+)\/([+-]\d+)/i);
+  const h = clause.match(/\bha(?:s|ve) (.+)$/i);
+  const kw = h ? h[1].split(/,\s*(?:and\s+)?|\s+and\s+/).map(s => (s.trim().match(KW_RE) || [])[1]).filter(Boolean).map(s => s.toLowerCase()) : [];
+  return (m || kw.length) ? { pt: m ? [+m[1], +m[2]] : [0, 0], kw } : null;
+}
+// Bonuses a card hands out: to your whole team ("Creatures you control have…") or to what it is attached to
+function cardGrants(card) {
+  return memoize(card, 'grant', () => {
+    const t = (card.text || '').replace(/\([^)]*\)/g, ''), team = [], host = [];
+    for (const m of t.matchAll(/(?:^|\n)(other )?creatures you control ((?:get|have)[^.\n]*)\./gi)) { const g = grantClause(m[2]); if (g) team.push({ other: !!m[1], ...g }); }
+    for (const m of t.matchAll(/(?:equipped|enchanted) creature ((?:gets|has)[^.\n]*)\./gi)) { const g = grantClause(m[1]); if (g) host.push(g); }
+    return { team, host };
+  });
+}
+function bonuses(x, p) {
+  const out = { a: 0, b: 0, kw: new Set() };
+  const add = g => { out.a += g.pt[0]; out.b += g.pt[1]; g.kw.forEach(k => out.kw.add(k)); };
+  for (const y of G.players[p].z.battlefield) if (!y.faceDown) for (const g of cardGrants(y.card).team) if (!(g.other && y === x)) add(g);
+  for (const pl of G.players) for (const y of pl.z.battlefield) if (y.att === x.uid && !y.faceDown) cardGrants(y.card).host.forEach(add);
+  return out;
+}
+// Everything a permanent has right now (p = its controller)
+function kws(x, p) {
+  const s = new Set(x.faceDown ? [] : printedKeywords(x.card, !!(x.flipped && x.card.back)));
+  bonuses(x, p).kw.forEach(k => s.add(k));
+  (x.kwP || []).forEach(k => s.add(k)); (x.kwT || []).forEach(k => s.add(k));
+  return s;
+}
+function pt(x, p) {
+  const printed = x.faceDown ? '2/2' : (x.flipped && x.card.bpt) || x.card.pt || '';
+  const [a, b] = String(printed).split('/').map(v => parseInt(v, 10) || 0);
+  const c = x.counters || {}, d = (c['+1/+1'] || 0) - (c['-1/-1'] || 0);
+  const bo = bonuses(x, p), P = x.bonP || [0, 0], T = x.bonT || [0, 0];
+  return [a + d + bo.a + P[0] + T[0], (b || 0) + d + bo.b + P[1] + T[1]];
+}
+
+/* ---------- Mana ---------- */
+function poolOf(pl) { return pl.pool || (pl.pool = { W: 0, U: 0, B: 0, R: 0, G: 0, C: 0 }); }
+const manaStr = s => [...s].map(c => `{${c}}`).join('');
+// How many of a player's lands and mana rocks are still untapped: [ready, total]
+function manaReady(p) {
+  const src = G.players[p].z.battlefield.filter(x => !x.faceDown && manaAbilities(x.card).some(a => !a.extra));
+  return [src.filter(x => canUseTap(x, p)).length, src.length];
+}
+function poolHTML(pl) {
+  const po = pl.pool || {}, [ready, total] = manaReady(G.players.indexOf(pl));
+  const s = MANA.filter(c => po[c] > 0).map(c => `<b class="m${c}">${c}${po[c] > 1 ? '×' + po[c] : ''}</b>`).join('');
+  return `<span class="pool" data-act="pool" title="Floating mana, and how many lands and mana rocks are still untapped. Click to add mana by hand or empty the pool.">◈ ${s || '<span class="dim">no mana</span>'} <span class="dim">· ⛰ ${ready}/${total} untapped</span></span>`;
+}
+function emptyPools() { for (const pl of G.players) if (pl.pool) pl.pool = null; }
+// "{W} or {U}" → ['W','U'];  "{C}{C}" → ['CC'];  "one mana of any color" → ['W','U','B','R','G']
+function parseAdd(s) {
+  if (/mana of any|mana in any combination/i.test(s)) {
+    const n = /\bthree\b/i.test(s) ? 3 : /\btwo\b/i.test(s) ? 2 : 1;
+    return ['W', 'U', 'B', 'R', 'G'].map(c => c.repeat(n));
+  }
+  return s.split(/,\s*(?:or\s+)?|\s+or\s+/).map(g => (g.match(/\{[WUBRGC]\}/g) || []).map(t => t[1]).join('')).filter(Boolean);
+}
+// Every "{T}: Add …" ability on the card. extra = anything else it costs (sacrifice, pay life, more mana)
+function manaAbilities(card) {
+  return memoize(card, 'mana', () => {
+    const out = [], text = faceText(card, false);
+    for (const m of text.matchAll(/(?:^|\n|\()([^\n(:]*?)\{T\}([^\n:]*): Add ([^.\n]+)\./g)) {
+      const opts = parseAdd(m[3]); if (!opts.length) continue;
+      const after = text.slice(m.index + m[0].length).split('\n')[0];          // the rest of that ability
+      let extra = (m[1] + m[2]).replace(/^[\s,]+|[\s,]+$/g, '');
+      if (!extra && /for each|equal to|\bX\b/.test(m[3])) extra = 'the amount varies, add the rest with the ◈ button';
+      if (!extra && /spend this mana only/i.test(after)) extra = 'this mana can only be spent on certain things';
+      const pain = +((after.match(/^ [^.\n]*\bdeals (\d+) damage to you\./i) || [])[1] || 0);   // pain lands, talismans
+      out.push({ extra, opts, pain });
+    }
+    return out;
+  });
+}
+function pickOption(title, labels) {
+  return new Promise(res => {
+    overlay(`<b>${esc(title)}</b><div class="pick">${labels.map((l, i) => `<button data-i="${i}" style="text-align:left">${l}</button>`).join('')}</div><div class="row"><button id="poNo">Cancel</button></div>`);
+    $$('#ovBox [data-i]').forEach(b => b.onclick = () => { closeOverlay(); res(+b.dataset.i); });
+    $('#poNo').onclick = () => { closeOverlay(); res(null); };
+  });
+}
+const canUseTap = (x, p) => !x.tapped && !(isCreature(x) && x.sick && !kws(x, p).has('haste'));
+async function tapForMana(x, p) {
+  if (!canUseTap(x, p)) return toast(`${x.card.name} is summoning sick and can't tap for mana yet`);
+  const seen = new Map();
+  for (const a of manaAbilities(x.card)) for (const o of a.opts) {
+    const old = seen.get(o);
+    if (!old || (old.extra && !a.extra) || (!!old.extra === !!a.extra && a.pain < old.pain)) seen.set(o, a);
+  }
+  const choices = [...seen.entries()];
+  let i = 0;
+  if (choices.length > 1) i = await pickOption(`${x.card.name}: tap for…`, choices.map(([o, a]) => esc(manaStr(o)) + (a.extra ? ` <span class="dim">(also: ${esc(a.extra)})</span>` : '') + (a.pain ? ` <span class="dim">(deals ${a.pain} damage to you)</span>` : '')));
+  if (i == null) return;
+  const cur = findInst(x.uid); if (!cur || cur.zone !== 'battlefield' || cur.x.tapped) return;
+  const [o, a] = choices[i], pl = G.players[cur.p], po = poolOf(pl);
+  cur.x.tapped = true;
+  for (const ch of o) po[ch]++;
+  if (a.pain) pl.life -= a.pain;
+  log(`${pl.name} taps ${cur.x.card.name} for ${manaStr(o)}` + (a.extra ? ` (also pay: ${a.extra})` : '') + (a.pain ? ` and takes ${a.pain} damage (life → ${pl.life})` : ''));
+  render();
+}
+function parseCost(mana) {
+  const cost = { colored: [], generic: 0, xs: 0 };
+  const s0 = String(mana || '').split(' // ')[0];
+  const toks = s0.match(/\{[^}]+\}/g) || (s0.match(/\d+|[WUBRGCXwubrgcx]/g) || []).map(t => `{${t}}`);   // "2UB" typed on a custom card works too
+  for (const t of toks) {
+    const s = t.slice(1, -1).toUpperCase();
+    if (/^\d+$/.test(s)) cost.generic += +s;
+    else if (s === 'X') cost.xs++;
+    else { const cols = s.split('/').filter(c => MANA.includes(c)); if (cols.length) cost.colored.push(cols); else cost.generic++; }
+  }
+  return cost;
+}
+// Finds a way to pay: mana already in the pool first, then untapped lands and rocks (least flexible first)
+function planPayment(p, cost) {
+  const pl = G.players[p], pool = { W: 0, U: 0, B: 0, R: 0, G: 0, C: 0, ...(pl.pool || {}) };
+  const sources = pl.z.battlefield.filter(x => !x.faceDown && canUseTap(x, p)).map(x => {
+    const best = new Map();                                   // each kind of mana it can make, at its lowest damage
+    for (const a of manaAbilities(x.card)) if (!a.extra) for (const o of a.opts) if (!best.has(o) || best.get(o) > a.pain) best.set(o, a.pain);
+    return { x, opts: [...best].map(([o, pain]) => ({ o, pain })).sort((a, b) => a.pain - b.pain) };
+  }).filter(s => s.opts.length).sort((a, b) => a.opts.length - b.opts.length || a.opts[0].o.length - b.opts[0].o.length);
+  const use = [];
+  const tap = (s, op) => { s.used = true; use.push({ x: s.x, opt: op.o, pain: op.pain }); for (const ch of op.o) pool[ch]++; };
+  for (const need of [...cost.colored].sort((a, b) => a.length - b.length)) {
+    let c = need.find(c => pool[c] > 0);
+    if (!c) {
+      let pick = null;
+      for (const s of sources) if (!s.used) { const op = s.opts.find(op => need.some(c => op.o.includes(c))); if (op && (!pick || op.pain < pick.op.pain)) pick = { s, op }; }
+      if (!pick) return null;
+      tap(pick.s, pick.op);
+      c = need.find(c => pool[c] > 0);
+    }
+    pool[c]--;
+  }
+  for (let g = cost.generic; g > 0; g--) {
+    let c = ['C', ...MANA].find(c => pool[c] > 0);
+    if (!c) {
+      let pick = null;
+      for (const s of sources) if (!s.used && (!pick || s.opts[0].pain < pick.opts[0].pain)) pick = s;
+      if (!pick) return null;
+      tap(pick, pick.opts[0]);
+      c = ['C', ...MANA].find(c => pool[c] > 0);
+    }
+    pool[c]--;
+  }
+  return { use, pool };
+}
+// Carries a payment out: taps the sources, takes pain-land damage, leaves any change in the pool. Returns what was tapped.
+function applyPlan(p, plan) {
+  const pl = G.players[p], pain = plan.use.reduce((s, u) => s + (u.pain || 0), 0);
+  plan.use.forEach(u => { u.x.tapped = true; });
+  pl.pool = MANA.some(c => plan.pool[c] > 0) ? plan.pool : null;
+  if (pain) { pl.life -= pain; log(`${pl.name} takes ${pain} damage from the lands tapped (life → ${pl.life})`); }
+  return plan.use.map(u => `${u.x.card.name} ${manaStr(u.opt)}`).join(', ');
+}
+
+/* ---------- Playing lands and casting spells ---------- */
+const stackItems = () => ((G && G.stk) || []).map(u => findInst(u)).filter(f => f && f.zone === 'stack');
+async function playCard(f0) {
+  const uid = f0.x.uid, c = f0.x.card, type = (c.type || '').split(' // ')[0];
+  const again = () => { const f = findInst(uid); return f && f.zone === f0.zone ? f : null; };
+  const myMain = f0.p === G.active && /^main/.test(phase()) && !stackItems().length;
+  const name = G.players[f0.p].name;
+  if (/\bLand\b/.test(type)) {
+    const why = !myMain ? "it isn't your main phase with an empty stack" : (G.players[f0.p].landsPlayed || 0) >= 1 ? 'you already played a land this turn' : '';
+    if (why) return toast(`${name} can't play ${c.name}: ${why}`, 3200);
+    const f = again(); if (!f) return;
+    G.players[f.p].landsPlayed = (G.players[f.p].landsPlayed || 0) + 1;
+    return moveInst(uid, f.p, 'battlefield');
+  }
+  const fast = /\bInstant\b/.test(type) || printedKeywords(c).has('flash');
+  if (!fast && !myMain) return toast(`${c.name} can only be cast in your own main phase while the stack is empty`, 3200);
+  const cost = parseCost(c.mana);
+  let note = c.mana || 'no mana cost';
+  if (cost.xs) {
+    const v = parseInt(await askText(`${c.name}: what is X?`, '0'), 10);
+    if (isNaN(v) || v < 0) return;
+    cost.generic += v * cost.xs; note += `, X=${v}`;
+  }
+  let f = again(); if (!f) return;
+  const tax = f.zone === 'command' ? 2 * ((G.players[f.p].tax || {})[c.name] || 0) : 0;
+  if (tax) { cost.generic += tax; note += ` + ${tax} commander tax`; }
+  const plan = planPayment(f.p, cost);
+  if (!plan) {                                     // no mana, no spell
+    const [ready, total] = manaReady(f.p);
+    return toast(`${name} can't pay ${note} for ${c.name}: only ${ready} of ${total} lands and mana rocks are untapped`, 3600);
+  }
+  const pl = G.players[f.p], caster = f.p;
+  const floating = plan && !plan.use.length && (cost.generic || cost.colored.length);
+  const paid = !plan ? 'NOT PAID (cast by hand)' : (applyPlan(caster, plan) || (floating ? 'mana from the pool' : 'free'));
+  if (f.zone === 'command') { pl.tax = pl.tax || {}; pl.tax[c.name] = (pl.tax[c.name] || 0) + 1; }
+  log(`${pl.name} casts ${c.name} for ${note}. Paid with: ${paid}`, 't');
+  f.x.paid = `${note} ← ${paid}`;                        // shown on the stack so everyone can see what it cost
+  moveInst(uid, caster, 'stack');
+  if (pl.bot || (G.online && NET && NET.me !== caster)) toast(`${pl.name} casts ${c.name} · paid ${note} with ${paid}`, 3200);
+  await castTriggers(uid, caster);
+}
+function resolveTop(counter) {
+  const s = stackItems(), f = s[s.length - 1]; if (!f) return;
+  const c = f.x.card, type = (c.type || '').split(' // ')[0], away = f.x.cmdr ? 'command' : 'graveyard';
+  if (counter) { log(`${c.name} is countered`, 't'); return moveInst(f.x.uid, f.p, away); }
+  if (/\b(Instant|Sorcery)\b/.test(type)) {
+    log(`${c.name} resolves. Do what it says: ${oneLine(c.text)}`, 't');
+    return moveInst(f.x.uid, f.p, away);
+  }
+  log(`${c.name} resolves`, 't');
+  moveInst(f.x.uid, f.p, 'battlefield');
+}
+// Called by moveInst: a permanent just arrived on the battlefield
+function enterBattlefield(x) {
+  if (x.faceDown) return;
+  const t = faceText(x.card, false).replace(/\([^)]*\)/g, '');
+  const m = t.match(/[^.\n]*\benters(?: the battlefield)? tapped[^.\n]*\./i);
+  if (m) {
+    if (/\bunless\b|\bif\b|\bmay\b/i.test(m[0])) log(`Check: ${oneLine(m[0].trim())}`, 't');
+    else { x.tapped = true; log(`${x.card.name} enters tapped`); }
+  }
+  const f = findInst(x.uid);
+  if (f && !fire(x, f.p, 'etb') && /\b(when|whenever|as) [^.\n]{0,60}\benters\b/i.test(t)) log(`Trigger check: ${x.card.name} has an "enters" ability`, 't');
+}
+
+/* ---------- Triggered abilities ----------
+   Abilities are read from the Oracle text. When the whole effect is something simple (draw, gain
+   or lose life, damage to each opponent, +1/+1 counters, a pump, a plain creature token) it just
+   happens. Anything else is announced in the log for the players to do by hand. */
+const NUM = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5 };
+const num = s => NUM[String(s).toLowerCase()] || parseInt(s, 10) || 1;
+// The card's abilities, one per line, with its own name written as ~
+function trigLines(card) {
+  return memoize(card, 'lines', () => {
+    const n = card.name.split(' // ')[0], short = n.split(',')[0];
+    return faceText(card, false).replace(/\([^)]*\)/g, '').split('\n').map(l => l.trim().split(n).join('~').split(short).join('~')).filter(Boolean);
+  });
+}
+const SELF = '(?:~|it|this creature|this artifact|this enchantment|this permanent)';
+const TRIG = {
+  etb: new RegExp(`^when(?:ever)? ${SELF} enters(?: the battlefield)?, (.+)$`, 'i'),
+  attack: new RegExp(`^whenever ${SELF} attacks, (.+)$`, 'i'),
+  hit: new RegExp(`^whenever ${SELF} deals combat damage to (?:a player|an opponent), (.+)$`, 'i'),
+  upkeepMine: /^at the beginning of your upkeep, (.+)$/i, upkeepAny: /^at the beginning of each (?:player's |opponent's |other player's )?upkeep, (.+)$/i,
+  endMine: /^at the beginning of your end step, (.+)$/i, endAny: /^at the beginning of each (?:player's |opponent's |other player's )?end step, (.+)$/i,
+  combatMine: /^at the beginning of combat on your turn, (.+)$/i, combatAny: /^at the beginning of each combat, (.+)$/i,
+};
+const CAST_RE = /^whenever (an opponent|you|a player) casts? ((?:their|your) first |an? )?(.*?) ?spell( each turn)?, (.+)$/i;
+// Turns a simple effect into steps, or null when it is more than the engine understands
+function parseOps(e) {
+  e = e.trim().replace(/\.$/, '').replace(/^you may /i, '');
+  let m;
+  if ((m = e.match(/^creatures you control get ([+-]\d+)\/([+-]\d+)(?: and gain ([a-z ,]+?))? until end of turn$/i)))
+    return [{ t: 'team', a: +m[1], b: +m[2], kw: (m[3] || '').split(/,\s*|\s+and\s+/).map(s => s.trim().toLowerCase()).filter(k => KEYWORDS.includes(k)) }];
+  if ((m = e.match(/^create (an?|one|two|three|four|five|\d+) (\d+)\/(\d+) ([A-Za-z ]+?) creature tokens?(?: with ([a-z ,]+))?$/i)))
+    return [{ t: 'token', n: num(m[1]), pt: m[2] + '/' + m[3], name: (m[4].match(/\b[A-Z][a-z]+/g) || ['Token']).join(' '), kw: m[5] || '' }];
+  const ops = [];
+  for (const part of e.split(/ and /)) {
+    if ((m = part.match(/^(?:you )?draws? (an?|one|two|three|four|five|\d+) cards?$/i))) ops.push({ t: 'draw', n: num(m[1]) });
+    else if ((m = part.match(/^(?:you )?gain (\d+) life$/i))) ops.push({ t: 'life', n: +m[1] });
+    else if ((m = part.match(/^(?:you )?lose (\d+) life$/i))) ops.push({ t: 'life', n: -m[1] });
+    else if ((m = part.match(/^each opponent loses (\d+) life$/i))) ops.push({ t: 'opp', n: +m[1], loss: true });
+    else if ((m = part.match(new RegExp(`^${SELF} deals (\\d+) damage to each opponent$`, 'i')))) ops.push({ t: 'opp', n: +m[1] });
+    else if ((m = part.match(new RegExp(`^put (an?|one|two|three|four|five|\\d+) \\+1/\\+1 counters? on ${SELF}$`, 'i')))) ops.push({ t: 'ctr', n: num(m[1]) });
+    else if ((m = part.match(new RegExp(`^${SELF} gets ([+-]\\d+)/([+-]\\d+) until end of turn$`, 'i')))) ops.push({ t: 'pump', a: +m[1], b: +m[2] });
+    else if (new RegExp(`^untap ${SELF}$`, 'i').test(part)) ops.push({ t: 'untap' });
+    else return null;
+  }
+  return ops.length ? ops : null;
+}
+function applyOps(ops, uid, q) {
+  const pl = G.players[q], y = (findInst(uid) || {}).x, name = y ? y.card.name : 'Trigger', did = [];
+  for (const o of ops) {
+    if (o.t === 'draw') { draw(q, o.n); did.push(`${pl.name} draws ${o.n}`); }
+    else if (o.t === 'life') { pl.life += o.n; did.push(`${pl.name} ${o.n > 0 ? 'gains' : 'loses'} ${Math.abs(o.n)} life (→ ${pl.life})`); }
+    else if (o.t === 'opp') { const opp = opponentsOf(q).filter(i => !G.players[i].lost); opp.forEach(i => G.players[i].life -= o.n); did.push(`each opponent ${o.loss ? 'loses' : 'takes'} ${o.n}`); }
+    else if (o.t === 'ctr' && y) { y.counters['+1/+1'] = (y.counters['+1/+1'] || 0) + o.n; did.push(`${o.n} +1/+1 counter${o.n > 1 ? 's' : ''}`); }
+    else if (o.t === 'pump' && y) { y.bonT = [(y.bonT ? y.bonT[0] : 0) + o.a, (y.bonT ? y.bonT[1] : 0) + o.b]; did.push(`${o.a >= 0 ? '+' : ''}${o.a}/${o.b >= 0 ? '+' : ''}${o.b} until end of turn`); }
+    else if (o.t === 'untap' && y) { y.tapped = false; did.push('untaps'); }
+    else if (o.t === 'team') {
+      pl.z.battlefield.filter(isCreature).forEach(c => { c.bonT = [(c.bonT ? c.bonT[0] : 0) + o.a, (c.bonT ? c.bonT[1] : 0) + o.b]; if (o.kw.length) c.kwT = [...new Set([...(c.kwT || []), ...o.kw])]; });
+      did.push(`${pl.name}'s creatures get ${o.a >= 0 ? '+' : ''}${o.a}/${o.b >= 0 ? '+' : ''}${o.b}${o.kw.length ? ' and ' + o.kw.join(', ') : ''} until end of turn`);
+    }
+    else if (o.t === 'token') {
+      const card = { id: 'tok-' + o.name.toLowerCase().replace(/\W+/g, '-') + '-' + o.pt.replace('/', '-') + (o.kw ? '-' + o.kw.replace(/\W+/g, '') : ''), name: o.name, mana: '', cmc: 0, type: 'Token Creature — ' + o.name, text: o.kw ? o.kw[0].toUpperCase() + o.kw.slice(1) : '', pt: o.pt, loy: '', img: '', sm: '', back: '' };
+      Cards.add([card]);
+      for (let k = 0; k < o.n; k++) pl.z.battlefield.push(inst(card, q, true));
+      did.push(`${pl.name} creates ${o.n} ${o.pt} ${o.name} token${o.n > 1 ? 's' : ''}`);
+    }
+  }
+  log(`${name} triggers: ${did.join(', ')}`, 't');
+  toast(`${name}: ${did.join(', ')}`, 2600);
+}
+// One triggered ability of permanent y (controlled by q). ctx.caster = who cast the spell, for "unless that player pays"
+async function runTrigger(y, q, effect, ctx = {}) {
+  const uid = y.uid, name = y.card.name, owner = G.players[q].name;
+  let e = effect.trim().replace(/\.$/, ''), pay = null;
+  const m = e.match(/^(.*?) unless that player pays \{(\d+|X)\}(?:, where X is .*)?$/i);
+  if (m) { e = m[1]; pay = m[2].toUpperCase() === 'X' ? Math.max(0, pt(y, q)[0]) : +m[2]; }
+  const ops = parseOps(e);
+  if (!ops) { log(`Trigger — ${name} (${owner}): ${oneLine(effect, 220)}`, 't'); if (!G.players[q].bot) toast(`${name} triggered: do what it says (see the log)`, 3000); return; }
+  if (pay != null && ctx.caster != null) {
+    const cp = ctx.caster, cname = G.players[cp].name, bill = { colored: [], generic: pay, xs: 0 };
+    let paying = pay === 0;
+    if (pay > 0 && planPayment(cp, bill)) paying = G.players[cp].bot ? true : await confirmBox(`${cname}: pay {${pay}} for ${owner}'s ${name}? If you don't, ${owner} gets to ${e.replace(/^you may /i, '')}.`);
+    const plan = paying && G.players[cp] ? planPayment(cp, bill) : null;          // looked up again: the table may have changed while the question was open
+    if (plan) {
+      const with_ = applyPlan(cp, plan) || 'mana from the pool';
+      log(`${cname} pays {${pay}} for ${name} (${with_}), so it does nothing`, 't');
+      toast(`${cname} pays {${pay}} for ${name}`, 2600);
+      return render();
+    }
+    log(`${cname} doesn't pay {${pay}} for ${name}`, 't');
+  }
+  applyOps(ops, uid, q);
+  render();
+}
+// Fires every ability of that kind printed on y. Returns how many there were.
+function fire(y, q, kind, ctx) {
+  let n = 0;
+  if (y.faceDown) return 0;
+  for (const line of trigLines(y.card)) { const m = line.match(TRIG[kind]); if (m) { n++; runTrigger(y, q, m[1], ctx); } }
+  return n;
+}
+function stepTriggers(mine, anyones) {
+  G.players.forEach((pl, q) => pl.z.battlefield.slice().forEach(y => { if (q === G.active) fire(y, q, mine); fire(y, q, anyones); }));
+}
+const typeIs = (type, w) => new RegExp('\\b' + w + '\\b', 'i').test(type);
+// Does a spell with this type line fit "noncreature", "instant or sorcery", "Dragon"…? null = can't tell
+function spellMatches(filter, type) {
+  const f = filter.trim().toLowerCase();
+  if (!f) return true;
+  if (f === 'noncreature') return !typeIs(type, 'creature');
+  if (f === 'instant or sorcery') return typeIs(type, 'instant') || typeIs(type, 'sorcery');
+  if (/^(multicolored|colorless|white|blue|black|red|green|historic)$/.test(f) || !/^[a-z]+$/.test(f)) return null;
+  return typeIs(type, f);
+}
+// A spell was just cast: prowess, and every "Whenever … casts …" ability on the table (Esper Sentinel, Rhystic Study, …)
+async function castTriggers(uid, p) {
+  const f = findInst(uid); if (!f || !G.rules) return;
+  const type = (f.x.card.type || '').split(' // ')[0], key = G.turn + '/' + G.active;
+  if (!G.casts || G.casts.key !== key) G.casts = { key, by: {} };
+  const earlier = (G.casts.by[p] || []).slice();                    // what this player already cast this turn
+  G.casts.by[p] = [...earlier, type];
+  if (!typeIs(type, 'creature')) {
+    const pro = G.players[p].z.battlefield.filter(y => isCreature(y) && kws(y, p).has('prowess'));
+    pro.forEach(y => { y.bonT = [(y.bonT ? y.bonT[0] : 0) + 1, (y.bonT ? y.bonT[1] : 0) + 1]; });
+    if (pro.length) log(`Prowess: ${pro.map(y => y.card.name).join(', ')} get +1/+1 until end of turn`, 't');
+  }
+  const todo = [];
+  G.players.forEach((pl, q) => pl.z.battlefield.forEach(y => {
+    if (y.faceDown) return;
+    for (const line of trigLines(y.card)) {
+      const m = line.match(CAST_RE);
+      if (!m) { if (/^whenever [^,]*\bcasts?\b/i.test(line) && !/^whenever you cast/i.test(line) === (q !== p)) todo.push({ y, q, raw: line }); continue; }
+      const who = m[1].toLowerCase();
+      if ((who === 'an opponent' && q === p) || (who === 'you' && q !== p)) continue;
+      const fits = spellMatches(m[3], type);
+      if (fits === false) continue;
+      if (fits && /first/i.test(m[2] || '') && earlier.some(t => spellMatches(m[3], t))) continue;      // only the first one each turn
+      todo.push(fits === null ? { y, q, raw: line } : { y, q, effect: m[5] });
+    }
+  }));
+  for (const t of todo) {
+    const cur = findInst(t.y.uid); if (!cur || cur.zone !== 'battlefield') continue;
+    if (t.raw) log(`Trigger check — ${t.y.card.name} (${G.players[t.q].name}): ${oneLine(t.raw, 220)}`, 't');
+    else await runTrigger(cur.x, cur.p, t.effect, { caster: p });
+  }
+  render();
+}
+// Called by moveInst: a permanent left the battlefield, or (stays = true) changed controller
+function leaveBattlefield(x, stays) {
+  delete x.atk; delete x.atkP; delete x.atkTapped; delete x.blk;
+  if (stays) { x.sick = true; return; }
+  for (const k of ['dmg', 'dt', 'bonP', 'bonT', 'kwP', 'kwT', 'att', 'sick']) delete x[k];
+  for (const pl of G.players) for (const y of pl.z.battlefield) { if (y.att === x.uid) delete y.att; if (y.blk === x.uid) delete y.blk; }
+  if (selBlk === x.uid) selBlk = null;
+}
+
+/* ---------- Turn structure ---------- */
+function remind(label, mine, anyones) {
+  const names = [];
+  G.players.forEach((pl, i) => pl.z.battlefield.forEach(x => {
+    if (!x.faceDown && (i === G.active ? mine : anyones).test(x.card.text || '')) names.push(x.card.name);
+  }));
+  if (names.length) log(`Trigger check (${label}): ${names.join(', ')}`, 't');
+}
+const attackers = () => { const out = []; G.players.forEach((pl, p) => pl.z.battlefield.forEach(x => { if (x.atkP != null) out.push({ x, p }); })); return out; };
+const blockersOf = uid => { const out = []; G.players.forEach((pl, p) => pl.z.battlefield.forEach(x => { if (x.blk === uid) out.push({ x, p }); })); return out; };
+function nextPhase() {
+  if (!G.rules) return;
+  const cur = phase();
+  if (cur === 'block') {
+    const bad = attackers().filter(a => kws(a.x, a.p).has('menace') && blockersOf(a.x.uid).length === 1);
+    if (bad.length) return toast(`${bad[0].x.card.name} has menace: it needs two or more blockers, or none`, 3500);
+  }
+  emptyPools();
+  if (cur === 'main1') {
+    G.phase = 'attack'; log('Combat: declare attackers', 't');
+    stepTriggers('combatMine', 'combatAny');
+  } else if (cur === 'attack') {
+    const at = attackers();
+    if (!at.length) { log('No attackers'); G.phase = 'main2'; }
+    else {
+      G.phase = 'block';
+      const trig = at.filter(a => !fire(a.x, a.p, 'attack') && /\bwhenever [^.\n]{0,80}\battacks?\b/i.test(a.x.card.text || '')).map(a => a.x.card.name);
+      if (trig.length) log(`Trigger check (attack): ${[...new Set(trig)].join(', ')}`, 't');
+      log('Combat: declare blockers', 't');
+      botBlocks();
+    }
+  } else if (cur === 'block') { G.phase = 'damage'; combatDamageStep(); }
+  else if (cur === 'damage') { endCombat(); G.phase = 'main2'; }
+  else if (cur === 'main2') {
+    G.phase = 'end'; log('End step', 't');
+    stepTriggers('endMine', 'endAny');
+  } else return endTurn();
+  render();
+}
+function endTurn() {
+  endCombat();
+  const n = G.players.length;
+  if (G.rules) {
+    const cur = G.players[G.active], hs = cur.z.hand.length;
+    if (hs > 7 && !cur.z.battlefield.some(x => hasText(x, /no maximum hand size/i))) log(`${cur.name} has ${hs} cards in hand: discard down to 7`, 't');
+    for (const pl of G.players) {
+      if (pl.pool) pl.pool = null;
+      if (pl.landsPlayed) pl.landsPlayed = 0;
+      pl.z.battlefield.forEach(x => { delete x.dmg; delete x.dt; delete x.bonT; delete x.kwT; });
+    }
+  }
+  let k = 0;
+  do { G.active = (G.active + 1) % n; if (G.active === 0) G.turn++; } while (G.rules && G.players[G.active].lost && ++k < n);
+  G.phase = 'main1';
+  const ap = G.players[G.active];
+  log(`— Turn ${G.turn}: ${ap.name} —`, 't');
+  if (G.rules) ap.z.battlefield.forEach(x => { delete x.sick; });
+  if ($('#autoUD').checked) {
+    ap.z.battlefield.forEach(x => { if (!(G.rules && hasText(x, /doesn't untap during your untap step/i))) x.tapped = false; });
+    if (G.rules) stepTriggers('upkeepMine', 'upkeepAny');
+    draw(G.active, 1);
+  }
+  const humans = G.players.filter(pl => !pl.bot).length;
+  if (!ap.bot || !humans) { G.viewHand = G.active; G.revealed = !G.hideHands || humans === 1; }   // a bot's turn doesn't take the hand view away
+  closeViewer();
+  render();
+}
+
+/* ---------- Combat ---------- */
+async function toggleAttack(x, p, defArg) {
+  if (x.atkP != null) {
+    if (x.atkTapped) x.tapped = false;
+    delete x.atk; delete x.atkP; delete x.atkTapped;
+    log(`${x.card.name} no longer attacks`); return render();
+  }
+  const k = kws(x, p);
+  const why = x.tapped ? 'it is tapped' : k.has('defender') ? 'it has defender' : (x.sick && !k.has('haste')) ? 'it is summoning sick' : '';
+  if (why) return toast(`${x.card.name} can't attack: ${why}`, 2600);
+  const opp = opponentsOf(p).filter(i => !G.players[i].lost);
+  if (!opp.length) return toast('No opponents to attack');
+  const def = defArg != null ? defArg : opp.length === 1 ? opp[0] : opp.includes(atkTarget) ? atkTarget : await pickPlayer(`${x.card.name} attacks…`, opp, opp.includes(G.lastDef) ? G.lastDef : opp[0]);
+  if (def == null) return;
+  const cur = findInst(x.uid); if (!cur || cur.zone !== 'battlefield' || cur.x.atkP != null) return;
+  x = cur.x; G.lastDef = def;
+  const taxers = G.players[def].z.battlefield.filter(y => hasText(y, /can't attack you[^.\n]*unless/i)).map(y => y.card.name);
+  if (taxers.length) log(`Check: attacking ${G.players[def].name} has a cost (${taxers.join(', ')})`, 't');
+  if (hasMyriad(x, p) && opp.length > 1) return myriadAttack(x, p, def);
+  if (!k.has('vigilance')) { x.tapped = true; x.atkTapped = true; }
+  x.atk = G.players[def].name; x.atkP = def;
+  log(`${x.card.name} attacks ${G.players[def].name}`);
+  render();
+}
+function cantBlock(b, bp, a, ap) {
+  const ak = kws(a, ap), bk = kws(b, bp), an = a.card.name;
+  if (ak.has('unblockable')) return `${an} can't be blocked`;
+  if (ak.has('flying') && !bk.has('flying') && !bk.has('reach')) return `${an} has flying: only flying or reach creatures can block it`;
+  if (ak.has('shadow') !== bk.has('shadow')) return ak.has('shadow') ? `${an} has shadow` : `${b.card.name} has shadow and can only block shadow creatures`;
+  if (ak.has('horsemanship') && !bk.has('horsemanship')) return `${an} has horsemanship`;
+  if (ak.has('skulk') && pt(b, bp)[0] > pt(a, ap)[0]) return `${an} has skulk: creatures with greater power can't block it`;
+  if (hasText(b, /(?:^|\n)[^\n.]*\bcan't block\./i)) return `${b.card.name} can't block`;
+  return '';
+}
+function clickBlock(f) {
+  const { x, p } = f;
+  if (x.atkP != null) {                                   // clicked an attacker: assign the picked blocker
+    if (selBlk == null) return toast('Click one of your untapped creatures first, then the attacker it blocks', 3000);
+    const b = findInst(selBlk); selBlk = null;
+    if (!b || b.zone !== 'battlefield') return render();
+    if (x.atkP !== b.p) { toast(`${x.card.name} isn't attacking ${G.players[b.p].name}`, 2600); return render(); }
+    const why = cantBlock(b.x, b.p, x, p);
+    if (why) { toast(why, 3200); return render(); }
+    b.x.blk = x.uid;
+    log(`${b.x.card.name} blocks ${x.card.name}`);
+    return render();
+  }
+  if (x.blk != null) { delete x.blk; log(`${x.card.name} no longer blocks`); return render(); }
+  if (x.tapped) return toast(`${x.card.name} is tapped and can't block`);
+  selBlk = selBlk === x.uid ? null : x.uid;
+  render();
+}
+function damageCreature(t, n, k, src) {
+  if (k.has('infect') || k.has('wither')) {
+    const c = t.x.counters, cancel = Math.min(n, c['+1/+1'] || 0);
+    if (cancel) c['+1/+1'] -= cancel;
+    if (n - cancel) c['-1/-1'] = (c['-1/-1'] || 0) + n - cancel;
+  } else t.x.dmg = (t.x.dmg || 0) + n;
+  if (k.has('deathtouch')) t.x.dt = true;
+  log(`${src.x.card.name} deals ${n} damage to ${t.x.card.name}`);
+  if (k.has('lifelink')) { const pl = G.players[src.p]; pl.life += n; log(`Lifelink: ${pl.name} gains ${n} (life → ${pl.life})`); }
+}
+// Works out all combat damage: first strike / double strike, trample, deathtouch, lifelink, infect, commander damage
+function combatDamageStep() {
+  const atk = attackers(); if (!atk.length) return;
+  const blocked = new Set(atk.filter(a => blockersOf(a.x.uid).length).map(a => a.x.uid));
+  const all = [...atk, ...atk.flatMap(a => blockersOf(a.x.uid))];
+  const K = new Map(all.map(c => [c.x.uid, kws(c.x, c.p)]));
+  const strikesFirst = c => K.get(c.x.uid).has('first strike') || K.get(c.x.uid).has('double strike');
+  const anyFirst = all.some(strikesFirst);
+  const here = c => { const f = findInst(c.x.uid); return f && f.zone === 'battlefield'; };
+  for (const step of anyFirst ? ['first', 'regular'] : ['regular']) {
+    const deals = c => step === 'first' ? strikesFirst(c) : (K.get(c.x.uid).has('double strike') || !K.get(c.x.uid).has('first strike'));
+    const ev = [];
+    for (const a of atk) {
+      if (!here(a)) continue;
+      const bl = blockersOf(a.x.uid), k = K.get(a.x.uid);
+      if (deals(a)) {
+        let rem = Math.max(0, pt(a.x, a.p)[0]);
+        if (rem && !blocked.has(a.x.uid)) ev.push({ s: a, player: a.x.atkP, n: rem });
+        else if (rem) {
+          bl.forEach((b, i) => {
+            const lethal = k.has('deathtouch') ? 1 : Math.max(0, pt(b.x, b.p)[1] - (b.x.dmg || 0));
+            const give = (i === bl.length - 1 && !k.has('trample')) ? rem : Math.min(rem, lethal);
+            if (give > 0) ev.push({ s: a, to: b, n: give });
+            rem -= give;
+          });
+          if (rem > 0 && k.has('trample')) ev.push({ s: a, player: a.x.atkP, n: rem });
+        }
+      }
+      for (const b of bl) if (deals(b)) { const n = Math.max(0, pt(b.x, b.p)[0]); if (n) ev.push({ s: b, to: a, n }); }
+    }
+    if (!ev.length) continue;
+    log(anyFirst ? (step === 'first' ? 'First-strike combat damage' : 'Regular combat damage') : 'Combat damage', 't');
+    sbaBusy = true;                    // all of this damage lands at once: nothing dies until it has all been dealt
+    try {
+      for (const e of ev) {
+        const k = K.get(e.s.x.uid);
+        if (e.to) damageCreature(e.to, e.n, k, e.s); else hitPlayer(e.s.x, e.s.p, e.player, e.n, k);
+      }
+    } finally { sbaBusy = false; }
+    checkState();
+  }
+}
+
+/* ---------- State-based actions: things the rules make happen on their own ---------- */
+let sbaBusy = false;
+function checkState() {
+  if (sbaBusy || !G) return;
+  sbaBusy = true;
+  try {
+    for (const pl of G.players) {
+      if (pl.lost) continue;
+      const cd = Object.entries(pl.cmdDmg || {}).find(([, v]) => v >= 21);
+      const why = pl.life <= 0 ? `is at ${pl.life} life` : pl.poison >= 10 ? 'has 10 poison counters' : cd ? `has taken 21 commander damage from ${cd[0]}` : pl.drewEmpty ? 'drew from an empty library' : '';
+      if (why) { pl.lost = true; log(`${pl.name} ${why} and loses the game`, 't'); }
+    }
+    for (let pass = 0; pass < 6; pass++) {
+      const dead = [];
+      G.players.forEach((pl, p) => pl.z.battlefield.forEach(x => {
+        if (x.faceDown) return;
+        const type = x.card.type || '';
+        if (isCreature(x)) {
+          const tough = pt(x, p)[1];
+          if (tough <= 0) dead.push([x, 'has 0 toughness']);
+          else if (((x.dmg || 0) >= tough || x.dt) && !kws(x, p).has('indestructible')) dead.push([x, x.dt && (x.dmg || 0) < tough ? 'is destroyed (deathtouch)' : 'is destroyed (lethal damage)']);
+        } else if (/\bPlaneswalker\b/.test(type) && x.counters.loyalty === 0) dead.push([x, 'has no loyalty left']);
+      }));
+      if (!dead.length) break;
+      for (const [x, why] of dead) {
+        log(`${x.card.name} ${why}${x.cmdr ? ' and returns to the command zone' : ''}`, 't');
+        moveInst(x.uid, x.owner, x.cmdr ? 'command' : 'graveyard');
+      }
+    }
+    const alive = G.players.filter(pl => !pl.lost);
+    if (G.players.length > 1 && alive.length === 1 && !G.over) { G.over = true; log(`${alive[0].name} wins the game!`, 't'); toast(`${alive[0].name} wins the game!`, 6000); }
+  } finally { sbaBusy = false; }
+}
+
+/* ---------- Sidebar: steps, hint, stack ---------- */
+function renderRulesUI() {
+  const on = !!G.rules, ph = phase();
+  $('#rulesOn').checked = on;
+  $('#phases').innerHTML = on ? PHASES.map(([k, l]) => `<span class="${k === ph ? 'on' : ''}">${l}</span>`).join('') : '';
+  const nb = $('#nextBtn'); nb.style.display = on ? '' : 'none';
+  $('#atkBox').innerHTML = on ? attackBoxHTML() : '';
+  if (!on) { $('#phaseHint').textContent = ''; $('#stackBox').innerHTML = ''; return; }
+  const nAtk = attackers().length;
+  nb.textContent = { main1: 'Go to combat ▶', attack: nAtk ? `Attack with ${nAtk} ▶` : 'No attack ▶', block: 'Deal combat damage ▶', damage: 'Second main ▶', main2: 'End step ▶', end: 'Pass the turn ▶' }[ph];
+  $('#phaseHint').textContent = {
+    main1: 'Double-click a card in hand to play it. Click lands for mana, or let casting tap them for you.',
+    attack: 'Press Attack and pick a player, then click your creatures to send them in. Click one again to take it back.',
+    block: 'Defenders: click your creature, then the attacker it blocks.',
+    damage: 'Damage is done. Check the log.',
+    main2: 'Second main phase.', end: 'End step.',
+  }[ph];
+  const ap = G.players[G.active];
+  if (ap && ap.bot) $('#phaseHint').textContent = ph === 'block' && humansDefending()
+    ? `${ap.name} (bot) is attacking. Choose your blockers, then press "Deal combat damage".`
+    : `${ap.name} (bot) is playing…`;
+  const stk = stackItems().reverse();
+  $('#stackBox').innerHTML = stk.length ? '<b style="font-size:12px">Stack (top first)</b>' + stk.map((f, i) =>
+    `<div class="stki" data-prev="${esc(f.x.card.id)}"><span>${esc(f.x.card.name)} <small class="dim">${esc(G.players[f.p].name)}</small>${f.x.paid ? `<br><small class="dim">paid ${esc(f.x.paid)}</small>` : ''}</span>` +
+    (i === 0 ? '<button data-act="resolve">Resolve</button><button data-act="counter" title="Countered: goes to the graveyard">Counter</button>' : '') + `</div>`).join('') : '';
+}
+// The Attack button above "No attack": press it, pick who to attack, then your creatures go at that player
+let atkPick = false, atkTarget = null;
+const attackTargets = p => opponentsOf(p).filter(i => !G.players[i].lost);
+const canAttackNow = (x, p) => { const k = kws(x, p); return isCreature(x) && !x.faceDown && !x.tapped && x.atkP == null && !k.has('defender') && !(x.sick && !k.has('haste')); };
+function attackBoxHTML() {
+  const p = G.active, pl = G.players[p];
+  if (phase() !== 'attack' || !pl || pl.bot || (G.online && (!NET || NET.me !== p))) { atkPick = false; return ''; }
+  const opp = attackTargets(p);
+  if (!opp.includes(atkTarget)) atkTarget = null;
+  if (atkPick) return '<b style="font-size:12px">Attack who?</b>' +
+    opp.map(i => `<button data-act="atkpick" data-i="${i}" style="text-align:left">⚔ ${esc(G.players[i].name)} <span class="dim">(${G.players[i].life} life)</span></button>`).join('') +
+    '<button data-act="atkcancel">Cancel</button>';
+  return `<button class="primary" data-act="atkmenu" ${opp.length ? '' : 'disabled'}>⚔ Attack…</button>` +
+    (atkTarget != null ? `<span style="font-size:12px;color:var(--gold)">Attacking ${esc(G.players[atkTarget].name)}: click your creatures to send them in.</span>` : '');
+}
+$('#rulesOn').onchange = e => {
+  if (!G) return;
+  G.rules = e.target.checked;
+  if (G.rules && !G.phase) G.phase = 'main1';
+  log(`Rules engine ${G.rules ? 'on' : 'off'}`, 't');
+  render();
+};
+
+/* ====================== Bots ======================
+   A bot seat plays itself: a land each turn, the most expensive permanent it can pay for,
+   attacks that are safe or good trades, and sensible blocks. Bots don't cast instants,
+   sorceries or auras, because spell effects are resolved by hand.
+   In an online room the host's browser moves the bots. */
+const humansDefending = () => attackers().some(a => { const d = G.players[a.x.atkP]; return d && !d.bot && !d.lost; });
+const botDriver = () => !G.online || !!(NET && NET.data && NET.data.lobby && NET.data.lobby.host === NET.cid);
+// Who dies if attacker a (controlled by ap) is blocked by b (controlled by bp)
+function fight(a, ap, b, bp) {
+  const ak = kws(a, ap), bk = kws(b, bp), aP = pt(a, ap), bP = pt(b, bp);
+  const kills = (pw, k, tough, x, xk) => pw > 0 && !xk.has('indestructible') && (k.has('deathtouch') || pw >= tough - (x.dmg || 0));
+  const first = k => k.has('first strike') || k.has('double strike');
+  let bDies = kills(aP[0], ak, bP[1], b, bk), aDies = kills(bP[0], bk, aP[1], a, ak);
+  if (first(ak) && !first(bk) && bDies) aDies = false;
+  if (first(bk) && !first(ak) && aDies) bDies = false;
+  return { aDies, bDies };
+}
+const readyCreatures = i => G.players[i].z.battlefield.filter(y => isCreature(y) && !y.tapped && !y.faceDown);
+const cmcOf = y => y.card.cmc || 0;
+function botAttack(p) {
+  const opp = opponentsOf(p).filter(i => !G.players[i].lost);
+  if (!opp.length) return;
+  // go for whoever has the fewest creatures ready to block, then the lowest life
+  const def = opp.slice().sort((a, b) => readyCreatures(a).length - readyCreatures(b).length || G.players[a].life - G.players[b].life)[0];
+  const blockers = readyCreatures(def);
+  const able = readyCreatures(p).filter(x => { const k = kws(x, p); return !k.has('defender') && !(x.sick && !k.has('haste')) && pt(x, p)[0] > 0; });
+  // all-in when the creatures that must get through are enough to finish the player
+  const powers = able.map(x => pt(x, p)[0]).sort((a, b) => a - b);
+  const through = powers.slice(0, Math.max(0, able.length - blockers.length)).reduce((s, v) => s + v, 0);
+  const allIn = through >= G.players[def].life;
+  for (const x of able) {
+    const legal = blockers.filter(b => !cantBlock(b, def, x, p));
+    const good = allIn || legal.every(b => { const r = fight(x, p, b, def); return !r.aDies || (r.bDies && cmcOf(b) >= cmcOf(x)); });
+    if (good) toggleAttack(x, p, def);
+  }
+}
+// Every bot being attacked picks its blocks (called the moment blockers are declared)
+function botBlocks() {
+  G.players.forEach((pl, d) => {
+    if (!pl.bot || pl.lost) return;
+    const atk = attackers().filter(a => a.x.atkP === d).sort((a, b) => pt(b.x, b.p)[0] - pt(a.x, a.p)[0]);
+    if (!atk.length) return;
+    const free = a => readyCreatures(d).filter(b => b.blk == null && !cantBlock(b, d, a.x, a.p)).sort((x, y) => cmcOf(x) - cmcOf(y));
+    const assign = (b, a) => { b.blk = a.x.uid; log(`${b.card.name} blocks ${a.x.card.name}`); };
+    const single = a => !kws(a.x, a.p).has('menace');           // menace needs two blockers: bots let those through
+    for (const a of atk.filter(single)) {
+      const can = free(a).map(b => ({ b, r: fight(a.x, a.p, b, d) }));
+      const pick = can.find(c => c.r.aDies && !c.r.bDies) || can.find(c => c.r.aDies && cmcOf(c.b) <= cmcOf(a.x)) || can.find(c => !c.r.bDies);
+      if (pick) assign(pick.b, a);
+    }
+    // about to die: throw chump blockers in front of the biggest attackers
+    const open = () => atk.filter(a => !blockersOf(a.x.uid).length);
+    const incoming = () => open().reduce((s, a) => s + Math.max(0, pt(a.x, a.p)[0]), 0);
+    for (const a of open().filter(single)) {
+      if (incoming() < pl.life) break;
+      const b = free(a)[0];
+      if (b) assign(b, a);
+    }
+  });
+}
+let botKey = '', botSkip = new Set(), botSeen = null;
+function botPlay(x) {
+  const before = findInst(x.uid); if (!before) return;
+  playCard(before);                                                   // nothing to ask, so this finishes straight away
+  const after = findInst(x.uid);
+  if (after && after.zone === before.zone) botSkip.add(x.uid);        // couldn't be played: don't try again this turn
+}
+function botStep(p, pl, key) {
+  const stk = stackItems();
+  if (stk.length) {
+    const top = stk[stk.length - 1];
+    if (!G.players[top.p].bot) return;                                // a person's spell: they resolve it
+    if (botSeen === top.x.uid) { botSeen = null; resolveTop(false); } else botSeen = top.x.uid;   // one beat for anyone who wants to counter
+    return;
+  }
+  const ph = phase(), typeOf = x => (x.card.type || '').split(' // ')[0];
+  if (ph === 'main1' || ph === 'main2') {
+    if (!pl.landsPlayed) {
+      const lands = pl.z.hand.filter(x => /\bLand\b/.test(typeOf(x)) && !botSkip.has(x.uid));
+      const land = lands.find(x => !/enters(?: the battlefield)? tapped/i.test(x.card.text || '')) || lands[0];
+      if (land) return botPlay(land);
+    }
+    const castable = [...pl.z.hand.map(x => [x, 'hand']), ...pl.z.command.map(x => [x, 'command'])].filter(([x, zone]) => {
+      const t = typeOf(x);
+      if (botSkip.has(x.uid) || !x.card.mana || !/\b(Creature|Artifact|Enchantment|Planeswalker|Battle)\b/.test(t) || /\b(Instant|Sorcery|Land|Aura)\b/.test(t)) return false;
+      const cost = parseCost(x.card.mana);
+      if (cost.xs) return false;
+      if (zone === 'command') cost.generic += 2 * ((pl.tax || {})[x.card.name] || 0);
+      return !!planPayment(p, cost);
+    }).map(([x]) => x).sort((a, b) => cmcOf(b) - cmcOf(a) || (isCreature(b) ? 1 : 0) - (isCreature(a) ? 1 : 0));
+    if (castable.length) return botPlay(castable[0]);
+    return nextPhase();
+  }
+  if (ph === 'attack') {
+    if (G.batk !== key) { G.batk = key; botAttack(p); return render(); }
+    return nextPhase();
+  }
+  if (ph === 'block') { if (!humansDefending()) nextPhase(); return; }   // people block, then press the button themselves
+  if (ph === 'end') {
+    while (pl.z.hand.length > 7) { const worst = pl.z.hand.slice().sort((a, b) => cmcOf(b) - cmcOf(a))[0]; log(`${pl.name} discards ${worst.card.name}`); moveInst(worst.uid, p, 'graveyard'); }
+  }
+  nextPhase();
+}
+function botTick() {
+  if (!G || !G.rules || G.over || !botDriver()) return;
+  if (G.online && (!NET || NET.busy || NET.dirty)) return;
+  const p = G.active, pl = G.players[p];
+  if (!pl || !pl.bot) return;
+  if (pl.lost) return endTurn();
+  const key = G.turn + '/' + p;
+  if (key !== botKey) { botKey = key; botSkip = new Set(); botSeen = null; }
+  try { botStep(p, pl, key); } catch (e) { console.warn('Bot error', e); }
+}
+setInterval(botTick, 900);
+
+/* ---------- Oracle text and rulings, straight from Gatherer ---------- */
+async function showRules(c) {
+  overlay(`<b>${esc(c.name)}</b><div class="dim">${esc(c.type)}${c.mana ? ' · ' + esc(c.mana) : ''}${c.pt ? ' · ' + esc(c.pt) : ''}</div>
+    <div class="rtext" id="rulText">${esc(c.text) || '<span class="dim">No rules text.</span>'}</div>
+    <div class="rul" id="rulBody"><span class="dim">Asking Gatherer…</span></div>
+    <div class="row"><span id="rulSrc" class="dim" style="flex:1;font-size:12px"></span><button id="rulClose" class="primary">Close</button></div>`);
+  $('#rulClose').onclick = closeOverlay;
+  const body = () => { const b = $('#rulBody'); return b && b.isConnected ? b : null; };
+  const real = c.id && !c.custom && !/^(custom-|tok-)/.test(c.id);
+  if (!real) { if (body()) body().innerHTML = '<span class="dim">This is a custom card, so Gatherer has no rulings for it.</span>'; return; }
+  let data = null;
+  try {
+    if (!c.mvid) {
+      // The newest printing often isn't on Gatherer yet (and older saved cards have no id): use any printing that is
+      c.mvid = -1;
+      try {
+        const j = await sf(`${API}/cards/search?unique=prints&order=released&q=${encodeURIComponent('!"' + c.name.split(' // ')[0] + '"')}`);
+        const hit = j.data.find(d => (d.multiverse_ids || []).length);
+        if (hit) c.mvid = hit.multiverse_ids[0];
+      } catch (e) { if (e.status !== 404) c.mvid = 0; }
+      const known = Cards.byId.get(c.id); if (known && c.mvid) { known.mvid = c.mvid; cacheCards([known]); }
+    }
+    if (LOCAL && c.mvid > 0) {
+      const r = await fetch('/gatherer?mvid=' + c.mvid);
+      if (r.ok) {
+        const j = await r.json(), a = String(j.name || '').toLowerCase().split(' // ')[0], b = c.name.toLowerCase().split(' // ')[0];
+        if (a && (a === b || a.includes(b) || b.includes(a))) data = j;
+      }
+    }
+  } catch (e) { console.warn(e); }
+  if (!data) {
+    try {
+      const j = await sf(`${API}/cards/${c.id}/rulings`);
+      data = { source: 'scryfall', url: c.uri, rulings: j.data.filter(r => r.source === 'wotc').map(r => ({ rulingDate: r.published_at, rulingStatement: r.comment })) };
+    } catch (e) { if (body()) body().innerHTML = `<span class="dim">${esc(e.message)}</span>`; return; }
+  }
+  if (!body()) return;
+  if (data.source === 'gatherer' && data.text && !c.name.includes(' // ')) $('#rulText').textContent = data.text;
+  const rs = data.rulings || [];
+  body().innerHTML = rs.length
+    ? rs.map(r => `<div><small>${esc(String(r.rulingDate || '').slice(0, 10))}</small><br>${esc(r.rulingStatement)}</div>`).join('')
+    : '<span class="dim">No rulings for this card.</span>';
+  $('#rulSrc').innerHTML = (data.source === 'gatherer' ? 'Oracle text and rulings from Gatherer' : 'Rulings by Wizards of the Coast, via Scryfall (Gatherer was not reachable)') +
+    (data.url ? ` · <a href="${esc(data.url)}" target="_blank" rel="noopener" style="color:var(--accent)">open ↗</a>` : '');
+}
+
+/* ---------- Drag & drop ---------- */
+document.addEventListener('dragstart', e => {
+  const ci = e.target.closest && e.target.closest('.ci[data-uid]'); if (!ci) return;
+  const src = G && findInst(+ci.dataset.uid);
+  if (src && !canControl(src.p)) { e.preventDefault(); return notYours(src.p); }       // can't pick up another player's card
+  e.dataTransfer.setData('text/plain', ci.dataset.uid); e.dataTransfer.effectAllowed = 'move';
+  hideCtx(); hidePreview();
+});
+document.addEventListener('dragover', e => {
+  const d = e.target.closest && e.target.closest('.drop');
+  $$('.drop.over').forEach(x => x !== d && x.classList.remove('over'));
+  if (d) { e.preventDefault(); d.classList.add('over'); }
+});
+document.addEventListener('dragend', () => $$('.drop.over').forEach(x => x.classList.remove('over')));
+document.addEventListener('drop', e => {
+  const d = e.target.closest && e.target.closest('.drop'); if (!d || !G) return;
+  e.preventDefault(); $$('.drop.over').forEach(x => x.classList.remove('over'));
+  const uid = +e.dataTransfer.getData('text/plain'); if (!uid) return;
+  const moving = findInst(uid); if (!moving) return;
+  if (!canControl(moving.p)) return notYours(moving.p);
+  const holder = d.closest('[data-p]'); if (!holder) return;
+  const toP = +holder.dataset.p, toZone = d.dataset.zone;
+  if (G.rules && toZone === 'battlefield' && moving.zone !== 'battlefield') {
+    // dragging a card into play is the same as playing it: it has to be paid for
+    if ((moving.zone === 'hand' || moving.zone === 'command') && toP === moving.p) return playCard(moving);
+    return toast(moving.zone === 'hand' || moving.zone === 'command' ? 'Play your cards onto your own battlefield' : 'Cards only come back from there through a card effect: right-click it to move it', 3200);
+  }
+  moveInst(uid, toP, toZone, 'top');
+});
+
+/* ---------- Context menu ---------- */
+function hideCtx() { $('#ctx').style.display = 'none'; }
+document.addEventListener('click', e => { if (!e.target.closest('#ctx')) hideCtx(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { hideCtx(); if ($('#overlay').style.display !== 'flex') closeViewer(); } });
+document.addEventListener('contextmenu', e => {
+  if (!G) return;
+  const ci = e.target.closest && e.target.closest('.ci[data-uid]'); if (!ci) return;
+  e.preventDefault();
+  const f = findInst(+ci.dataset.uid); if (!f) return;
+  const { x, zone, p } = f, c = x.card, items = [];
+  if (zone === 'battlefield') {
+    items.push(['Tap / untap', 'tap'], ['+1/+1 counter', 'c:+1/+1:1'], ['−1/−1 counter', 'c:-1/-1:1']);
+    if (x.counters.loyalty != null) items.push(['Loyalty +1', 'c:loyalty:1'], ['Loyalty −1', 'c:loyalty:-1']);
+    items.push(['Other counter…', 'cx'], ['Remove all counters', 'cc'], ['Face down / up', 'fd']);
+    if (c.back) items.push(['Transform / flip', 'flip']);
+    items.push(['Copy as a token', 'clone']);
+    if (G.rules && !x.faceDown) {
+      items.push(['-']);
+      if (isCreature(x)) items.push(['Deal damage to this…', 'dmg'], ['+X/+X until end of turn…', 'bonT']);
+      items.push(['Lasting P/T bonus…', 'bonP'], ['Give keywords…', 'kw']);
+      if (/\b(Equipment|Aura)\b/.test(c.type || '')) items.push([x.att != null ? 'Unattach' : 'Attach to a creature…', 'att']);
+    }
+    if (G.players.length > 1) {
+      items.push(['-']);
+      if (isCreature(x)) items.push(['⚔ Combat damage to a player…', 'cdmg']);
+      if (isCreature(x) && hasMyriad(x, p)) items.push(['⚔ Attack with myriad…', 'myriad']);
+      if (hasText(x, /each (other )?opponent|each player|target player|any target/i)) items.push(['Damage / drain players…', 'pe']);
+    }
+    G.players.forEach((pl, j) => { if (j !== p) items.push([`Give control to ${pl.name}`, 'give:' + j]); });
+    items.push(['-']);
+  }
+  for (const z of ['hand', 'battlefield', 'graveyard', 'exile', 'command']) if (z !== zone) items.push([z === 'battlefield' && G.rules ? '→ Battlefield without paying (card effect only)' : `→ ${ZLABEL[z]}`, 'mv:' + z]);
+  items.push(['→ Library top', 'mv:library:top'], ['→ Library bottom', 'mv:library:bottom']);
+  if (zone === 'library' || zone === 'hand') items.push(['Reveal to table', 'reveal']);
+  const mine = canControl(p);
+  if (!mine) {                                          // another player's card: read it, or apply what your own spell does to it
+    items.length = 0;
+    if (zone === 'battlefield' && !x.faceDown && actor() >= 0) {
+      if (G.rules && isCreature(x)) items.push(['Deal damage to this…', 'dmg']);
+      items.push(['−1/−1 counter', 'c:-1/-1:1'], ['Tap / untap', 'tap'], ['Destroy (to graveyard)', 'mv:graveyard'], ['Exile', 'mv:exile'], ["Return to owner's hand", 'mv:hand']);
+    }
+  }
+  if (!x.faceDown) items.push(['-'], ['Oracle text & rulings (Gatherer)…', 'rul']);
+  const m = $('#ctx');
+  m.innerHTML = `<div style="color:var(--gold);cursor:default;font-weight:600">${esc(x.faceDown ? 'Face-down card' : c.name)}</div>${mine ? '' : `<div class="dim" style="cursor:default;font-size:12px">${esc(G.players[p].name)}'s card. Only what your own spell or ability does to it:</div>`}<hr>` +
+    items.map(([t, a]) => t === '-' ? '<hr>' : `<div data-a="${a}">${esc(t)}</div>`).join('') +
+    (c.uri ? `<hr><a href="${esc(c.uri)}" target="_blank" rel="noopener">Open on Scryfall ↗</a>` : '');
+  m.style.display = 'block';
+  const r = m.getBoundingClientRect();
+  m.style.left = Math.min(e.clientX, innerWidth - r.width - 6) + 'px';
+  m.style.top = Math.min(e.clientY, innerHeight - r.height - 6) + 'px';
+  m.onclick = async ev => {
+    const a = ev.target.dataset.a; if (!a) return;
+    hideCtx();
+    if (!mine && a !== 'rul') log(`${G.players[actor()].name} uses an effect on ${G.players[p].name}'s ${c.name}:`, 't');
+    const cur = findInst(x.uid); if (!cur) return;
+    if (a === 'tap') x.tapped = !x.tapped;
+    else if (a.startsWith('c:')) {
+      const [, k, d] = a.split(':'); let v = (x.counters[k] || 0) + +d;
+      const opp = k === '+1/+1' ? '-1/-1' : k === '-1/-1' ? '+1/+1' : null;
+      if (opp && x.counters[opp]) { const cancel = Math.min(v, x.counters[opp]); v -= cancel; x.counters[opp] -= cancel; }
+      x.counters[k] = Math.max(0, v); log(`${c.name}: ${k} counter → ${x.counters[k]}`);
+    }
+    else if (a === 'cx') { const k = await askText('Counter name (e.g. charge, shield, oil, stun)', 'charge'); if (k) { const n = parseInt(await askText(`How many ${k} counters? (negative removes)`, '1'), 10) || 0; x.counters[k] = Math.max(0, (x.counters[k] || 0) + n); log(`${c.name}: ${k} → ${x.counters[k]}`); } }
+    else if (a === 'cc') x.counters = {};
+    else if (a === 'fd') { x.faceDown = !x.faceDown; log(`${G.players[p].name} turns a card face ${x.faceDown ? 'down' : 'up'}${x.faceDown ? '' : ': ' + c.name}`); }
+    else if (a === 'flip') { x.flipped = !x.flipped; log(`${c.name} transforms`); }
+    else if (a === 'clone') { G.players[p].z.battlefield.push(inst(c, p, true)); log(`${G.players[p].name} creates a token copy of ${c.name}`); }
+    else if (a === 'rul') return showRules(c);
+    else if (a === 'dmg') {
+      const n = parseInt(await askText(`How much damage to ${c.name}?`, '1'), 10), y = (findInst(x.uid) || {}).x;
+      if (!(n > 0) || !y) return;
+      y.dmg = (y.dmg || 0) + n; log(`${c.name} takes ${n} damage`);
+    }
+    else if (a === 'bonT' || a === 'bonP') {
+      const last = a === 'bonP', old = x.bonP || [0, 0];
+      const v = await askText(last ? `Lasting bonus for ${c.name} (equipment, auras, anthems). 0/0 clears it.` : `${c.name} gets … until end of turn`, last ? `${old[0] >= 0 ? '+' : ''}${old[0]}/${old[1] >= 0 ? '+' : ''}${old[1]}` : '+1/+1');
+      const mm = (v || '').match(/([+-]?\d+)\s*\/\s*([+-]?\d+)/), y = (findInst(x.uid) || {}).x;
+      if (!mm || !y) return;
+      if (last) y.bonP = [+mm[1], +mm[2]]; else y.bonT = [(y.bonT ? y.bonT[0] : 0) + +mm[1], (y.bonT ? y.bonT[1] : 0) + +mm[2]];
+      log(`${c.name} gets ${mm[1]}/${mm[2]}${last ? '' : ' until end of turn'}`);
+    }
+    else if (a === 'kw') {
+      const v = await askText(`Keywords for ${c.name} until end of turn, e.g. "flying, trample". Start with * to make them last. Blank clears.`, ''), y = (findInst(x.uid) || {}).x;
+      if (v === null || !y) return;
+      const last = v.startsWith('*'), list = v.replace('*', '').split(',').map(s => s.trim().toLowerCase()).filter(k => KEYWORDS.includes(k));
+      if (!v) { delete y.kwT; delete y.kwP; log(`${c.name} loses its given keywords`); }
+      else if (!list.length) { toast('Keywords I know: ' + KEYWORDS.join(', '), 6000); return; }
+      else { const key = last ? 'kwP' : 'kwT'; y[key] = [...new Set([...(y[key] || []), ...list])]; log(`${c.name} gains ${list.join(', ')}${last ? '' : ' until end of turn'}`); }
+    }
+    else if (a === 'att') {
+      if (x.att != null) { delete x.att; log(`${c.name} is unattached`); }
+      else {
+        const cs = []; G.players.forEach((pl, j) => pl.z.battlefield.forEach(y => { if (isCreature(y) && !y.faceDown && y.uid !== x.uid) cs.push([y, j]); }));
+        if (!cs.length) { toast('No creatures to attach it to'); return; }
+        const i = await pickOption(`Attach ${c.name} to…`, cs.map(([y, j]) => `${esc(y.card.name)} <span class="dim">(${esc(G.players[j].name)})</span>`));
+        const y = (findInst(x.uid) || {}).x;
+        if (i == null || !y || !findInst(cs[i][0].uid)) return;
+        y.att = cs[i][0].uid; log(`${c.name} is attached to ${cs[i][0].card.name}`);
+      }
+    }
+    else if (a === 'cdmg') return combatDamage(x, p);
+    else if (a === 'myriad') return myriadAttack(x, p);
+    else if (a === 'pe') return playersEffect(p, c.name);
+    else if (a.startsWith('give:')) return moveInst(x.uid, +a.split(':')[1], 'battlefield');
+    else if (a.startsWith('mv:')) {
+      const [, z, pos] = a.split(':');
+      if (z === 'battlefield' && G.rules) log(`${G.players[p].name} puts ${c.name} onto the battlefield WITHOUT PAYING, by hand`, 't');
+      return moveInst(x.uid, p, z, pos || 'top');
+    }
+    else if (a === 'reveal') log(`${G.players[p].name} reveals ${c.name}`, 't');
+    render();
+  };
+});
+
+$('#csize').oninput = e => document.documentElement.style.setProperty('--cw', e.target.value + 'px');
+$('#overlay').addEventListener('mousedown', e => { if (e.target.id === 'overlay') closeOverlay(); });
+
+/* ====================== Online rooms ======================
+   The server keeps one shared document per room: { lobby, game }. Every player polls for
+   newer versions and pushes their own changes. A push made from an out-of-date version is
+   refused, so two players acting at the same instant can't overwrite each other. */
+let NET = null;          // { room, cid, v, data, me, busy, dirty, lastSent, timer, fails }
+const MAX_SEATS = 8;
+function clientId() {
+  try { let c = localStorage.getItem('at-cid'); if (!c) { c = uidGen() + uidGen(); localStorage.setItem('at-cid', c); } return c; }
+  catch { return (window.__cid = window.__cid || uidGen() + uidGen()); }
+}
+function myName() { try { return localStorage.getItem('at-name') || 'Player'; } catch { return 'Player'; } }
+function rememberName(n) { try { localStorage.setItem('at-name', n); } catch { } }
+const roomFromHash = () => (location.hash.match(/room=([A-Z0-9]{4,8})/i) || [])[1]?.toUpperCase() || null;
+
+async function roomGet(id, since) {
+  const r = await fetch(`/room/${id}?v=${since}`, { cache: 'no-store' });
+  if (r.status === 404) throw Object.assign(new Error('That room does not exist (the host may have restarted with a new room).'), { gone: true });
+  return r.json();
+}
+async function roomPut(id, base, data) {
+  const r = await fetch(`/room/${id}?base=${base}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
+  const j = await r.json();
+  return { ok: r.ok, conflict: r.status === 409, ...j };
+}
+
+// Change the shared document safely (retries if someone else changed it first)
+async function netModify(fn) {
+  for (let tries = 0; tries < 8; tries++) {
+    const d = JSON.parse(JSON.stringify(NET.data || {}));
+    if (fn(d) === false) return false;
+    const r = await roomPut(NET.room, NET.v, d);
+    if (r.ok) { NET.v = r.v; NET.data = d; onRoomData(true); return true; }
+    if (r.conflict) { NET.v = r.v; NET.data = r.data; continue; }
+    throw new Error(r.error || 'Room update failed');
+  }
+  toast('The room is busy, try again'); return false;
+}
+
+// Game state <-> room document (cards are stored once in a lookup table to keep it small)
+function packGame(g) {
+  const cards = {};
+  const out = JSON.parse(JSON.stringify(g, (k, v) => (k === 'card' && v && v.id) ? (cards[v.id] = v, v.id) : v));
+  delete out.viewHand; delete out.revealed; delete out.view;
+  return { g: out, cards };
+}
+function unpackGame(p) {
+  const cards = p.cards || {};
+  Cards.add(Object.values(cards));
+  const g = p.g;
+  for (const pl of g.players) for (const z in pl.z) pl.z[z].forEach(x => { x.card = cards[x.card] || { id: x.card, name: '?', mana: '', type: '', text: '', pt: '', loy: '', img: '', sm: '', back: '' }; });
+  g.online = true;
+  return g;
+}
+
+function applyRemoteGame() {
+  const view = G && G.view;
+  G = unpackGame(NET.data.game);
+  G.view = view;
+  NET.me = G.players.findIndex(p => p.cid === NET.cid);
+  U = 1 + Math.max(0, ...G.players.flatMap(p => Object.values(p.z).flat().map(x => x.uid)));
+  NET.lastSent = JSON.stringify(packGame(G));   // so the next render doesn't echo it back
+}
+
+function onRoomData(fromMe) {
+  const d = NET.data || {};
+  if (d.game) {
+    if (!fromMe || !G || !G.online) applyRemoteGame();
+    if (!$('#play').classList.contains('on')) showTab('play'); else render();
+  } else {
+    if (G && G.online) { G = null; closeViewer(); }
+    if ($('#play').classList.contains('on')) renderLobby();
+  }
+}
+
+// Called after every local render while in an online game: push if anything changed
+function netChanged() {
+  if (!NET || !G || !G.online) return;
+  const packed = JSON.stringify(packGame(G));
+  if (packed === NET.lastSent) return;
+  NET.dirty = true;
+  if (!NET.busy) setTimeout(netPush, 60);
+}
+async function netPush() {
+  if (!NET || NET.busy || !NET.dirty || !G) return;
+  NET.busy = true; NET.dirty = false;
+  const game = packGame(G), body = { ...NET.data, game };
+  try {
+    const r = await roomPut(NET.room, NET.v, body);
+    if (r.ok) { NET.v = r.v; NET.data = body; NET.lastSent = JSON.stringify(game); NET.fails = 0; }
+    else if (r.conflict) {
+      NET.v = r.v; NET.data = r.data; NET.dirty = false;
+      if (NET.data.game) applyRemoteGame();
+      toast('Another player moved at the same moment. Your last move was undone, please do it again.', 3500);
+      NET.busy = false; render(); return;
+    }
+  } catch (e) { NET.dirty = true; NET.fails = (NET.fails || 0) + 1; toast('Connection problem, retrying…'); }
+  NET.busy = false;
+  if (NET && NET.dirty) setTimeout(netPush, NET.fails ? 1500 : 60);
+}
+
+async function netPoll() {
+  if (!NET || NET.busy || NET.dirty) return;
+  try {
+    const r = await roomGet(NET.room, NET.v);
+    NET.fails = 0; NET.seen = Date.now();
+    if (r.data !== undefined && r.v > NET.v && !NET.busy && !NET.dirty) { NET.v = r.v; NET.data = r.data; onRoomData(false); }
+  } catch (e) {
+    NET.fails = (NET.fails || 0) + 1;
+    if (e.gone) { toast(e.message, 5000); netLeave(); }
+  }
+}
+function netStatus() { return !NET ? '' : NET.fails ? '⚠ reconnecting…' : '● connected'; }
+
+function netStart(room) {
+  if (NET) clearInterval(NET.timer);
+  NET = { room, cid: clientId(), v: 0, data: null, me: -1, busy: false, dirty: false, lastSent: '', fails: 0 };
+  NET.timer = setInterval(netPoll, 700);
+  if (location.hash !== '#room=' + room) history.replaceState(null, '', '#room=' + room);
+}
+function netLeave() {
+  if (NET) clearInterval(NET.timer);
+  NET = null; G = null; closeViewer();
+  history.replaceState(null, '', location.pathname);
+  renderSetup();
+}
+
+function seatFrom(name, deck) {
+  return { cid: clientId(), name, deckName: deck.name, count: deckCount(deck), entries: deckEntries(deck) };
+}
+
+async function netCreate() {
+  const name = ($('#onName').value || '').trim() || 'Host', deck = decks.find(d => d.id === $('#onDeck').value);
+  if (!deck) return toast('Make a deck first (Decks tab)');
+  rememberName(name);
+  try {
+    const { id } = await (await fetch('/room/new', { method: 'POST' })).json();
+    netStart(id);
+    await netModify(d => { d.lobby = { host: NET.cid, life: deck.format === 'commander' ? 40 : 20, seats: [seatFrom(name, deck)] }; d.game = null; });
+  } catch (e) { toast('Could not create a room. Start the game with "Start Arcane Table.bat". (' + e.message + ')', 5000); }
+}
+async function netJoin(room) {
+  netStart(room);
+  try {
+    const r = await roomGet(room, 0);
+    NET.v = r.v; NET.data = r.data || {};
+    onRoomData(false);
+    showTab('play');
+  } catch (e) { toast(e.message, 5000); netLeave(); }
+}
+
+let botDeckChoice = '';   // the host's pick in the lobby ('' = a random deck for each bot)
+let serverInfo = null;
+async function getInfo() { if (!serverInfo) try { serverInfo = await (await fetch('/info')).json(); } catch { serverInfo = {}; } return serverInfo; }
+
+async function renderLobby() {
+  $('#table').style.display = 'none'; const s = $('#setup'); s.style.display = 'flex';
+  const d = NET.data || {}, lob = d.lobby;
+  if (!lob) { s.innerHTML = `<h2>Room ${esc(NET.room)}</h2><p class="dim">Connecting…</p>`; return; }
+  const seats = lob.seats || [], mine = seats.findIndex(x => x.cid === NET.cid), host = lob.host === NET.cid;
+  const size = lob.size == null ? 4 : lob.size, nBots = Math.max(0, Math.min(size, MAX_SEATS) - seats.length);   // seats nobody took go to bots
+  const info = await getInfo();
+  const page = location.pathname.replace(/^\//, '') || 'arcane-table.html';
+  const here = location.hostname === 'localhost' || location.hostname === '127.0.0.1' ? null : location.origin;
+  const links = [];
+  if (info.public) links.push(['From anywhere (internet)', `${info.public}/${page}#room=${NET.room}`]);
+  if (here && here !== info.public) links.push(['This link', `${here}/${page}#room=${NET.room}`]);
+  (Array.isArray(info.lan) ? info.lan : []).forEach(o => links.push(['Same Wi-Fi', `${o}/${page}#room=${NET.room}`]));
+  const opts = decks.map(x => `<option value="${x.id}">${esc(x.name)} (${deckCount(x)})</option>`).join('');
+  s.innerHTML = `<h2>Room ${esc(NET.room)}</h2>
+    <div><b>Invite link</b> <span class="dim">send this to your friends</span></div>
+    ${links.length ? links.map(([l, u]) => `<div class="row"><span class="dim" style="width:170px">${l}</span><input readonly value="${esc(u)}" style="flex:1" onclick="this.select()"><button data-copy="${esc(u)}">Copy</button></div>`).join('')
+      : `<div class="dim">Only this computer can reach the game right now. To invite people:<br>• Same Wi-Fi: run <b>Allow friends on my Wi-Fi.bat</b> once, then restart the game.<br>• Anywhere: start with <b>Play online (internet link).bat</b> (see README-ONLINE.txt).</div>`}
+    <h3 style="margin-bottom:0">Players (${seats.length}/${MAX_SEATS})</h3>
+    <div style="display:flex;flex-direction:column;gap:4px">${seats.map((x, i) => `<div class="ditem"><span>${i + 1}. ${esc(x.name)}${x.cid === lob.host ? ' <span class="tag">HOST</span>' : ''}${x.cid === NET.cid ? ' (you)' : ''}</span><small>${esc(x.deckName)} · ${x.count} cards</small></div>`).join('') || '<span class="dim">Nobody yet.</span>'}</div>
+    ${mine < 0 ? (seats.length < MAX_SEATS
+      ? `<div class="row"><label>Your name <input id="jName" value="${esc(myName())}" style="width:150px"></label><label>Your deck <select id="jDeck">${opts}</select></label><button class="primary" id="jJoin">Join</button></div>
+         <p class="dim" style="margin:0">No deck yet? Open the <b>Decks</b> tab, paste your decklist, then come back here.</p>`
+      : '<p class="dim">The room is full.</p>')
+      : `<div class="row"><label>Change deck <select id="jDeck">${opts}</select></label><button id="jSwap">Use this deck</button><button id="jLeave" class="danger">Leave room</button></div>`}
+    ${host ? `<div class="row"><label>Table size <select id="jSize"><option value="0" ${!size ? 'selected' : ''}>Only the people here</option>${[2, 3, 4, 5, 6, 7, 8].map(k => `<option value="${k}" ${k === size ? 'selected' : ''}>${k} seats, bots take the empty ones</option>`).join('')}</select></label>
+        <label>Bots play <select id="jBotDeck"><option value="">a random deck of mine</option>${opts}</select></label></div>
+        <div class="row"><label>Starting life <input id="jLife" type="number" value="${lob.life || 40}" style="width:70px"></label>
+        <button class="primary" id="jStart" ${seats.length ? '' : 'disabled'}>Start game (${seats.length} player${seats.length === 1 ? '' : 's'}${nBots ? ` + ${nBots} bot${nBots === 1 ? '' : 's'}` : ''})</button></div>`
+      : `<p class="dim" style="margin:0">Waiting for the host to start the game…${nBots ? ` Bots will take the ${nBots} empty seat${nBots === 1 ? '' : 's'}.` : ''}</p>`}
+    <div class="dim" style="font-size:12px">${netStatus()}</div>`;
+  $$('[data-copy]', s).forEach(b => b.onclick = async () => { try { await navigator.clipboard.writeText(b.dataset.copy); toast('Link copied'); } catch { toast('Select the link and press Ctrl+C'); } });
+  if (mine >= 0 && $('#jDeck')) { const cur = decks.find(x => x.name === seats[mine].deckName); if (cur) $('#jDeck').value = cur.id; }
+  if ($('#jJoin')) $('#jJoin').onclick = () => {
+    const name = $('#jName').value.trim() || 'Player', deck = decks.find(x => x.id === $('#jDeck').value);
+    if (!deck) return toast('Make a deck first (Decks tab)');
+    rememberName(name);
+    netModify(d => { if (d.game) return false; const ss = d.lobby.seats; if (ss.some(x => x.cid === NET.cid) || ss.length >= MAX_SEATS) return false; ss.push(seatFrom(name, deck)); });
+  };
+  if ($('#jSwap')) $('#jSwap').onclick = () => {
+    const deck = decks.find(x => x.id === $('#jDeck').value); if (!deck) return;
+    netModify(d => { const st = d.lobby.seats.find(x => x.cid === NET.cid); if (!st) return false; Object.assign(st, seatFrom(st.name, deck)); });
+  };
+  if ($('#jLeave')) $('#jLeave').onclick = async () => {
+    await netModify(d => { d.lobby.seats = d.lobby.seats.filter(x => x.cid !== NET.cid); });
+    netLeave();
+  };
+  if ($('#jLife')) $('#jLife').onchange = e => netModify(d => { d.lobby.life = +e.target.value || 40; });
+  if ($('#jSize')) $('#jSize').onchange = e => netModify(d => { d.lobby.size = +e.target.value || 0; });
+  if ($('#jBotDeck')) { if (decks.some(x => x.id === botDeckChoice)) $('#jBotDeck').value = botDeckChoice; $('#jBotDeck').onchange = e => { botDeckChoice = e.target.value; }; }
+  if ($('#jStart')) $('#jStart').onclick = () => {
+    const life = +$('#jLife').value || 40;
+    netModify(d => {
+      if (d.game || !d.lobby.seats.length) return false;
+      const all = d.lobby.seats.slice(), want = Math.min(d.lobby.size == null ? 4 : d.lobby.size, MAX_SEATS);
+      const usable = decks.filter(x => deckCount(x) > 0);
+      for (let k = 1; all.length < want && usable.length; k++) {           // empty seats become bots, moved by the host's browser
+        const deck = usable.find(x => x.id === botDeckChoice) || usable[Math.floor(Math.random() * usable.length)];
+        all.push({ bot: true, cid: 'bot-' + uidGen(), name: 'Bot ' + k, deckName: deck.name, count: deckCount(deck), entries: deckEntries(deck) });
+      }
+      const g = buildGame(all, life, false);
+      g.online = true;
+      d.game = packGame(g);
+      d.lobby.seats = all.map(({ entries, ...rest }) => rest);   // decks now live in the game
+      d.lobby.life = life;
+      G = null;
+    });
+  };
+}
+
+/* ====================== Init ====================== */
+(async () => {
+  // Room links connect straight away; decks load alongside
+  const room = roomFromHash();
+  if (room && LOCAL) netJoin(room);
+  window.addEventListener('hashchange', () => { const r = roomFromHash(); if (r && LOCAL && (!NET || NET.room !== r)) netJoin(r); });
+  try {
+    Cards.add(await DB.allCards() || []);
+    decks = (await DB.get('decks')) || [];
+    savedGame = (await DB.get('game')) || null;
+    aliases = (await DB.get('aliases')) || {};
+  } catch (e) { console.warn(e); }
+  curDeck = decks[0] || null;
+  renderAddTo();
+  if (NET && !G && $('#play').classList.contains('on')) renderLobby();   // show the decks that just loaded
+  await runSearch(false);
+  if (startersPending()) {
+    await installStarters(false);
+    curDeck = decks.find(d => d.starter === STARTERS[0].key) || decks[0];
+    renderAddTo(); renderBrowse();
+  }
+})();
+</script>
+</body>
+</html>
