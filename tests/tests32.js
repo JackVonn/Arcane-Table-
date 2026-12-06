@@ -38,11 +38,37 @@ window.addEventListener('load', () => setTimeout(async () => {
     ok('…and it returns to the player on turn afterwards', opp(2).classList.contains('big'));
     ok('your own board never moves: still the whole bottom', $('#boards .splitBot .pboard').dataset.p === '0' && W($('#boards .splitBot .pboard')) > bw - 20);
     ok('cards on the big board can be used as usual (they carry their ids)', !!opp(2).querySelector('.pboard .ci[data-uid]') && !!$('#boards .splitBot .ci[data-uid]'));
-    ok('the by-hand buttons are tucked away while changes by hand are off', !vis($('#boards .splitBot [data-act="shuffle"]')) && vis($('#boards .splitBot [data-act="life"]')));
+    ok('the by-hand buttons are tucked away while changes by hand are off', !vis($('#boards .splitBot [data-act="shuffle"]')) && !vis($('#boards .splitBot [data-act="life"]')) && !vis($('#boards .splitBot [data-act="poison"]')) && vis($('#boards .splitBot .lv')));
     $('#byHand').checked = true; render(); await wait(50);
     ok('…and come back when "Allow changes by hand" is ticked', vis($('#boards .splitBot [data-act="shuffle"]')));
     $('#byHand').checked = false;
 
+
+    // --- the hand lies over the table and tucks away; one table, no boxes; poison is automatic ---
+    game(4); await wait(100);
+    const hb = $('#handbar'), hcs = getComputedStyle(hb), tm = $('#tmain').getBoundingClientRect();
+    ok('the hand lies over the bottom of the table instead of taking its own strip', hcs.position === 'absolute' && Math.abs($('#boards').getBoundingClientRect().bottom - tm.bottom) < 2, `${hcs.position} ${$('#boards').getBoundingClientRect().bottom} ${tm.bottom}`);
+    const shift = () => new DOMMatrix(getComputedStyle(hb).transform).m42;
+    document.head.insertAdjacentHTML('beforeend', '<style>#handbar{transition:none!important}</style>');
+    ok('when the mouse is not on it, it slides down so only the tops of the cards show', shift() > 100 && Math.abs(hb.offsetHeight - shift() - 52) < 3, `${shift()} of ${hb.offsetHeight}`);
+    hb.classList.add('open');
+    ok('…and it comes all the way up when it is opened', shift() === 0);
+    hb.classList.remove('open');
+    ok('…the same happens when the mouse is on it', [...document.styleSheets].flatMap(s => { try { return [...s.cssRules]; } catch (e) { return []; } }).some(r => /#handbar:hover/.test(r.selectorText || '') && /transform:\s*none/.test(r.cssText)));
+    ok('the table keeps a strip free under the tucked-away hand', parseFloat(getComputedStyle($('#boards')).paddingBottom) >= 52);
+    const pb = getComputedStyle($('#boards .splitBot .pboard')), ob = getComputedStyle(opp(1).querySelector('.pboard'));
+    ok('the boards are one table, not separate boxes: no borders, no gaps', pb.borderTopWidth === '0px' && ob.borderTopWidth === '0px' && pb.borderRadius === '0px' && getComputedStyle($('#boards')).gap.startsWith('0') && getComputedStyle($('#boards .pile')).borderTopColor.replace(/\s/g, '') === 'rgba(0,0,0,0)', `${pb.borderTopWidth} ${getComputedStyle($('#boards')).gap} ${getComputedStyle($('#boards .pile')).borderTopColor}`);
+    ok('poison is not shown while nobody has any', !vis($('#boards .splitBot .poison')));
+    const pick0 = pickOption; pickOption = async () => 0;
+    const src = inst(bear, 0); delete src.sick; G.players[0].z.battlefield.push(src);
+    ok('"Each opponent gets a poison counter" and "target player gets two poison counters" are understood', ['Each opponent gets a poison counter.', 'Target player gets two poison counters.', 'That player gets a poison counter.'].every(t => !effectProgram(t).manual.length));
+    await runTrigger(src, 0, 'Each opponent gets two poison counters.'); for (let i = 0; i < 40 && (stackItems().length || resolving || tickBusy); i++) await wait(250);
+    render(); await wait(50);
+    ok('a card effect gives the poison counters by itself', G.players[1].poison === 2 && G.players[2].poison === 2 && G.players[0].poison === 0, G.players.map(p => p.poison).join());
+    ok('…and then the count shows on that player\'s board, with no buttons to change it', vis(opp(1).querySelector('.poison')) && /2/.test(opp(1).querySelector('.poison').textContent) && !vis(opp(1).querySelector('[data-act="poison"]')));
+    G.players[3].poison = 10; checkState(); render(); await wait(50);
+    ok('ten poison counters and that player is out', G.players[3].lost === true);
+    pickOption = pick0;
     game(2); await wait(100);
     ok('with one opponent the whole top is theirs', W(opp(1)) > W($('#boards')) - 20 && vis(opp(1).querySelector('.pboard')) && !opp(1).classList.contains('mini'));
     G.active = 1; render(); await wait(50);

@@ -313,10 +313,30 @@ label{color:var(--dim)}
 /* piles of overlapping cards on the table (the command zone): the same sliding aside */
 .bfseat .bfcmd .ci:hover{z-index:4}
 .bfseat .bfcmd .ci:hover+.ci{margin-left:4px}
-#handbar{flex:none;border-top:1px solid var(--line);background:#0b0d12;padding:6px 8px;display:flex;gap:10px;align-items:center;min-height:190px}
 #handbar .hand{flex:1;display:flex;gap:6px;overflow-x:auto;overflow-y:hidden;padding:8px 6px;min-height:calc(var(--cw)*1.4 + 16px);--cw:122px;min-width:0}
-#handbar .hinfo{display:flex;flex-direction:column;gap:4px;width:150px;flex:none}
+#handbar .hinfo{display:flex;flex-direction:column;gap:4px;width:150px;flex:none;padding-top:8px}
 #handbar .hinfo button{font-size:12px;padding:3px 6px}
+/* The hand lies over the bottom of the table and tucks itself away: only the tops of the cards show
+   until the mouse is on it. The table underneath keeps a strip free for that peek. */
+#handbar{position:absolute;left:0;right:0;bottom:0;z-index:7;padding:6px 8px 4px;display:flex;gap:10px;align-items:flex-start;min-height:190px;box-sizing:border-box;
+  background:linear-gradient(to bottom,#0b0d1200 0,#0b0d12cc 34px,#0b0d12f2 70px);transform:translateY(calc(100% - var(--peek)));transition:transform .18s ease-out;--peek:52px}
+#handbar:hover,#handbar:focus-within,#handbar.open{transform:none}
+#tmain{--peek:52px}
+#boards{padding-bottom:calc(var(--peek) + 4px)}
+#boards.nohand .phead .bh{display:none}
+/* One table, not separate boxes */
+#boards.split{gap:0;padding:0 0 calc(var(--peek) + 4px);background:radial-gradient(ellipse at 50% 55%,#1c2434 0,#121722 55%,#0d0f14 100%)}
+#boards.split .pboard{background:none;border:0;border-radius:0;box-shadow:none}
+#boards.split .pboard.active{box-shadow:none;background:radial-gradient(ellipse at 50% 0,#d8b35a14 0,#d8b35a00 70%)}
+#boards.split .pboard.active .phead b{color:var(--gold)}
+#boards.split .phead{border-bottom:0}
+#boards.split .piles{border-left:0}
+#boards.split .pile{border-color:transparent}
+#boards.split .cnt{border-color:transparent;padding:2px 4px}
+#boards.split .bfrow.land{border-top-color:#ffffff0d}
+.splitTop{gap:0;border-bottom:1px solid #ffffff24}
+.opp+.opp{border-left:1px solid #ffffff14}
+.opp.mini>.oppTab{background:none;border:0;border-radius:0}
 #tside{width:230px;flex:none;border-left:1px solid var(--line);background:#0b0d12;padding:8px;display:flex;flex-direction:column;gap:7px;min-height:0}
 #tside .turn{font:600 15px Georgia,serif;color:var(--gold)}
 #log{flex:1;overflow:auto;font-size:12px;color:var(--dim);border-top:1px solid var(--line);padding-top:6px;display:flex;flex-direction:column;gap:2px}
@@ -1737,8 +1757,8 @@ function render() {
     return `<div class="pboard ${i === G.active ? 'active' : ''}" data-p="${i}">
       <div class="phead">${avOf(pl) ? avHTML(avOf(pl), 24) + ' ' : ''}${presenceDot(pl.cid)}<b>${esc(pl.name)}</b>${i === G.active ? '<span class="tag">TURN</span>' : ''}${pl.bot ? '<span class="tag" style="background:var(--accent)">BOT</span>' : ''}${pl.lost ? '<span class="tag" style="background:var(--red);color:#fff">OUT</span>' : ''}
         ${G.rules ? poolHTML(pl) : ''}
-        <span class="life ${pl.life <= 5 ? 'low' : ''}" title="Shift-click for ±5"><button data-act="life" data-d="-1">−</button><span class="lv" data-life="${i}">${pl.life}</span><button data-act="life" data-d="1">+</button></span>
-        <span class="poison" title="Poison counters">☠<button data-act="poison" data-d="-1">−</button>${pl.poison}<button data-act="poison" data-d="1">+</button></span>
+        <span class="life ${pl.life <= 5 ? 'low' : ''}" title="Shift-click for ±5"><button class="bh" data-act="life" data-d="-1">−</button><span class="lv" data-life="${i}">${pl.life}</span><button class="bh" data-act="life" data-d="1">+</button></span>
+        <span class="poison ${pl.poison ? '' : 'bh'}" title="Poison counters: 10 and that player loses">☠<button class="bh" data-act="poison" data-d="-1">−</button>${pl.poison}<button class="bh" data-act="poison" data-d="1">+</button></span>
         <span class="cnt drop" data-zone="hand" title="Drop here to put into this player's hand">Hand ${pl.z.hand.length}</span>
         <button class="bh" data-act="draw">Draw</button><button class="bh" data-act="untap">Untap all</button><button class="bh" data-act="shuffle">Shuffle</button>
         <button class="bh" data-act="mull">Mulligan</button><button class="bh" data-act="viewlib">Search library</button><button class="bh" data-act="look">Top N…</button>
@@ -4195,6 +4215,7 @@ function parseSentence(s, T) {
   if ((m = s.match(/^its controller may search their library for a basic land card, put (?:that card|it) onto the battlefield( tapped)?, then shuffle$/i))) return one({ op: 'ctrlBasic', tapped: !!m[1] });
   if ((m = s.match(new RegExp(`^${WHO}discards? ${NW} cards?( at random)?$`, 'i')))) return one({ op: 'discard', n: m[2], who: who(m[1]), random: !!m[3] });
   if ((m = s.match(new RegExp(`^${WHO}mills? ${NW} cards?$`, 'i')))) return one({ op: 'mill', n: m[2], who: who(m[1]) });
+  if ((m = s.match(new RegExp(`^${WHO}gets? ${NW} poison counters?$`, 'i')))) return one({ op: 'poison', n: m[2], who: who(m[1]) });
   const YOURS = /^(creatures|permanents|artifacts|enchantments|lands) you control$/i;       // "Creatures you control get…", "Permanents you control gain…"
   if ((m = s.match(/^(.+?) gets? ([+-](?:\d+|x))\/([+-](?:\d+|x))(?: and gains? (.+?))? until end of turn$/i))) {
     const kw = (m[4] || '').split(/,\s*(?:and\s+)?|\s+and\s+/).map(k => k.trim().toLowerCase()).filter(k => KEYWORDS.includes(k));
@@ -4819,6 +4840,7 @@ async function runProgram(prog, c) {
       } break;
       case 'discard': for (const i of seats(s.who)) await chooseDiscard(i, n, s.random, c.name); break;
       case 'mill': seats(s.who).forEach(i => { const lib = G.players[i].z.library; for (let k = 0; k < n && lib.length; k++) moveInst(lib[0].uid, i, 'graveyard'); }); break;
+      case 'poison': seats(s.who).forEach(i => { const q = G.players[i]; q.poison += n; say(`${q.name} gets ${n} poison counter${n === 1 ? '' : 's'} (poison → ${q.poison})`); }); break;
       case 'pump': {
         const a = sgn(s.a), b = sgn(s.b), fs = perms(s);
         if (s.dur === 'while') {                               // lasts for as long as the source stays where it is

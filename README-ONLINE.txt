@@ -229,6 +229,14 @@ THE TABLE
 - Dragging a card over a name tab opens that board so you can drop on it.
 - The Draw, Shuffle, Mulligan and similar buttons on each board are hidden
   unless "Allow changes by hand" is ticked.
+- The hand lies over the bottom of the table and tucks itself away: only
+  the tops of the cards show until you put the mouse on it, then it slides
+  up over the battlefield. Move away and it slides back down.
+- The table is one surface, not separate boxes: thin lines mark the sides.
+- Poison counters are given by the cards themselves (infect, toxic,
+  "gets a poison counter", proliferate). The count shows beside a player's
+  life once they have any; ten and they lose. The − and + buttons for life
+  and poison only show when "Allow changes by hand" is ticked.
 - The older tables are still under "Table style" in the side panel:
   Battlefield (look around) and Picture table.
 
