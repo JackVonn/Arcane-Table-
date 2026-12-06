@@ -91,14 +91,23 @@ BOTS
 - Playing on one computer: on the New game screen, set each seat to Human or Bot.
 
 THE CARDS TAB
-- "Advanced search…" opens a form like Gatherer's: card name, rules text
-  (all words, any word or an exact phrase), type, subtype, colour (exactly
-  these, these and maybe more, or only from these; optionally by colour
-  identity), mana cost, rarity, set code,
-  artist, flavour text and format. Mana value, power and toughness are each
-  one bar with two sliders: drag them to set the lowest and highest; the
-  whole bar means any, and the top end means "16 or more". The search it will run is shown as you
-  fill it in. It remembers what you typed until you press Clear.
+- "Advanced search…" opens a form like Gatherer's: card name, rules text,
+  type, subtype, colour (exactly these, these and maybe more, or only from
+  these; optionally by colour identity), mana cost, rarity, set code,
+  artist, flavour text and format.
+- Card name and rules text each have a dropdown: all of these words, any of
+  these words, or exact (exactly this name / this exact phrase).
+- Type and Subtype: click in the box to see the types there are, or start
+  typing to narrow the list. Enter (or a click) adds the word as a tag and
+  the box is ready for the next one; the × on a tag, or Backspace, removes
+  it. The dropdown beside the box says how tags combine: "and" finds cards
+  with all of them (Cat + Angel = Cat Angels), "or" finds cards with any of
+  them (Cat + Dog = every Cat and every Dog). Enter in an empty box searches.
+- Mana value, power and toughness are each one bar with two sliders: drag
+  them to set the lowest and highest; the whole bar means any, and the top
+  end means "16 or more".
+- The search it will run is shown as you fill the form in. It remembers
+  what you entered until you press Clear.
 - Custom cards are here now: open "Custom cards" above the results to make,
   edit, load or save them. "+" adds one to the deck at "Click adds to".
 - The format box says "Commander" (it still means legal in Commander).

@@ -43,13 +43,23 @@ label{color:var(--dim)}
 #customBox .row{margin:8px 0 6px}
 #customList{display:flex;flex-wrap:wrap;gap:6px;max-height:150px;overflow:auto}
 #customList .cust{width:240px}
-.adv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:7px 12px;align-items:center;width:min(620px,84vw);max-height:62vh;overflow:auto;padding-right:4px}
+.adv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:7px 12px;align-items:center;width:min(680px,86vw);max-height:62vh;overflow:auto;padding-right:4px}
 .adv>label{color:var(--dim);font-size:13px;white-space:nowrap}
 .adv input:not([type=checkbox]),.adv select{min-width:0}
 .adv>input,.adv>select{width:100%;box-sizing:border-box}
 .advrow{display:flex;gap:8px;align-items:center}
 .advrow.wrap{flex-wrap:wrap}
 .advrow>input:not([type=checkbox]){flex:1}
+.tags{position:relative;flex:1;display:flex;flex-wrap:wrap;gap:4px;align-items:center;background:#0e1117;border:1px solid var(--line);border-radius:6px;padding:3px 6px;min-width:0}
+.tags .taglist{display:contents}
+.tags input{flex:1;min-width:140px;border:0!important;background:none!important;padding:3px 2px!important;outline:none}
+.tag{display:inline-flex;align-items:center;gap:3px;background:var(--panel2);border:1px solid var(--gold);color:var(--gold);border-radius:12px;padding:0 4px 0 9px;font-size:13px;white-space:nowrap}
+.tag button{border:0;background:none;color:var(--dim);padding:0 3px;font-size:14px;line-height:1;cursor:pointer}
+.tag button:hover{color:var(--red)}
+.tagsug{position:absolute;left:0;right:0;top:100%;margin-top:3px;max-height:190px;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:0 10px 26px #000b;z-index:60}
+.tagopt{padding:5px 12px;cursor:pointer;font-size:13px}
+.tagopt.on,.tagopt:hover{background:var(--panel2);color:var(--gold)}
+.tagnone{padding:7px 12px;font-size:12px;color:var(--dim)}
 .rng{display:flex;align-items:center;gap:12px}
 .rng .rtrack{position:relative;flex:1;height:26px;min-width:180px}
 .rng .rtrack::before{content:"";position:absolute;left:0;right:0;top:11px;height:4px;border-radius:2px;background:var(--line)}
@@ -1159,25 +1169,40 @@ function renderCustoms() {
     `<div class="cust" data-prev="${c.id}"><span>${esc(c.name)}</span><button data-cadd="${c.id}" title="Add to the deck chosen at “Click adds to”">+</button><button data-cedit="${c.id}">Edit</button></div>`).join('') || '<div class="dim">No custom cards yet. Press “+ New custom card” to make one.</div>';
 }
 /* ---------- Advanced search: a form like Gatherer's, turned into one search ---------- */
-const ADV = { v: null };
+const ADV = { v: null, subs: null, subsAsked: false };
 const ADV_MAX = 16;                                           // the top of the sliders means "this or more"
-const ADV_EMPTY = () => ({ name: '', text: '', textMode: 'all', type: '', sub: '', cols: [], colMode: 'exact', ident: false, mana: '', mv: [0, ADV_MAX], pow: [0, ADV_MAX], tou: [0, ADV_MAX], rar: [], set: '', artist: '', flavor: '', fmt: 'commander' });
+const ADV_EMPTY = () => ({ name: '', nameMode: 'all', text: '', textMode: 'all', types: [], typeMode: 'and', subs: [], subMode: 'and', cols: [], colMode: 'exact', ident: false, mana: '', mv: [0, ADV_MAX], pow: [0, ADV_MAX], tou: [0, ADV_MAX], rar: [], set: '', artist: '', flavor: '', fmt: 'commander' });
 // A range chosen with the two sliders, in words: "Any", "2 to 5", "exactly 3", "3 or more", "up to 4"
 const advRangeText = ([lo, hi]) => lo <= 0 && hi >= ADV_MAX ? 'Any' : lo === hi ? (hi >= ADV_MAX ? `${ADV_MAX} or more` : `exactly ${lo}`) : hi >= ADV_MAX ? `${lo} or more` : lo <= 0 ? `up to ${hi}` : `${lo} to ${hi}`;
+// The words the Type box suggests (card types and supertypes), and a starter list for the Subtype box
+const ADV_TYPES = ['Artifact', 'Battle', 'Creature', 'Enchantment', 'Instant', 'Kindred', 'Land', 'Planeswalker', 'Sorcery', 'Basic', 'Legendary', 'Snow', 'Token', 'World'];
+const ADV_SUBS0 = ['Angel', 'Aura', 'Bird', 'Cat', 'Cleric', 'Demon', 'Dinosaur', 'Dog', 'Dragon', 'Elf', 'Equipment', 'Food', 'Forest', 'Goblin', 'Human', 'Island', 'Knight', 'Merfolk', 'Mountain', 'Plains', 'Saga', 'Soldier', 'Spirit', 'Swamp', 'Treasure', 'Vampire', 'Vehicle', 'Warrior', 'Wizard', 'Zombie'];
+// Every subtype there is: the starter list, the ones on cards this computer has seen, and (once fetched) Scryfall's own lists
+function advSubtypes() {
+  const set = new Map(ADV_SUBS0.map(s => [s.toLowerCase(), s]));
+  for (const c of Cards.byId.values()) { if (c.custom || /^(abil-|tok)/.test(c.id)) continue; for (const face of (c.type || '').split(' // ')) for (const w of (face.split('—')[1] || '').trim().split(/\s+/)) if (/^[A-Z][A-Za-z'-]+$/.test(w)) set.set(w.toLowerCase(), w); }
+  for (const s of ADV.subs || []) set.set(s.toLowerCase(), s);
+  return [...set.values()].sort((a, b) => a.localeCompare(b));
+}
+async function advFetchSubtypes() {
+  if (ADV.subsAsked) return; ADV.subsAsked = true;
+  const got = [];
+  try { for (const k of ['creature-types', 'artifact-types', 'enchantment-types', 'land-types', 'planeswalker-types', 'spell-types', 'battle-types']) got.push(...((await sf(`${API}/catalog/${k}`)).data || [])); ADV.subs = got; }
+  catch (e) { if (got.length) ADV.subs = got; else ADV.subsAsked = false; }      // no internet: the starter list and seen cards still work
+}
 // The form's values as one Scryfall search (the format is set with the Format box, not written into the text)
 function advQuery(v) {
   const out = [], words = s => String(s || '').trim().split(/\s+/).filter(Boolean), qq = w => /[^\w'-]/.test(w) ? `"${w.replace(/"/g, '')}"` : w;
-  const phrase = s => `"${String(s).trim().replace(/"/g, '')}"`, opOf = o => ({ '=': '=', '≤': '<=', '≥': '>=', '<': '<', '>': '>' })[o] || '=';
-  for (const w of words(v.name)) out.push('name:' + qq(w));
-  if (String(v.text || '').trim()) {
-    if (v.textMode === 'phrase') out.push('o:' + phrase(v.text));
-    else if (v.textMode === 'any' && words(v.text).length > 1) out.push('(' + words(v.text).map(w => 'o:' + qq(w)).join(' or ') + ')');
-    else for (const w of words(v.text)) out.push('o:' + qq(w));
-  }
-  for (const w of [...words(v.type), ...words(v.sub)]) out.push('t:' + qq(w));
+  const phrase = s => `"${String(s).trim().replace(/"/g, '')}"`;
+  const group = (terms, any) => { if (!terms.length) return; if (any && terms.length > 1) out.push('(' + terms.join(' or ') + ')'); else out.push(...terms); };
+  if (String(v.name || '').trim()) { if (v.nameMode === 'exact') out.push('!' + phrase(v.name)); else group(words(v.name).map(w => 'name:' + qq(w)), v.nameMode === 'any'); }
+  if (String(v.text || '').trim()) { if (v.textMode === 'phrase') out.push('o:' + phrase(v.text)); else group(words(v.text).map(w => 'o:' + qq(w)), v.textMode === 'any'); }
+  const tags = list => [...new Set((Array.isArray(list) ? list : words(list)).map(s => String(s).trim()).filter(Boolean).map(s => s.toLowerCase()))].map(s => 't:' + qq(s));
+  group(tags(v.types), v.typeMode === 'or');                 // Cat + Angel, "and" → Cat Angels; Cat + Dog, "or" → every Cat and every Dog
+  group(tags(v.subs), v.subMode === 'or');
   const cols = [...'WUBRG'].filter(c => (v.cols || []).includes(c)).join(''), k = v.ident ? 'id' : 'c';
   if ((v.cols || []).includes('C') && !cols) out.push(k + '=c');
-  else if (cols) out.push(k + (v.ident ? (v.colMode === 'include' ? '>=' : v.colMode === 'exact' ? '=' : '<=') : (v.colMode === 'include' ? '>=' : v.colMode === 'atmost' ? '<=' : '=')) + cols.toLowerCase());
+  else if (cols) out.push(k + (v.colMode === 'include' ? '>=' : v.colMode === 'atmost' ? '<=' : '=') + cols.toLowerCase());
   if (String(v.mana || '').trim()) out.push('m:' + String(v.mana).trim().replace(/\s+/g, ''));
   for (const [key, r] of [['mv', v.mv], ['pow', v.pow], ['tou', v.tou]]) {      // the whole bar = no limit; the top end = "or more"
     if (!Array.isArray(r)) continue;
@@ -1193,18 +1218,24 @@ function advQuery(v) {
   if (String(v.flavor || '').trim()) out.push('ft:' + phrase(v.flavor));
   return out.join(' ');
 }
+// (focus events have no on… property, so one listener is added once and handed to whichever form is open)
+$('#ovBox').addEventListener('focusin', e => { if (ADV.onFocus) ADV.onFocus(e); });
 function openAdvanced() {
-  const v = ADV.v || { ...ADV_EMPTY(), fmt: $('#fmt').value };
+  const v = { ...ADV_EMPTY(), fmt: $('#fmt').value, ...(ADV.v || {}) };
+  const TAGS = { types: [...(v.types || [])], subs: [...(v.subs || [])] }, SUG = { key: '', items: [], sel: 0 };
   const range = (key, r) => `<div class="rng" data-rng="${key}"><div class="rtrack"><div class="rfill"></div><input type="range" class="rlo" min="0" max="${ADV_MAX}" step="1" value="${r[0]}" aria-label="lowest"><input type="range" class="rhi" min="0" max="${ADV_MAX}" step="1" value="${r[1]}" aria-label="highest"></div><span class="rtxt"></span></div>`;
+  const sel = (id, cur, opts) => `<select id="${id}">${opts.map(([val, txt]) => `<option value="${val}" ${val === cur ? 'selected' : ''}>${txt}</option>`).join('')}</select>`;
+  const WORDS = [['all', 'all of these words'], ['any', 'any of these words']], ANDOR = [['and', 'and — has all of them'], ['or', 'or — has any of them']];
+  const tagBox = (key, id, ph) => `<div class="tags" data-tags="${key}"><span class="taglist"></span><input id="${id}" autocomplete="off" spellcheck="false" placeholder="${ph}"><div class="tagsug" hidden></div></div>`;
   const COLS = [['W', 'White'], ['U', 'Blue'], ['B', 'Black'], ['R', 'Red'], ['G', 'Green'], ['C', 'Colourless']];
   overlay(`<b>Advanced search</b>
     <div class="adv">
-      <label>Card name</label><input id="avName" value="${esc(v.name)}" placeholder="any part of the name">
-      <label>Rules text</label><div class="advrow"><input id="avText" value="${esc(v.text)}" placeholder="e.g. draw a card"><select id="avTextMode"><option value="all" ${v.textMode === 'all' ? 'selected' : ''}>all of these words</option><option value="any" ${v.textMode === 'any' ? 'selected' : ''}>any of these words</option><option value="phrase" ${v.textMode === 'phrase' ? 'selected' : ''}>this exact phrase</option></select></div>
-      <label>Type</label><input id="avType" value="${esc(v.type)}" placeholder="e.g. Legendary Creature, Instant">
-      <label>Subtype</label><input id="avSub" value="${esc(v.sub)}" placeholder="e.g. Angel, Equipment, Forest">
+      <label>Card name</label><div class="advrow"><input id="avName" value="${esc(v.name)}" placeholder="any part of the name">${sel('avNameMode', v.nameMode, [...WORDS, ['exact', 'exactly this name']])}</div>
+      <label>Rules text</label><div class="advrow"><input id="avText" value="${esc(v.text)}" placeholder="e.g. draw a card">${sel('avTextMode', v.textMode, [...WORDS, ['phrase', 'this exact phrase']])}</div>
+      <label>Type</label><div class="advrow">${tagBox('types', 'avType', 'type one, press Enter — e.g. Creature')}${sel('avTypeMode', v.typeMode, ANDOR)}</div>
+      <label>Subtype</label><div class="advrow">${tagBox('subs', 'avSub', 'type one, press Enter — e.g. Cat')}${sel('avSubMode', v.subMode, ANDOR)}</div>
       <label>Colour</label><div class="advrow wrap">${COLS.map(([c, n]) => `<label class="chk"><input type="checkbox" data-col="${c}" ${v.cols.includes(c) ? 'checked' : ''}> ${n}</label>`).join('')}
-        <select id="avColMode"><option value="exact" ${v.colMode === 'exact' ? 'selected' : ''}>exactly these</option><option value="include" ${v.colMode === 'include' ? 'selected' : ''}>these, and maybe more</option><option value="atmost" ${v.colMode === 'atmost' ? 'selected' : ''}>only from these</option></select>
+        ${sel('avColMode', v.colMode, [['exact', 'exactly these'], ['include', 'these, and maybe more'], ['atmost', 'only from these']])}
         <label class="chk" title="Colour identity also counts mana symbols in the rules text: what decides whether a card may go in a Commander deck"><input type="checkbox" id="avIdent" ${v.ident ? 'checked' : ''}> use colour identity</label></div>
       <label>Mana cost</label><input id="avMana" value="${esc(v.mana)}" placeholder="e.g. {2}{W}{W}">
       <label>Mana value</label>${range('mv', v.mv)}
@@ -1216,11 +1247,14 @@ function openAdvanced() {
       <label>Flavour text</label><input id="avFlavor" value="${esc(v.flavor)}">
       <label>Format</label><select id="avFmt">${[...$('#fmt').options].map(o => `<option value="${o.value}" ${o.value === v.fmt ? 'selected' : ''}>${esc(o.textContent)}</option>`).join('')}</select>
     </div>
-    <div id="avQ" class="dim" style="font-size:12px;max-width:min(620px,84vw);word-break:break-word"></div>
+    <div id="avQ" class="dim" style="font-size:12px;max-width:min(680px,86vw);word-break:break-word"></div>
     <div class="row"><button id="avClose">Close</button><button id="avClear">Clear</button><button id="avGo" class="primary">Search</button></div>`);
   const val = id => $('#' + id).value;
   const rng = key => { const el = $(`#ovBox [data-rng="${key}"]`); return [+$('.rlo', el).value, +$('.rhi', el).value]; };
-  const read = () => ({ name: val('avName'), text: val('avText'), textMode: val('avTextMode'), type: val('avType'), sub: val('avSub'), cols: $$('#ovBox [data-col]').filter(b => b.checked).map(b => b.dataset.col), colMode: val('avColMode'), ident: $('#avIdent').checked,
+  const tagIn = key => $(`#ovBox [data-tags="${key}"] input`);
+  const withTyped = key => { const t = tagIn(key).value.trim(); return t && !TAGS[key].some(x => x.toLowerCase() === t.toLowerCase()) ? [...TAGS[key], t] : [...TAGS[key]]; };      // a word typed but not entered still counts
+  const read = () => ({ name: val('avName'), nameMode: val('avNameMode'), text: val('avText'), textMode: val('avTextMode'), types: withTyped('types'), typeMode: val('avTypeMode'), subs: withTyped('subs'), subMode: val('avSubMode'),
+    cols: $$('#ovBox [data-col]').filter(b => b.checked).map(b => b.dataset.col), colMode: val('avColMode'), ident: $('#avIdent').checked,
     mana: val('avMana'), mv: rng('mv'), pow: rng('pow'), tou: rng('tou'), rar: $$('#ovBox [data-rar]').filter(b => b.checked).map(b => b.dataset.rar), set: val('avSet'), artist: val('avArtist'), flavor: val('avFlavor'), fmt: val('avFmt') });
   // the two sliders of one bar can't cross; the gold part of the bar and the words beside it show the range
   const paint = moved => $$('#ovBox .rng').forEach(el => {
@@ -1230,13 +1264,55 @@ function openAdvanced() {
     lo.style.zIndex = +lo.value >= ADV_MAX - 1 ? 3 : 2;      // keep the low handle reachable when both sit at the top
     $('.rtxt', el).textContent = advRangeText([+lo.value, +hi.value]);
   });
-  const show = () => { ADV.v = read(); const q = advQuery(ADV.v); $('#avQ').textContent = q ? 'Search: ' + q : 'Fill in any of the boxes, then press Search.'; };
+  const show = () => { ADV.v = { ...read(), types: [...TAGS.types], subs: [...TAGS.subs] }; const q = advQuery(read()); $('#avQ').textContent = q ? 'Search: ' + q : 'Fill in any of the boxes, then press Search.'; };
+  // Type and Subtype: each word entered becomes a tag; a list under the box suggests the types there are
+  const drawTags = key => { $(`#ovBox [data-tags="${key}"] .taglist`).innerHTML = TAGS[key].map((t, i) => `<span class="tag">${esc(t)}<button data-tagx="${i}" title="Remove ${esc(t)}">×</button></span>`).join(''); };
+  const hideSug = () => { SUG.key = ''; SUG.items = []; $$('#ovBox .tagsug').forEach(b => { b.hidden = true; b.innerHTML = ''; }); };
+  const suggest = key => {
+    const inp = tagIn(key), q = inp.value.trim().toLowerCase(), box = $(`#ovBox [data-tags="${key}"] .tagsug`);
+    const all = (key === 'types' ? ADV_TYPES : advSubtypes()).filter(t => !TAGS[key].some(x => x.toLowerCase() === t.toLowerCase()));
+    const rank = t => { const n = t.toLowerCase(); return n === q ? 0 : n.startsWith(q) ? 1 : n.includes(q) ? 2 : 9; };
+    hideSug();
+    SUG.key = key; SUG.sel = 0; SUG.items = (q ? all.filter(t => rank(t) < 9).sort((a, b) => rank(a) - rank(b) || a.length - b.length || a.localeCompare(b)) : all).slice(0, q ? 12 : 40);
+    if (!SUG.items.length) { box.innerHTML = q ? `<div class="tagnone">No ${key === 'types' ? 'type' : 'subtype'} like that is known. Press Enter to use “${esc(inp.value.trim())}” anyway.</div>` : ''; box.hidden = !q; return; }
+    box.innerHTML = SUG.items.map((t, i) => `<div class="tagopt ${i === 0 ? 'on' : ''}" data-tagopt="${i}">${esc(t)}</div>`).join(''); box.hidden = false;
+  };
+  const addTag = (key, text) => {
+    const t = String(text || '').trim().replace(/\s+/g, ' '); if (!t) return;
+    const nice = (key === 'types' ? ADV_TYPES : advSubtypes()).find(x => x.toLowerCase() === t.toLowerCase()) || t.replace(/(^|[\s-])([a-z])/g, (s, a, b) => a + b.toUpperCase());
+    if (!TAGS[key].some(x => x.toLowerCase() === nice.toLowerCase())) TAGS[key].push(nice);
+    tagIn(key).value = ''; drawTags(key); suggest(key); show();
+  };
+  const tagKey = el => { const b = el && el.closest && el.closest('[data-tags]'); return b ? b.dataset.tags : ''; };
   // these sit on the shared window box, so they check the form is still the one that is open
-  $('#ovBox').oninput = e => { if (!$('#avGo')) return; paint(e.target); show(); }; $('#ovBox').onchange = () => { if ($('#avGo')) show(); }; paint(); show();
-  $('#ovBox').onkeydown = e => { if ($('#avGo') && e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); $('#avGo').click(); } };
+  $('#ovBox').oninput = e => { if (!$('#avGo')) return; const k = e.target.tagName === 'INPUT' ? tagKey(e.target) : ''; if (k) suggest(k); paint(e.target); show(); };
+  $('#ovBox').onchange = () => { if ($('#avGo')) show(); };
+  ADV.onFocus = e => { if (!$('#avGo')) return; const k = e.target.tagName === 'INPUT' ? tagKey(e.target) : ''; if (k) suggest(k); else hideSug(); };
+  $('#ovBox').onmousedown = e => {
+    if (!$('#avGo')) return;
+    const opt = e.target.closest && e.target.closest('[data-tagopt]');
+    if (opt) { e.preventDefault(); const k = tagKey(opt); addTag(k, SUG.items[+opt.dataset.tagopt]); tagIn(k).focus(); return; }
+    if (e.target.dataset && e.target.dataset.tagx != null) { e.preventDefault(); const k = tagKey(e.target); TAGS[k].splice(+e.target.dataset.tagx, 1); drawTags(k); show(); return; }
+    if (!tagKey(e.target)) hideSug();
+  };
+  $('#ovBox').onkeydown = e => {
+    if (!$('#avGo') || e.target.tagName !== 'INPUT') return;
+    const k = tagKey(e.target);
+    if (k) {
+      const n = SUG.key === k ? SUG.items.length : 0, mark = () => $$(`#ovBox [data-tags="${k}"] .tagopt`).forEach((o, i) => { o.classList.toggle('on', i === SUG.sel); if (i === SUG.sel && o.scrollIntoView) o.scrollIntoView({ block: 'nearest' }); });
+      if (e.key === 'ArrowDown' && n) { e.preventDefault(); SUG.sel = (SUG.sel + 1) % n; return mark(); }
+      if (e.key === 'ArrowUp' && n) { e.preventDefault(); SUG.sel = (SUG.sel + n - 1) % n; return mark(); }
+      if (e.key === 'Enter' && e.target.value.trim()) { e.preventDefault(); return addTag(k, n ? SUG.items[SUG.sel] : e.target.value); }      // Enter adds this one; Enter on an empty box searches
+      if (e.key === 'Backspace' && !e.target.value && TAGS[k].length) { TAGS[k].pop(); drawTags(k); suggest(k); return show(); }
+      if (e.key === 'Escape' && n) { e.stopPropagation(); return hideSug(); }
+    }
+    if (e.key === 'Enter') { e.preventDefault(); $('#avGo').click(); }
+  };
+  drawTags('types'); drawTags('subs'); paint(); show();
+  advFetchSubtypes().then(() => { if ($('#avGo') && SUG.key === 'subs') suggest('subs'); });
   $('#avClose').onclick = closeOverlay;
   $('#avClear').onclick = () => { ADV.v = null; openAdvanced(); };
-  $('#avGo').onclick = () => { const v2 = read(); ADV.v = v2; $('#q').value = advQuery(v2); $('#fmt').value = v2.fmt; closeOverlay(); runSearch(false); };
+  $('#avGo').onclick = () => { const v2 = read(); ADV.v = { ...v2, types: [...v2.types], subs: [...v2.subs] }; $('#q').value = advQuery(v2); $('#fmt').value = v2.fmt; closeOverlay(); runSearch(false); };
   $('#avName').focus();
 }
 /* ---------- Deck categories: cards can be dragged between them; categories can be made and removed ---------- */

@@ -10,6 +10,8 @@ window.addEventListener('load', () => setTimeout(async () => {
     let totalCards = 0;                                      // how many cards the pretend card search has
     sf = async url => {
       asked.push(decodeURIComponent(url));
+      if (/catalog\/creature-types/.test(url)) return { data: ['Camel', 'Carrier', 'Cat', 'Dog', 'Elf', 'Angel'] };
+      if (/catalog\//.test(url)) return { data: [] };
       if (!/cards\/search/.test(url) || !totalCards) return { data: [], has_more: false, total_cards: 0 };
       const pg = +((url.match(/[?&]page=(\d+)/) || [])[1] || 1), from = (pg - 1) * 175, n = Math.max(0, Math.min(175, totalCards - from));
       return { data: Array.from({ length: n }, (_, k) => ({ object: 'card', id: 'pg-' + (from + k), name: 'Card ' + (from + k + 1), mana_cost: '{1}', cmc: 1, type_line: 'Artifact', oracle_text: '' })), has_more: from + n < totalCards, next_page: url.replace(/[?&]page=\d+/, '') + '&page=' + (pg + 1), total_cards: totalCards };
@@ -33,9 +35,10 @@ window.addEventListener('load', () => setTimeout(async () => {
     // advanced search: the form → one search
     const E = ADV_EMPTY();
     const q = v => advQuery({ ...E, ...v });
-    ok('name words', q({ name: 'serra angel' }) === 'name:serra name:angel', q({ name: 'serra angel' }));
+    ok('card name: all words / any word / exactly this name', q({ name: 'serra angel' }) === 'name:serra name:angel' && q({ name: 'serra angel', nameMode: 'any' }) === '(name:serra or name:angel)' && q({ name: 'Serra Angel', nameMode: 'exact' }) === '!"Serra Angel"', q({ name: 'Serra Angel', nameMode: 'exact' }));
     ok('rules text: all words / any word / exact phrase', q({ text: 'draw card' }) === 'o:draw o:card' && q({ text: 'draw discard', textMode: 'any' }) === '(o:draw or o:discard)' && q({ text: 'draw a card', textMode: 'phrase' }) === 'o:"draw a card"', q({ text: 'draw discard', textMode: 'any' }));
-    ok('type and subtype', q({ type: 'Legendary Creature', sub: 'Angel' }) === 't:Legendary t:Creature t:Angel', q({ type: 'Legendary Creature', sub: 'Angel' }));
+    ok('types and subtypes joined with "and"', q({ types: ['Legendary', 'Creature'], subs: ['Cat', 'Angel'] }) === 't:legendary t:creature t:cat t:angel', q({ types: ['Legendary', 'Creature'], subs: ['Cat', 'Angel'] }));
+    ok('…or with "or": every Cat and every Dog', q({ subs: ['Cat', 'Dog'], subMode: 'or' }) === '(t:cat or t:dog)' && q({ types: ['Artifact', 'Enchantment'], typeMode: 'or', subs: ['Cat'] }) === '(t:artifact or t:enchantment) t:cat' && q({ subs: ['Time Lord'] }) === 't:"time lord"', q({ subs: ['Cat', 'Dog'], subMode: 'or' }));
     ok('colours: exactly / including / at most', q({ cols: ['W', 'U'] }) === 'c=wu' && q({ cols: ['R'], colMode: 'include' }) === 'c>=r' && q({ cols: ['G', 'W'], colMode: 'atmost' }) === 'c<=wg', `${q({ cols: ['W', 'U'] })} ${q({ cols: ['G', 'W'], colMode: 'atmost' })}`);
     ok('colourless, and colour identity', q({ cols: ['C'] }) === 'c=c' && q({ cols: ['B', 'G'], ident: true, colMode: 'atmost' }) === 'id<=bg', q({ cols: ['B', 'G'], ident: true, colMode: 'atmost' }));
     ok('ranges: the whole bar is no limit; otherwise from–to, "or more", "up to", "exactly"', q({ mv: [0, 16] }) === '' && q({ mv: [2, 5] }) === 'mv>=2 mv<=5' && q({ pow: [4, 16] }) === 'pow>=4' && q({ tou: [0, 2] }) === 'tou<=2' && q({ mv: [3, 3] }) === 'mv=3' && q({ mv: [0, 0] }) === 'mv=0' && q({ pow: [16, 16] }) === 'pow>=16', `${q({ mv: [2, 5] })} | ${q({ pow: [4, 16] })} | ${q({ tou: [0, 2] })} | ${q({ mv: [0, 0] })}`);
@@ -46,7 +49,7 @@ window.addEventListener('load', () => setTimeout(async () => {
     ok('there is an "Advanced search…" button on the Cards tab', !!$('#browse #advBtn'));
     $('#advBtn').click(); await wait(200);
     const shown = () => $('#overlay').style.display === 'flex';
-    ok('it opens a form with Gatherer\'s kind of boxes', shown() && ['avName', 'avText', 'avType', 'avSub', 'avMana', 'avSet', 'avArtist', 'avFlavor', 'avFmt', 'avColMode'].every(id => $('#' + id)) && $$('#ovBox [data-col]').length === 6 && $$('#ovBox [data-rar]').length === 4);
+    ok('it opens a form with Gatherer\'s kind of boxes', shown() && ['avName', 'avNameMode', 'avText', 'avType', 'avTypeMode', 'avSub', 'avSubMode', 'avMana', 'avSet', 'avArtist', 'avFlavor', 'avFmt', 'avColMode'].every(id => $('#' + id)) && $$('#ovBox [data-col]').length === 6 && $$('#ovBox [data-rar]').length === 4);
     const slide = (key, which, v) => { const el = $(`#ovBox [data-rng="${key}"] .${which}`); el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); };
     const rtxt = key => $(`#ovBox [data-rng="${key}"] .rtxt`).textContent, rvals = key => [+$(`#ovBox [data-rng="${key}"] .rlo`).value, +$(`#ovBox [data-rng="${key}"] .rhi`).value].join('-');
     ok('mana value, power and toughness are each one bar with two sliders, starting at "Any"', ['mv', 'pow', 'tou'].every(k => $$(`#ovBox [data-rng="${k}"] input[type=range]`).length === 2 && rtxt(k) === 'Any') && !$('#avMv') && !$('#avMvOp'), ['mv', 'pow', 'tou'].map(rtxt).join('|'));
@@ -57,17 +60,49 @@ window.addEventListener('load', () => setTimeout(async () => {
     const set = (id, v) => { const el = $('#' + id); el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); };
     slide('pow', 'rlo', 0); slide('tou', 'rlo', 0); slide('tou', 'rhi', 16);
     const fill = $('#ovBox [data-rng="mv"] .rfill');
-    set('avType', 'Creature'); set('avSub', 'Angel'); slide('mv', 'rlo', 2); slide('mv', 'rhi', 5);
+    const tag = async (id, text) => { const el = $('#' + id); el.focus(); el.value = text; el.dispatchEvent(new Event('input', { bubbles: true })); await wait(30); el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); await wait(30); };
+    const tagsOf = key => $$(`#ovBox [data-tags="${key}"] .tag`).map(t => t.textContent.replace('×', ''));
+    await tag('avType', 'crea'); await tag('avSub', 'Angel'); slide('mv', 'rlo', 2); slide('mv', 'rhi', 5);
     ok('…the gold part of the bar covers the chosen range', fill.style.left === '12.5%' && fill.style.right === '68.75%' && rtxt('mv') === '2 to 5', `${fill.style.left} ${fill.style.right} ${rtxt('mv')}`);
     const w = $('#ovBox [data-col="W"]'); w.checked = true; w.dispatchEvent(new Event('change', { bubbles: true }));
     $('#avFmt').value = 'modern'; $('#avFmt').dispatchEvent(new Event('change', { bubbles: true })); await wait(100);
-    ok('the search it will run is shown as you fill it in', /Search: t:Creature t:Angel c=w mv>=2 mv<=5/.test($('#avQ').textContent), $('#avQ').textContent);
+    ok('the search it will run is shown as you fill it in', /Search: t:creature t:angel c=w mv>=2 mv<=5/.test($('#avQ').textContent), $('#avQ').textContent);
     asked.length = 0; $('#avGo').click(); await wait(600);
-    ok('Search closes the form and runs it, with the chosen format', !shown() && $("#q").value === "t:Creature t:Angel c=w mv>=2 mv<=5" && $('#fmt').value === 'modern' && asked.some(u => /q=t:Creature t:Angel c=w mv>=2 mv<=5 f:modern/.test(u)), `${$('#q').value} | ${asked.join(' ')}`);
+    ok('Search closes the form and runs it, with the chosen format', !shown() && $("#q").value === "t:creature t:angel c=w mv>=2 mv<=5" && $('#fmt').value === 'modern' && asked.some(u => /q=t:creature t:angel c=w mv>=2 mv<=5 f:modern/.test(u)), `${$('#q').value} | ${asked.join(' ')}`);
     $('#advBtn').click(); await wait(200);
-    ok('opening it again shows what you filled in', $('#avSub').value === 'Angel' && rvals('mv') === '2-5' && rtxt('mv') === '2 to 5' && $('#ovBox [data-col="W"]').checked && $('#avFmt').value === 'modern', rvals('mv'));
+    ok('opening it again shows what you filled in', tagsOf('subs').join() === 'Angel' && tagsOf('types').join() === 'Creature' && rvals('mv') === '2-5' && rtxt('mv') === '2 to 5' && $('#ovBox [data-col="W"]').checked && $('#avFmt').value === 'modern', tagsOf('subs').join() + ' ' + rvals('mv'));
     $('#avClear').click(); await wait(200);
-    ok('Clear empties every box and puts the sliders back to "Any"', shown() && $('#avSub').value === '' && rvals('mv') === '0-16' && rtxt('mv') === 'Any' && !$('#ovBox [data-col="W"]').checked);
+    ok('Clear empties every box and puts the sliders back to "Any"', shown() && !tagsOf('subs').length && !tagsOf('types').length && rvals('mv') === '0-16' && rtxt('mv') === 'Any' && !$('#ovBox [data-col="W"]').checked);
+
+    // --- type and subtype boxes: suggestions, Enter adds a tag, and / or ---
+    const sug = key => $$(`#ovBox [data-tags="${key}"] .tagopt`).map(o => o.textContent), sugOpen = key => !$(`#ovBox [data-tags="${key}"] .tagsug`).hidden;
+    const typeIn = async (id, text) => { const el = $('#' + id); el.focus(); el.value = text; el.dispatchEvent(new Event('input', { bubbles: true })); await wait(40); };
+    const press = async (id, key) => { $('#' + id).dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })); await wait(40); };
+    ok('card name, rules text, type and subtype each have a dropdown beside them', [...$('#avNameMode').options].map(o => o.value).join() === 'all,any,exact' && [...$('#avTextMode').options].map(o => o.value).join() === 'all,any,phrase' && [...$('#avTypeMode').options].map(o => o.value).join() === 'and,or' && [...$('#avSubMode').options].map(o => o.value).join() === 'and,or');
+    $('#avType').dispatchEvent(new FocusEvent('focusin', { bubbles: true })); await wait(50);
+    ok('clicking into Type lists the types there are', sugOpen('types') && ['Artifact', 'Creature', 'Legendary', 'Planeswalker'].every(t => sug('types').includes(t)), sug('types').join());
+    await typeIn('avSub', 'ca');
+    ok('typing in Subtype narrows the list: what starts with it first', sugOpen('subs') && sug('subs')[0] === 'Cat' && sug('subs').every(s => /ca/i.test(s)), sug('subs').join());
+    ok('…subtypes fetched from the card database are offered too', sug('subs').includes('Camel') && sug('subs').includes('Carrier'), sug('subs').join());
+    await press('avSub', 'Enter');
+    ok('Enter adds it as a tag and empties the box for the next one', tagsOf('subs').join() === 'Cat' && $('#avSub').value === '' && shown(), tagsOf('subs').join());
+    await typeIn('avSub', 'ang'); await press('avSub', 'Enter');
+    ok('Cat and Angel with "and": the search is for Cat Angels', tagsOf('subs').join() === 'Cat,Angel' && /Search: t:cat t:angel$/.test($('#avQ').textContent), $('#avQ').textContent);
+    await press('avSub', 'Backspace');
+    ok('Backspace in the empty box takes the last tag off', tagsOf('subs').join() === 'Cat');
+    await typeIn('avSub', 'do'); await press('avSub', 'ArrowDown'); await press('avSub', 'ArrowUp'); await press('avSub', 'Enter');
+    $('#avSubMode').value = 'or'; $('#avSubMode').dispatchEvent(new Event('change', { bubbles: true })); await wait(40);
+    ok('Cat and Dog with "or": any card that is a Cat or a Dog', tagsOf('subs').join() === 'Cat,Dog' && /Search: \(t:cat or t:dog\)$/.test($('#avQ').textContent), $('#avQ').textContent);
+    ok('a tag already chosen is not suggested again', (await typeIn('avSub', 'cat'), !sug('subs').includes('Cat')), sug('subs').join());
+    await typeIn('avSub', 'zzgl');
+    ok('an unknown word says so, and Enter still uses it', /Press Enter to use/.test($('#ovBox [data-tags="subs"] .tagsug').textContent) && (await press('avSub', 'Enter'), tagsOf('subs').join() === 'Cat,Dog,Zzgl'), tagsOf('subs').join());
+    $$('#ovBox [data-tags="subs"] .tag button')[2].dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true })); await wait(40);
+    ok('the × on a tag removes it', tagsOf('subs').join() === 'Cat,Dog');
+    await typeIn('avSub', 'elf');
+    ok('a word typed but not entered still counts in the search', /\(t:cat or t:dog or t:elf\)/.test($('#avQ').textContent), $('#avQ').textContent);
+    await typeIn('avSub', ''); asked.length = 0; await press('avSub', 'Enter'); await wait(500);
+    ok('Enter in the empty box runs the search', !shown() && $('#q').value === '(t:cat or t:dog)' && asked.some(u => /q=\(t:cat or t:dog\) f:modern/.test(u)), `${shown()} ${$('#q').value}`);
+    $('#advBtn').click(); await wait(200); $('#avClear').click(); await wait(200);
     $('#avClose').click(); await wait(100);
     ok('Close shuts it', !shown());
 
