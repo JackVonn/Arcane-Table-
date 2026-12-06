@@ -79,6 +79,9 @@ window.addEventListener('load', () => setTimeout(async () => {
     const typeIn = async (id, text) => { const el = $('#' + id); el.focus(); el.value = text; el.dispatchEvent(new Event('input', { bubbles: true })); await wait(40); };
     const press = async (id, key) => { $('#' + id).dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })); await wait(40); };
     ok('card name, rules text, type and subtype each have a dropdown beside them', [...$('#avNameMode').options].map(o => o.value).join() === 'all,any,exact' && [...$('#avTextMode').options].map(o => o.value).join() === 'all,any,phrase' && [...$('#avTypeMode').options].map(o => o.value).join() === 'and,or' && [...$('#avSubMode').options].map(o => o.value).join() === 'and,or');
+    ok('the and / or dropdowns just say "and" and "or"', [...$('#avTypeMode').options].map(o => o.textContent).join() === 'and,or' && [...$('#avSubMode').options].map(o => o.textContent).join() === 'and,or');
+    { const bx = $('#ovBox').getBoundingClientRect(), out2 = $$('#ovBox .adv > *, #ovBox .adv select, #ovBox .adv input, #ovBox .rng, #ovBox .tags, #ovBox .row button').filter(el => { const r = el.getBoundingClientRect(); return r.width && (r.right > bx.right + 0.5 || r.left < bx.left - 0.5); }).map(el => el.id || el.className || el.tagName);
+      ok('the window is wide enough to hold every box, dropdown and bar', !out2.length && $('#ovBox .adv').scrollWidth <= $('#ovBox .adv').clientWidth + 1, out2.join(', ') + ' box ' + Math.round(bx.width) + ' window ' + innerWidth); }
     $('#avType').dispatchEvent(new FocusEvent('focusin', { bubbles: true })); await wait(50);
     ok('clicking into Type lists the types there are', sugOpen('types') && ['Artifact', 'Creature', 'Legendary', 'Planeswalker'].every(t => sug('types').includes(t)), sug('types').join());
     await typeIn('avSub', 'ca');

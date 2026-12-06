@@ -43,7 +43,7 @@ label{color:var(--dim)}
 #customBox .row{margin:8px 0 6px}
 #customList{display:flex;flex-wrap:wrap;gap:6px;max-height:150px;overflow:auto}
 #customList .cust{width:240px}
-.adv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:7px 12px;align-items:center;width:min(680px,86vw);max-height:62vh;overflow:auto;padding-right:4px}
+.adv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:5px 12px;align-items:center;width:min(790px,90vw);max-height:calc(96vh - 170px);overflow:auto;padding-right:4px}
 .adv>label{color:var(--dim);font-size:13px;white-space:nowrap}
 .adv input:not([type=checkbox]),.adv select{min-width:0}
 .adv>input,.adv>select{width:100%;box-sizing:border-box}
@@ -294,6 +294,7 @@ label{color:var(--dim)}
 #viewer .vb{overflow:auto;padding:10px;display:flex;flex-wrap:wrap;gap:8px;--cw:96px}
 #overlay{position:fixed;inset:0;background:#000a;z-index:70;display:none;align-items:center;justify-content:center}
 #overlay .box{background:var(--panel);border:1px solid var(--gold);border-radius:10px;padding:16px 18px;min-width:340px;max-width:560px;display:flex;flex-direction:column;gap:10px}
+#overlay .box:has(.adv),#overlay .box:has(#dImport),#overlay .box:has(#dExport){max-width:96vw}
 #overlay .box .row{justify-content:flex-end}
 .form{display:grid;grid-template-columns:110px 1fr;gap:6px 10px;align-items:center}
 .form textarea{height:90px;font-family:inherit;font-size:13px}
@@ -1226,7 +1227,7 @@ function openAdvanced() {
   const TAGS = { types: [...(v.types || [])], subs: [...(v.subs || [])] }, SUG = { key: '', items: [], sel: 0 };
   const range = (key, r) => `<div class="rng" data-rng="${key}"><div class="rtrack"><div class="rfill"></div><input type="range" class="rlo" min="0" max="${ADV_MAX}" step="1" value="${r[0]}" aria-label="lowest"><input type="range" class="rhi" min="0" max="${ADV_MAX}" step="1" value="${r[1]}" aria-label="highest"></div><span class="rtxt"></span></div>`;
   const sel = (id, cur, opts) => `<select id="${id}">${opts.map(([val, txt]) => `<option value="${val}" ${val === cur ? 'selected' : ''}>${txt}</option>`).join('')}</select>`;
-  const WORDS = [['all', 'all of these words'], ['any', 'any of these words']], ANDOR = [['and', 'and — has all of them'], ['or', 'or — has any of them']];
+  const WORDS = [['all', 'all of these words'], ['any', 'any of these words']], ANDOR = [['and', 'and'], ['or', 'or']];
   const tagBox = (key, id, ph) => `<div class="tags" data-tags="${key}"><span class="taglist"></span><input id="${id}" autocomplete="off" spellcheck="false" placeholder="${ph}"><div class="tagsug" hidden></div></div>`;
   const COLS = [['W', 'White'], ['U', 'Blue'], ['B', 'Black'], ['R', 'Red'], ['G', 'Green'], ['C', 'Colourless']];
   overlay(`<b>Advanced search</b>
