@@ -64,6 +64,16 @@ label{color:var(--dim)}
 .dhead{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
 .dhead input{font-size:16px;width:320px}
 .dgrid{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:18px}
+.qa{position:relative;margin:0 0 12px;max-width:560px}
+.qa input{width:100%;font-size:16px;padding:8px 12px 8px 34px;border-radius:22px;box-sizing:border-box}
+.qa::before{content:"🔍";position:absolute;left:11px;top:8px;font-size:14px;opacity:.7;pointer-events:none}
+.qalist{position:absolute;left:0;right:0;top:100%;margin-top:4px;background:var(--panel);border:1px solid var(--line,#4a4a5a);border-radius:12px;box-shadow:0 10px 28px #000a;z-index:40;overflow:hidden}
+.qarow{display:flex;gap:10px;align-items:baseline;padding:7px 14px;cursor:pointer}
+.qarow.on{background:var(--panel2)}
+.qarow .qn{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.qarow .qn b{color:var(--gold)}
+.qarow .qt{color:var(--dim);font-size:12px;white-space:nowrap}
+.qahint{padding:5px 14px;font-size:11px;color:var(--dim);border-top:1px solid #ffffff14}
 .group h4{margin:12px 0 4px;font-size:14px}
 .dline{display:flex;align-items:center;gap:6px;padding:2px 4px;border-radius:4px}
 .dline:hover{background:var(--panel2)}
@@ -732,6 +742,7 @@ function renderDecks() {
       <button id="delDeck" class="danger">Delete</button>
     </div>
     ${legal}
+    <div class="qa"><input id="qaIn" autocomplete="off" spellcheck="false" placeholder="Quick add: start typing a card name…" value="${esc(QA.text)}"><div id="qaList" class="qalist" hidden></div></div>
     <div class="dgrid">
       <div class="dlist">${list ||'<p class="dim">Empty deck. Paste a decklist on the right, or click cards on the Cards tab.</p>'}</div>
       <div class="dimport">
@@ -1061,6 +1072,86 @@ $('#deckMain').addEventListener('change', e => {
   if (e.target.id === 'dName') { curDeck.name = e.target.value.trim() || 'Untitled'; saveDecks(); renderDecks(); renderAddTo(); }
   if (e.target.id === 'dFormat') { curDeck.format = e.target.value; saveDecks(); renderDecks(); }
 });
+
+/* ---------- Quick add: type a card name, pick from the suggestions (like a search box) ---------- */
+const QA = { text: '', items: [], sel: 0, seq: 0, timer: 0, busy: false };
+const qaNorm = s => String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+// Cards already known on this computer whose name fits what was typed: names that start with it first, then words that do, then the rest
+function qaLocal(q) {
+  const out = [], seen = new Set();
+  for (const c of Cards.byId.values()) {
+    if (!c.name || /^(abil-|tok)/.test(c.id) || /^(Token\b|Ability$)/.test(c.type || '')) continue;
+    const n = qaNorm(c.name), i = n.indexOf(q);
+    if (i < 0 || seen.has(n)) continue;
+    seen.add(n); out.push({ name: c.name, card: c, rank: i === 0 ? 0 : /[\s,'-]/.test(n[i - 1]) ? 1 : 2 });
+  }
+  return out.sort((a, b) => a.rank - b.rank || a.name.length - b.name.length || a.name.localeCompare(b.name));
+}
+function qaShow(note) {
+  const box = $('#qaList'); if (!box) return;
+  const q = qaNorm(QA.text.trim());
+  if (!q || (!QA.items.length && !note)) { box.hidden = true; box.innerHTML = ''; return; }
+  const mark = name => { const i = qaNorm(name).indexOf(q); return i < 0 || qaNorm(name).length !== name.length ? esc(name) : esc(name.slice(0, i)) + '<b>' + esc(name.slice(i, i + q.length)) + '</b>' + esc(name.slice(i + q.length)); };
+  box.innerHTML = QA.items.map((it, i) => `<div class="qarow ${i === QA.sel ? 'on' : ''}" data-qi="${i}" ${it.card ? `data-prev="${esc(it.card.id)}"` : ''}><span class="qn">${mark(it.name)}</span><span class="qt">${it.card ? esc([it.card.mana, (it.card.type || '').split(' // ')[0].split(' — ')[0]].filter(Boolean).join(' · ')) : ''}</span></div>`).join('')
+    + `<div class="qahint">${note ? esc(note) : '↑ ↓ to move · Enter or click to add · Esc to close'}</div>`;
+  box.hidden = false;
+}
+async function qaSearch() {
+  const raw = QA.text.trim(), q = qaNorm(raw), seq = ++QA.seq;
+  if (q.length < 2) { QA.items = []; QA.sel = 0; return qaShow(); }
+  const local = qaLocal(q);
+  QA.items = local.slice(0, 10); QA.sel = 0; qaShow(local.length ? '' : 'Searching…');
+  let names = [];
+  try { names = (await sf(`${API}/cards/autocomplete?q=${encodeURIComponent(raw)}`)).data || []; }
+  catch (e) { if (seq === QA.seq && !local.length) qaShow('No card on this computer matches, and the card search could not be reached.'); return; }
+  if (seq !== QA.seq) return;                                // something newer was typed meanwhile
+  const have = new Set(local.map(it => qaNorm(it.name)));
+  const rest = names.filter(n => !have.has(qaNorm(n))).map(n => { const i = qaNorm(n).indexOf(q); return { name: n, rank: i === 0 ? 0 : 1 }; });
+  const on = QA.items[QA.sel] && QA.items[QA.sel].name;
+  QA.items = [...local, ...rest].sort((a, b) => a.rank - b.rank).slice(0, 10);
+  QA.sel = Math.max(0, QA.items.findIndex(it => it.name === on));
+  qaShow(QA.items.length ? '' : `No card is called anything like "${raw}".`);
+}
+async function qaPick(i, force) {
+  const it = QA.items[i], d = curDeck; if (!it || !d || QA.busy) return;
+  QA.busy = true;
+  try {
+    let card = it.card;
+    if (!card) { qaShow(`Getting ${it.name}…`); card = slim(await sf(`${API}/cards/named?exact=${encodeURIComponent(it.name)}`)); }
+    const why = force ? '' : whyNotInDeck(d, card);
+    if (why) { toast(why + ' (Shift+Enter adds it anyway.)', 6000); qaShow(); return; }
+    deckAdd(d, card, 1);
+    const n = (d.cards.find(e => e.id === card.id) || {}).n || 1;
+    toast(`Added: ${card.name} → ${d.name}${n > 1 ? ` (now ${n})` : ''}`);
+    QA.text = ''; QA.items = []; QA.sel = 0; QA.seq++;
+    renderDecks(); renderAddTo();
+    const inp = $('#qaIn'); if (inp) inp.focus();
+  } catch (e) { toast(e.message || 'That card could not be fetched', 4200); qaShow(); }
+  finally { QA.busy = false; }
+}
+$('#deckMain').addEventListener('input', e => {
+  if (e.target.id !== 'qaIn') return;
+  QA.text = e.target.value;
+  clearTimeout(QA.timer); QA.timer = setTimeout(qaSearch, 160);
+});
+$('#deckMain').addEventListener('keydown', e => {
+  if (e.target.id !== 'qaIn') return;
+  const n = QA.items.length;
+  if (e.key === 'ArrowDown' && n) { e.preventDefault(); QA.sel = (QA.sel + 1) % n; qaShow(); }
+  else if (e.key === 'ArrowUp' && n) { e.preventDefault(); QA.sel = (QA.sel + n - 1) % n; qaShow(); }
+  else if (e.key === 'Enter') { e.preventDefault(); if (n) qaPick(QA.sel, e.shiftKey); }
+  else if (e.key === 'Escape') { QA.items = []; QA.seq++; qaShow(); }
+});
+$('#deckMain').addEventListener('mousedown', e => {           // mousedown, so the box doesn't lose the cursor first
+  const row = e.target.closest && e.target.closest('.qarow'); if (!row) return;
+  e.preventDefault(); qaPick(+row.dataset.qi, e.shiftKey);
+});
+$('#deckMain').addEventListener('mousemove', e => {
+  const row = e.target.closest && e.target.closest('.qarow'); if (!row || +row.dataset.qi === QA.sel) return;
+  QA.sel = +row.dataset.qi; $$('#qaList .qarow').forEach((r, i) => r.classList.toggle('on', i === QA.sel));
+});
+$('#deckMain').addEventListener('focusout', e => { if (e.target.id === 'qaIn') setTimeout(() => { const b = $('#qaList'); if (b && document.activeElement !== $('#qaIn')) b.hidden = true; }, 150); });
+$('#deckMain').addEventListener('focusin', e => { if (e.target.id === 'qaIn' && QA.items.length) qaShow(); });
 
 /* ---------- Custom cards ---------- */
 function readImage(file, maxW = 488) {

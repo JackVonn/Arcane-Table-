@@ -90,6 +90,17 @@ BOTS
   sorceries and auras the game fully understands (see below).
 - Playing on one computer: on the New game screen, set each seat to Human or Bot.
 
+BUILDING A DECK: QUICK ADD
+- On the Decks tab, the search box above the list is "Quick add". Start
+  typing a card name (two letters or more) and matching cards appear under
+  it as you type. Names that start with what you typed come first.
+- Arrow keys move the highlight, Enter adds the highlighted card, or click
+  one. The box empties and keeps the cursor, ready for the next card.
+- Cards this computer already knows show at once, with cost and type, also
+  with no internet. Other cards come from the Scryfall card search.
+- In a Commander deck a card outside the commander's colours is refused,
+  with the reason. Shift+Enter (or Shift+click) adds it anyway.
+
 MANA AND TRIGGERS
 - Every spell says what it cost and what was tapped for it: in the log, on the
   stack ("paid ..."), and as a pop-up when a bot or another player casts.

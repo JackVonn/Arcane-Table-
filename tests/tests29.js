@@ -1,0 +1,73 @@
+// @memory-storage
+// Deck maker: the "Quick add" search box with suggestions as you type.   bash run.sh tests29.js
+window.addEventListener('load', () => setTimeout(async () => {
+  const out = [];
+  const ok = (name, cond, extra = '') => out.push((cond ? 'PASS ' : 'FAIL ') + name + (extra !== '' ? ' :: ' + extra : ''));
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  confirmBox = async () => true;
+  try {
+    const mk = (name, type, mana, text, extra) => { const c = { id: 'tst-' + name.toLowerCase().replace(/\W+/g, '-'), name, mana: mana || '', cmc: 0, type, text: text || '', pt: '', loy: '', img: '', sm: '', back: '', ...(extra || {}) }; Cards.add([c]); return c; };
+    mk('Sol Ring', 'Artifact', '{1}', '{T}: Add {C}{C}.'); mk('Solemn Simulacrum', 'Artifact Creature — Golem', '{4}', ''); mk('Absolute Law', 'Enchantment', '{1}{W}', '');
+    mk('Soldier', 'Token Creature — Soldier', '', ''); mk('Lightning Bolt', 'Instant', '{R}', ''); mk('Lim-Dûl\'s Vault', 'Instant', '{U}{B}', '');
+    const boss = mk('Cat Boss', 'Legendary Creature — Cat', '{2}{G}{W}', 'Vigilance');
+    decks.length = 0; const d = newDeck('Cats'); curDeck = d; deckAdd(d, boss, 1, true);
+    // the card search on the internet: answered here, so the test needs no network
+    let asked = [], net = true;
+    const realSf = sf;
+    sf = async url => {
+      asked.push(url);
+      if (!net) throw new Error('Could not reach Scryfall.');
+      if (/autocomplete/.test(url)) return { data: /q=sol/i.test(url) ? ['Sol Ring', 'Sol Talisman', 'Solar Blaze'] : [] };
+      if (/named\?exact=Sol%20Talisman/.test(url)) return { object: 'card', id: 'net-sol-talisman', name: 'Sol Talisman', mana_cost: '', cmc: 0, type_line: 'Artifact', oracle_text: 'Suspend 3—{1}', color_identity: [] };
+      if (/named\?exact=Solar%20Blaze/.test(url)) return { object: 'card', id: 'net-solar-blaze', name: 'Solar Blaze', mana_cost: '{2}{R}{W}', cmc: 4, type_line: 'Sorcery', oracle_text: '', color_identity: ['R', 'W'] };
+      throw new Error('not found');
+    };
+    showTab('decks'); renderDecks(); await wait(200);
+    const type = async v => { const i = $('#qaIn'); i.focus(); i.value = v; i.dispatchEvent(new Event('input', { bubbles: true })); await wait(500); };
+    const key = async (k, shift) => { $('#qaIn').dispatchEvent(new KeyboardEvent('keydown', { key: k, shiftKey: !!shift, bubbles: true, cancelable: true })); await wait(400); };
+    const rows = () => [...document.querySelectorAll('#qaList .qarow')].map(r => r.querySelector('.qn').textContent);
+    const has = name => d.cards.some(e => e.id === (Cards.find(name) || {}).id);
+
+    ok('the deck page has a Quick add box', !!$('#qaIn') && /Quick add/.test($('#qaIn').placeholder) && $('#qaList').hidden);
+    await type('s');
+    ok('one letter is too little to suggest anything', $('#qaList').hidden && !asked.length);
+    await type('sol');
+    ok('typing "sol" lists matching cards, names that start with it first', !$('#qaList').hidden && rows().slice(0, 2).join('|') === 'Sol Ring|Solemn Simulacrum' && rows().includes('Absolute Law'), rows().join('|'));
+    ok('…cards found on the internet are added to the list, without doubles', rows().includes('Sol Talisman') && rows().includes('Solar Blaze') && rows().filter(n => n === 'Sol Ring').length === 1, rows().join('|'));
+    ok('…tokens are not offered', !rows().includes('Soldier'));
+    ok('…the typed letters are shown in bold, and known cards show their cost and type', /<b>Sol<\/b> Ring/.test($('#qaList').innerHTML) && /\{1\} · Artifact/.test($('#qaList .qarow .qt').textContent), $('#qaList .qarow').innerHTML);
+    ok('…the first one is highlighted', document.querySelectorAll('#qaList .qarow.on').length === 1 && document.querySelector('#qaList .qarow.on .qn').textContent === 'Sol Ring');
+    await key('ArrowDown');
+    ok('the down arrow moves the highlight', document.querySelector('#qaList .qarow.on .qn').textContent === 'Solemn Simulacrum');
+    await key('ArrowUp'); await key('Enter');
+    ok('Enter adds the highlighted card to the deck', has('Sol Ring') && /Sol Ring/.test($('#deckMain .dlist').textContent));
+    ok('…and the box is empty and ready for the next card', $('#qaIn').value === '' && document.activeElement === $('#qaIn') && $('#qaList').hidden);
+
+    await type('sol');
+    const i = rows().indexOf('Sol Talisman');
+    document.querySelectorAll('#qaList .qarow')[i].dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true })); await wait(500);
+    ok('clicking a card this computer has not seen yet fetches it and adds it', has('Sol Talisman') && asked.some(u => /named\?exact=Sol%20Talisman/.test(u)), asked.slice(-2).join(' '));
+
+    await type('solar');
+    await key('Enter');
+    ok('a card outside the commander\'s colours is refused, with the reason', !has('Solar Blaze') && /Commander decks can only hold/.test($('#toast').textContent), $('#toast').textContent);
+    await key('Enter', true);
+    ok('…Shift+Enter adds it anyway', has('Solar Blaze'));
+
+    await type('lim-dul');
+    ok('accents don\'t have to be typed (Lim-Dûl)', rows()[0] === 'Lim-Dûl\'s Vault', rows().join('|'));
+    await key('Escape');
+    ok('Esc closes the list', $('#qaList').hidden);
+
+    net = false;
+    await type('light');
+    ok('with no internet, cards already on this computer are still suggested', rows().join('|') === 'Lightning Bolt', rows().join('|'));
+    await type('zzzz');
+    ok('…and it says so when nothing matches', !$('#qaList').hidden && !rows().length && /could not be reached/.test($('#qaList').textContent), $('#qaList').textContent);
+    net = true;
+    await type('qqqq');
+    ok('a name nothing is called says so', /No card is called/.test($('#qaList').textContent), $('#qaList').textContent);
+    sf = realSf;
+  } catch (e) { out.push('EXCEPTION ' + e.message + '\n' + (e.stack || '')); }
+  document.body.insertAdjacentHTML('beforeend', '<pre id="testout">' + esc(out.concat(window.__errs.map(e => 'ERROR ' + e)).join('\n')) + '\nEND</pre>');
+}, 1500));
