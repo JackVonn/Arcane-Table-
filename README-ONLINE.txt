@@ -263,8 +263,16 @@ LIKE ARENA
 - "Pass until end of turn" under the stack stops the game asking you for the
   rest of that turn.
 - Tapped a land by mistake? Click it again before you spend the mana.
-- Turn timer (online): after 90 seconds of nothing the game moves on without
-  that player; a countdown shows for the last 30. The host can untick it.
+- Arena timer (online rooms): there is no fixed turn clock. A player who
+  takes a long time over one decision (about 45 seconds) gets the rope: a
+  burning fuse across the screen that lasts 30 seconds. When it burns out
+  one of that player's timeouts (⌛) is used and the rope starts again. With
+  no timeouts left the game moves on for them: they pass, stop blocking, or
+  their turn ends. Everyone starts with one timeout and earns one more
+  every third turn of their own, up to three. A player whose time runs out
+  three times in a row counts as away, and the game passes for them at
+  once until they do something. The host's screen keeps the time and the
+  host can untick "Arena timer".
 - The game now does by itself: "you may pay {2}. If you do…", "you may
   sacrifice a land. If you do…", "if you control…/Otherwise…", "where X is
   the number of…", "for each…", "sacrifices a creature of their choice",

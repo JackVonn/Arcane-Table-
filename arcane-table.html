@@ -361,6 +361,13 @@ label{color:var(--dim)}
 .form{display:grid;grid-template-columns:110px 1fr;gap:6px 10px;align-items:center}
 .form textarea{height:90px;font-family:inherit;font-size:13px}
 #toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#2a2416;border:1px solid var(--gold);padding:7px 16px;border-radius:20px;z-index:80;display:none}
+#rope{position:fixed;left:0;right:0;top:50%;z-index:60;display:none;pointer-events:none;transform:translateY(-50%)}
+#rope .fuse{position:relative;height:6px;margin:0 3%;background:#0008;border-radius:3px;box-shadow:0 0 0 1px #0006}
+#rope .burn{position:absolute;left:0;top:0;bottom:0;border-radius:3px;background:linear-gradient(90deg,#7a5a2a,#c9a25a 70%,#ffd98a);transition:width .5s linear}
+#rope .spark{position:absolute;top:50%;width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;background:radial-gradient(circle,#fff 0,#ffe27a 30%,#ff8a1e 60%,#ff3a0000 72%);box-shadow:0 0 14px 6px #ff8a1eaa;transition:left .5s linear;animation:ropeSpark .35s ease-in-out infinite alternate}
+#rope .who{margin:8px auto 0;width:max-content;max-width:90vw;background:#1a1408e6;border:1px solid #ff8a1e;color:#ffd98a;font-size:13px;padding:3px 12px;border-radius:14px}
+#rope.mine .who{border-color:#ff4d3d;color:#fff;font-weight:700}
+@keyframes ropeSpark{from{transform:scale(.8)}to{transform:scale(1.25)}}
 </style>
 </head>
 <body>
@@ -453,7 +460,7 @@ label{color:var(--dim)}
       <label title="Normally the game walks through your upkeep and draw steps by itself. Tick this to stop there, so you can cast instants or use abilities before your main phase."><input type="checkbox" id="stopUD"> Stop at upkeep + draw</label>
       <label title="When something is on the stack and you have nothing you could respond with, you pass by yourself. Untick to always be asked."><input type="checkbox" id="autoPass" checked> Auto-pass when I can't respond</label>
       <label title="A soft chime when it becomes your turn or you get priority, when a chat message arrives and when someone joins the room."><input type="checkbox" id="soundOn" checked> Sounds</label>
-      <label title="Online rooms: when a player does nothing for 90 seconds, the game moves on without them (they pass, or their turn ends). A countdown shows for the last 30 seconds. The host's screen keeps the time."><input type="checkbox" id="turnTimer" checked> Turn timer (online, 90 s)</label>
+      <label title="Online rooms, like Arena: there is no fixed turn clock. A player who takes a long time on a decision gets the rope, a burning fuse across the screen. When it burns out one of their timeouts is used and the rope starts again; with no timeouts left the game moves on for them. Everyone starts with one timeout and earns another every third turn, up to three. The host's screen keeps the time."><input type="checkbox" id="turnTimer" checked> Arena timer (online: rope + timeouts)</label>
       <label title="Off: permanents only tap, get counters or move by casting, attacking and using abilities, like Arena. Tick it when a card says to do something the game can't do by itself; right-click menus then offer Tap / untap, counters and moving cards, and each use is written in the log as BY HAND."><input type="checkbox" id="byHand"> Allow changes by hand</label>
       <label title="Everyone's cards are laid out around one shared table. Click a life total to open that player's full board."><input type="checkbox" id="tableView" checked> Table view</label>
       <label title="Split: your board fills the bottom and your opponents share the top; point at an opponent, or wait for their turn, and their board grows. Battlefield: a table you look around. Picture table: everyone on one fixed picture.">Table style <select id="tvKind" style="font-size:12px"><option value="split">Split (you below, opponents above)</option><option value="bf">Battlefield (look around)</option><option value="pic">Picture table</option></select></label>
@@ -1759,6 +1766,7 @@ function render() {
         ${G.rules ? poolHTML(pl) : ''}
         <span class="life ${pl.life <= 5 ? 'low' : ''}" title="Shift-click for ±5"><button class="bh" data-act="life" data-d="-1">−</button><span class="lv" data-life="${i}">${pl.life}</span><button class="bh" data-act="life" data-d="1">+</button></span>
         <span class="poison ${pl.poison ? '' : 'bh'}" title="Poison counters: 10 and that player loses">☠<button class="bh" data-act="poison" data-d="-1">−</button>${pl.poison}<button class="bh" data-act="poison" data-d="1">+</button></span>
+        ${G.online && !pl.bot ? `<span class="tos" title="Timeouts: when this player's rope burns out, one is used and they get more time. One more is earned every third turn, up to ${TIMEOUT_MAX}.">⌛${timeoutsOf(pl)}</span>` : ''}
         <span class="cnt drop" data-zone="hand" title="Drop here to put into this player's hand">Hand ${pl.z.hand.length}</span>
         <button class="bh" data-act="draw">Draw</button><button class="bh" data-act="untap">Untap all</button><button class="bh" data-act="shuffle">Shuffle</button>
         <button class="bh" data-act="mull">Mulligan</button><button class="bh" data-act="viewlib">Search library</button><button class="bh" data-act="look">Top N…</button>
@@ -5469,6 +5477,7 @@ function endTurn() {
   do { G.active = (G.active + 1) % n; if (G.active === 0) G.turn++; } while (G.rules && G.players[G.active].lost && ++k < n);
   const ap = G.players[G.active], auto = $('#autoUD').checked;
   G.phase = G.rules && auto ? 'upkeep' : 'main1';
+  earnTimeout(ap);                           // the Arena timer: every third turn of your own banks a timeout
   log(`— Turn ${G.turn}: ${ap.name} —`, 't');
   if (G.rules) ap.z.battlefield.forEach(x => { delete x.sick; });
   if (auto) {
@@ -6329,7 +6338,17 @@ async function mullCheck() {
 }
 
 /* ---------- Turn timer for online rooms: the host's screen moves the game on when someone is away ---------- */
-const TT = { key: '', at: 0 }, TURN_LIMIT = 90000;
+/* ---------- The Arena timer: no fixed turn clock. A player who takes long on a decision gets the rope (a burning
+   fuse). When it burns out a banked timeout is used and the rope starts again; with none left the game moves on
+   for them. Timeouts are earned by playing: one to start, one more every third turn of your own, three at most.
+   Three burn-outs in a row and the player counts as away: the game passes for them at once until they act. ---------- */
+const TT = { key: '', at: 0, seat: null, burn: false }, ROPE_THINK = 45000, ROPE_BURN = 30000, TIMEOUT_MAX = 3, TIMEOUT_EVERY = 3, AWAY_AFTER = 3;
+const timeoutsOf = pl => pl.to == null ? 1 : pl.to;
+// A player's turn begins: every third one earns a timeout
+function earnTimeout(pl) {
+  pl.tt = (pl.tt || 0) + 1;
+  if (pl.tt % TIMEOUT_EVERY === 0 && timeoutsOf(pl) < TIMEOUT_MAX) pl.to = timeoutsOf(pl) + 1;
+}
 function waitingOn() {
   if (!G || G.over) return null;
   const s = prioSeat();
@@ -6339,25 +6358,44 @@ function waitingOn() {
   if (phase() === 'block') { const d = attackers().map(a => a.x.atkP).find(i => G.players[i] && !G.players[i].bot && !G.players[i].lost); if (d != null) return { seat: d, kind: 'block' }; }
   return ap.bot ? null : { seat: G.active, kind: 'turn' };
 }
+function ropeShow(w, left) {
+  let el = document.getElementById('rope');
+  if (!el) { el = document.createElement('div'); el.id = 'rope'; el.innerHTML = '<div class="fuse"><div class="burn"></div><div class="spark"></div></div><div class="who"></div>'; document.body.appendChild(el); }
+  if (!w || left == null || left < 0 || !$('#play').classList.contains('on')) { el.style.display = 'none'; return; }
+  const pl = G.players[w.seat], pct = Math.max(0, Math.min(100, left / ROPE_BURN * 100)), n = timeoutsOf(pl);
+  el.style.display = 'block'; el.classList.toggle('mine', !!NET && NET.me === w.seat);
+  el.querySelector('.burn').style.width = pct + '%'; el.querySelector('.spark').style.left = pct + '%';
+  el.querySelector('.who').textContent = `${NET && NET.me === w.seat ? 'Your' : pl.name + '\'s'} time is running out · ${Math.ceil(left / 1000)} s · ${n ? '⌛'.repeat(n) + ` ${n} timeout${n === 1 ? '' : 's'} left` : 'no timeouts left'}`;
+}
 function turnTimerTick() {
-  let pill = document.getElementById('tmrPill');
-  if (!pill) { pill = document.createElement('div'); pill.id = 'tmrPill'; document.body.appendChild(pill); }
-  const off = () => { pill.style.display = 'none'; };
-  if (!G || !G.online || !G.rules || G.over || mullPending()) return off();
+  if (!G || !G.online || !G.rules || G.over || mullPending()) return ropeShow(null);
   const w = waitingOn(), key = w ? `${w.seat}|${w.kind}|${G.seq || 0}|${G.turn}|${phase()}` : '';
-  const t = w && G.tmr && G.tmr.key === key ? G.tmr : null, left = t ? Math.ceil((t.until - Date.now()) / 1000) : null;
-  if (t && left >= 0 && $('#play').classList.contains('on')) { pill.style.display = 'block'; pill.textContent = `⏳ ${G.players[w.seat].name}: ${left} s`; } else off();
+  const t = w && G.tmr && G.tmr.key === key ? G.tmr : null;
+  ropeShow(w, t ? t.until - Date.now() : null);
   if (!isHost() || !($('#turnTimer') && $('#turnTimer').checked) || NET.busy || NET.dirty || resolving || $('#overlay').style.display === 'flex' && w && w.seat === NET.me) return;
-  if (!w) { TT.key = ''; return; }
-  if (TT.key !== key) { TT.key = key; TT.at = Date.now(); return; }
-  const gone = Date.now() - TT.at;
-  if (gone > TURN_LIMIT - 30000 && !t) { G.tmr = { key, until: TT.at + TURN_LIMIT }; render(); return; }
-  if (gone <= TURN_LIMIT) return;
-  const nm = G.players[w.seat].name;
-  TT.key = '';
-  if (w.kind === 'prio') { log(`⏳ ${nm} took too long: priority passes for them`, 't'); passPriority(w.seat); }
-  else if (w.kind === 'block') { log(`⏳ ${nm} took too long: no more blockers`, 't'); nextPhase(); }
-  else { log(`⏳ ${nm} took too long: their turn ends`, 't'); endTurn(); }
+  if (!w) { TT.key = ''; TT.seat = null; return; }
+  if (TT.key !== key) {
+    // something happened while it was this player's move and it was not the game moving on for them: they are here
+    if (TT.seat === w.seat && !TT.burn && G.players[w.seat].idle) { G.players[w.seat].idle = 0; }
+    TT.key = key; TT.at = Date.now(); TT.seat = w.seat; TT.burn = false; return;
+  }
+  const pl = G.players[w.seat], nm = pl.name, gone = Date.now() - TT.at, away = (pl.idle || 0) >= AWAY_AFTER;
+  const moveOn = why => {
+    TT.key = ''; TT.burn = true;
+    if (w.kind === 'prio') { log(`⏳ ${nm} ${why}: priority passes for them`, 't'); passPriority(w.seat); }
+    else if (w.kind === 'block') { log(`⏳ ${nm} ${why}: no more blockers`, 't'); nextPhase(); }
+    else { log(`⏳ ${nm} ${why}: their turn ends`, 't'); endTurn(); }
+  };
+  if (away) { if (gone > 1500) moveOn('is away'); return; }
+  if (!t) { if (gone > ROPE_THINK) { G.tmr = { key, until: Date.now() + ROPE_BURN }; render(); } return; }      // the rope appears
+  if (Date.now() <= t.until) return;
+  if (timeoutsOf(pl) > 0) {                                    // the rope burned out: a timeout buys another one
+    pl.to = timeoutsOf(pl) - 1; G.tmr = { key, until: Date.now() + ROPE_BURN };
+    toast(`⌛ ${nm} uses a timeout (${pl.to} left)`, 2600); render(); return;
+  }
+  pl.idle = (pl.idle || 0) + 1;
+  if (pl.idle >= AWAY_AFTER) log(`⏳ ${nm} has run out of time ${AWAY_AFTER} times in a row and counts as away: the game passes for them until they do something`, 't');
+  moveOn('ran out of time');
 }
 setInterval(() => { try { turnTimerTick(); } catch (e) { console.warn(e); } }, 500);
 
