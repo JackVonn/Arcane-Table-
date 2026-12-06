@@ -14,9 +14,10 @@ window.addEventListener('load', () => setTimeout(async () => {
     // the card search on the internet: answered here, so the test needs no network
     let asked = [], net = true;
     const realSf = sf;
-    sf = async url => {
+    sf = async (url, body) => {
       asked.push(url);
       if (!net) throw new Error('Could not reach Scryfall.');
+      if (url.includes("cards/collection")) return { data: body.identifiers.map(i => i.name).filter(n => /^Sol/.test(n)).map(n => ({ object: 'card', id: 'net-' + n.toLowerCase().replace(/ /g, '-'), name: n, mana_cost: n === 'Solar Blaze' ? '{2}{R}{W}' : '', cmc: 0, type_line: n === 'Solar Blaze' ? 'Sorcery' : 'Artifact', oracle_text: '', color_identity: n === 'Solar Blaze' ? ['R', 'W'] : [] })) };
       if (/autocomplete/.test(url)) return { data: /q=sol/i.test(url) ? ['Sol Ring', 'Sol Talisman', 'Solar Blaze'] : [] };
       if (/named\?exact=Sol%20Talisman/.test(url)) return { object: 'card', id: 'net-sol-talisman', name: 'Sol Talisman', mana_cost: '', cmc: 0, type_line: 'Artifact', oracle_text: 'Suspend 3—{1}', color_identity: [] };
       if (/named\?exact=Solar%20Blaze/.test(url)) return { object: 'card', id: 'net-solar-blaze', name: 'Solar Blaze', mana_cost: '{2}{R}{W}', cmc: 4, type_line: 'Sorcery', oracle_text: '', color_identity: ['R', 'W'] };
@@ -37,7 +38,15 @@ window.addEventListener('load', () => setTimeout(async () => {
     ok('…tokens are not offered', !rows().includes('Soldier'));
     ok('…the typed letters are shown in bold, and known cards show their cost and type', /<b>Sol<\/b> Ring/.test($('#qaList').innerHTML) && /\{1\} · Artifact/.test($('#qaList .qarow .qt').textContent), $('#qaList .qarow').innerHTML);
     ok('…the first one is highlighted', document.querySelectorAll('#qaList .qarow.on').length === 1 && document.querySelector('#qaList .qarow.on .qn').textContent === 'Sol Ring');
+    const pvName = () => $('#preview').style.display === 'block' ? $('#preview').textContent : '';
+    ok('the highlighted suggestion shows its card beside the list', /Sol Ring/.test(pvName()), pvName().slice(0, 60));
+    ok('suggestions from the internet are fetched so they can be shown too (cost and type appear)', [...document.querySelectorAll('#qaList .qarow')].every(r => r.dataset.prev) && /Sorcery/.test($('#qaList').textContent), $('#qaList').textContent);
+    const blaze = [...document.querySelectorAll('#qaList .qarow')].find(r => /Solar Blaze/.test(r.textContent));
+    blaze.dispatchEvent(new MouseEvent('mouseover', { bubbles: true, clientX: 10 })); blaze.dispatchEvent(new MouseEvent('mousemove', { bubbles: true })); await wait(100);
+    ok('hovering a suggestion shows that card and highlights it', /Solar Blaze/.test(pvName()) && blaze.classList.contains('on'), pvName().slice(0, 60));
+    const first = document.querySelector('#qaList .qarow'); first.dispatchEvent(new MouseEvent('mousemove', { bubbles: true })); await wait(100);
     await key('ArrowDown');
+    ok('…and the arrow keys change the card shown', /Solemn Simulacrum/.test(pvName()), pvName().slice(0, 60));
     ok('the down arrow moves the highlight', document.querySelector('#qaList .qarow.on .qn').textContent === 'Solemn Simulacrum');
     await key('ArrowUp'); await key('Enter');
     ok('Enter adds the highlighted card to the deck', has('Sol Ring') && /Sol Ring/.test($('#deckMain .dlist').textContent));
@@ -46,7 +55,7 @@ window.addEventListener('load', () => setTimeout(async () => {
     await type('sol');
     const i = rows().indexOf('Sol Talisman');
     document.querySelectorAll('#qaList .qarow')[i].dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true })); await wait(500);
-    ok('clicking a card this computer has not seen yet fetches it and adds it', has('Sol Talisman') && asked.some(u => /named\?exact=Sol%20Talisman/.test(u)), asked.slice(-2).join(' '));
+    ok('clicking a card this computer has not seen yet adds it', has('Sol Talisman'));
 
     await type('solar');
     await key('Enter');
@@ -57,7 +66,7 @@ window.addEventListener('load', () => setTimeout(async () => {
     await type('lim-dul');
     ok('accents don\'t have to be typed (Lim-Dûl)', rows()[0] === 'Lim-Dûl\'s Vault', rows().join('|'));
     await key('Escape');
-    ok('Esc closes the list', $('#qaList').hidden);
+    ok('Esc closes the list and the card shown', $('#qaList').hidden && !pvName());
 
     net = false;
     await type('light');

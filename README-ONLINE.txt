@@ -96,6 +96,8 @@ BUILDING A DECK: QUICK ADD
   it as you type. Names that start with what you typed come first.
 - Arrow keys move the highlight, Enter adds the highlighted card, or click
   one. The box empties and keeps the cursor, ready for the next card.
+- The highlighted suggestion shows its full card at the side. Hover over
+  another suggestion, or use the arrow keys, to see that one instead.
 - Cards this computer already knows show at once, with cost and type, also
   with no internet. Other cards come from the Scryfall card search.
 - In a Commander deck a card outside the commander's colours is refused,

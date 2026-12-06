@@ -1090,11 +1090,28 @@ function qaLocal(q) {
 function qaShow(note) {
   const box = $('#qaList'); if (!box) return;
   const q = qaNorm(QA.text.trim());
-  if (!q || (!QA.items.length && !note)) { box.hidden = true; box.innerHTML = ''; return; }
+  if (!q || (!QA.items.length && !note)) { box.hidden = true; box.innerHTML = ""; qaPreview(); return; }
   const mark = name => { const i = qaNorm(name).indexOf(q); return i < 0 || qaNorm(name).length !== name.length ? esc(name) : esc(name.slice(0, i)) + '<b>' + esc(name.slice(i, i + q.length)) + '</b>' + esc(name.slice(i + q.length)); };
   box.innerHTML = QA.items.map((it, i) => `<div class="qarow ${i === QA.sel ? 'on' : ''}" data-qi="${i}" ${it.card ? `data-prev="${esc(it.card.id)}"` : ''}><span class="qn">${mark(it.name)}</span><span class="qt">${it.card ? esc([it.card.mana, (it.card.type || '').split(' // ')[0].split(' — ')[0]].filter(Boolean).join(' · ')) : ''}</span></div>`).join('')
     + `<div class="qahint">${note ? esc(note) : '↑ ↓ to move · Enter or click to add · Esc to close'}</div>`;
   box.hidden = false;
+  qaPreview();
+}
+// The picture of the highlighted suggestion, shown beside the list (the mouse or the arrow keys choose which)
+function qaPreview() {
+  const it = QA.items[QA.sel], pv = $('#preview'), box = $('#qaList');
+  if (it && it.card && box && !box.hidden && document.activeElement === $('#qaIn')) { pv.innerHTML = faceHTML(it.card, true); pv.classList.remove('left'); pv.style.display = 'block'; QA.pv = true; }
+  else if (QA.pv) { hidePreview(); QA.pv = false; }
+}
+// Suggestions this computer has not seen yet: fetch them all in one go, so each can show its picture, cost and type
+async function qaFill(seq) {
+  const need = QA.items.filter(it => !it.card); if (!need.length) return;
+  let got = [];
+  try { got = ((await sf(`${API}/cards/collection`, { identifiers: need.map(it => ({ name: it.name })) })).data || []).map(slim); } catch (e) { return; }
+  Cards.add(got);
+  if (seq !== QA.seq) return;
+  for (const it of QA.items) if (!it.card) it.card = got.find(c => qaNorm(c.name) === qaNorm(it.name) || qaNorm(c.name.split(' // ')[0]) === qaNorm(it.name)) || undefined;
+  qaShow();
 }
 async function qaSearch() {
   const raw = QA.text.trim(), q = qaNorm(raw), seq = ++QA.seq;
@@ -1111,6 +1128,7 @@ async function qaSearch() {
   QA.items = [...local, ...rest].sort((a, b) => a.rank - b.rank).slice(0, 10);
   QA.sel = Math.max(0, QA.items.findIndex(it => it.name === on));
   qaShow(QA.items.length ? '' : `No card is called anything like "${raw}".`);
+  qaFill(seq);
 }
 async function qaPick(i, force) {
   const it = QA.items[i], d = curDeck; if (!it || !d || QA.busy) return;
@@ -1124,7 +1142,7 @@ async function qaPick(i, force) {
     const n = (d.cards.find(e => e.id === card.id) || {}).n || 1;
     toast(`Added: ${card.name} → ${d.name}${n > 1 ? ` (now ${n})` : ''}`);
     QA.text = ''; QA.items = []; QA.sel = 0; QA.seq++;
-    renderDecks(); renderAddTo();
+    renderDecks(); renderAddTo(); qaPreview();
     const inp = $('#qaIn'); if (inp) inp.focus();
   } catch (e) { toast(e.message || 'That card could not be fetched', 4200); qaShow(); }
   finally { QA.busy = false; }
@@ -1148,9 +1166,9 @@ $('#deckMain').addEventListener('mousedown', e => {           // mousedown, so t
 });
 $('#deckMain').addEventListener('mousemove', e => {
   const row = e.target.closest && e.target.closest('.qarow'); if (!row || +row.dataset.qi === QA.sel) return;
-  QA.sel = +row.dataset.qi; $$('#qaList .qarow').forEach((r, i) => r.classList.toggle('on', i === QA.sel));
+  QA.sel = +row.dataset.qi; $$('#qaList .qarow').forEach((r, i) => r.classList.toggle('on', i === QA.sel)); qaPreview();
 });
-$('#deckMain').addEventListener('focusout', e => { if (e.target.id === 'qaIn') setTimeout(() => { const b = $('#qaList'); if (b && document.activeElement !== $('#qaIn')) b.hidden = true; }, 150); });
+$('#deckMain').addEventListener('focusout', e => { if (e.target.id === 'qaIn') setTimeout(() => { const b = $('#qaList'); if (b && document.activeElement !== $('#qaIn')) { b.hidden = true; qaPreview(); } }, 150); });
 $('#deckMain').addEventListener('focusin', e => { if (e.target.id === 'qaIn' && QA.items.length) qaShow(); });
 
 /* ---------- Custom cards ---------- */
