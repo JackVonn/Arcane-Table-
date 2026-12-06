@@ -216,6 +216,22 @@ MORE CARDS THE GAME NOW PLAYS BY ITSELF
 - Still by hand: Class levels, copying spells, changing targets, evoke,
   extort, dash, Bolas's Citadel paying life, sacrificing for mana (altars).
 
+THE TABLE
+- The table is split in two: your own board is always the whole bottom, and
+  your opponents share the top. It looks the same whether you have one
+  opponent or seven.
+- Normally each opponent gets an equal share of the top. Point at an
+  opponent and their board grows to take most of the top, with the others
+  shown as name tabs (name and life) at the sides. Point at a name tab to
+  switch to that player. Move the mouse away and it goes back.
+- On an opponent's turn their board is the big one, unless you are pointing
+  at someone else.
+- Dragging a card over a name tab opens that board so you can drop on it.
+- The Draw, Shuffle, Mulligan and similar buttons on each board are hidden
+  unless "Allow changes by hand" is ticked.
+- The older tables are still under "Table style" in the side panel:
+  Battlefield (look around) and Picture table.
+
 YOUR HAND
 - Your hand is a fanned row of bigger cards along the bottom. With few
   cards they sit side by side; with more they overlap so the whole hand

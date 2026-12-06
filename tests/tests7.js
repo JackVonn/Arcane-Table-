@@ -10,7 +10,7 @@ window.addEventListener('load', () => setTimeout(async () => {
     const mountain = mk('Mountain', 'Basic Land — Mountain', '', '({T}: Add {R}.)'), boss = mk('Boss Dragon', 'Legendary Creature — Dragon', '{2}{R}', 'Flying', '4/4');
     G = buildGame([0, 1, 2].map(i => ({ name: ['Mike', 'Ana', 'Bo'][i], bot: i > 0, entries: [{ card: mountain, n: 30, cmdr: false }, { card: i ? mk('Boss ' + i, 'Legendary Creature — Dragon', '{9}{R}', '', '5/5') : boss, n: 1, cmdr: true }] })), 40, false);
     for (let i = 0; i < 8; i++) { const x = inst(mountain, 0); delete x.sick; G.players[0].z.battlefield.push(x); }
-    showTab('play'); render();
+    $('#tvKind').value = 'bf'; showTab('play'); render();
     if (new URLSearchParams(location.search).has('shot')) return;
     const cz = G.players[0].z.command[0];
     const inHand = () => document.querySelector(`#handbar .ci.cmdr[data-uid="${cz.uid}"]`);

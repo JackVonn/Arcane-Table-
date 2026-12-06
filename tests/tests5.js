@@ -16,7 +16,7 @@ window.addEventListener('load', () => setTimeout(async () => {
       put(mk('Sol Ring', 'Artifact', '{1}', '{T}: Add {C}{C}.'), p); put(mk('Walker ' + p, 'Legendary Planeswalker — Test', '{2}{U}', '+1: Draw a card.', '', '4'), p, { counters: { loyalty: 4 } });
       pl.z.graveyard.push(inst(mk('Dead Card', 'Sorcery', '{1}{B}', 'Draw two cards.'), p));
     });
-    showTab('play'); render();
+    $('#tvKind').value = 'bf'; showTab('play'); render();
     if (q.has('look')) { BFV.cur.s = BFV.tgt.s = +q.get('look'); }
     if (q.has('over')) { BFV.over = true; BFV.cur.z = 1; }
     await wait(600);

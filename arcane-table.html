@@ -193,6 +193,35 @@ label{color:var(--dim)}
 .pool b{font-size:12px}
 .pool .mW{color:#f5efc9}.pool .mU{color:#7fb8ff}.pool .mB{color:#b9a3d6}.pool .mR{color:#ff8f7a}.pool .mG{color:#7fd69a}.pool .mC{color:#c9c9c9}
 /* ---------- Table view: everyone's board on the shared battlefield picture ---------- */
+/* Split table: your board is the whole bottom half; opponents share the top. The opponent under the mouse, or
+   the one whose turn it is, takes most of the top and the others shrink to name tabs at the sides. */
+#boards.split{flex-direction:column;overflow:hidden;gap:6px}
+.splitTop,.splitBot{flex:1 1 0;display:flex;gap:6px;min-height:0;min-width:0}
+#boards.split .pboard{flex:1 1 0;min-height:0;min-width:0}
+#boards.split .pbody{min-height:0}
+.opp{flex:1 1 0;min-width:0;min-height:0;display:flex}
+.opp.mini{flex:0 0 46px}
+.opp.mini>.pboard{display:none}
+.oppTab{display:none}
+.opp.mini>.oppTab{flex:1;display:flex;align-items:center;justify-content:center;gap:10px;writing-mode:vertical-rl;background:#141820cc;border:1px solid var(--line);border-radius:8px;cursor:pointer;font:600 14px Georgia,serif;white-space:nowrap;overflow:hidden;padding:8px 0}
+.opp.mini>.oppTab:hover{border-color:var(--gold);color:var(--gold)}
+.opp.mini>.oppTab.turn{border-color:var(--gold)}
+.opp.mini>.oppTab.out{opacity:.5}
+.oppTab .ol{font:700 13px system-ui,sans-serif;color:var(--green)}
+.oppTab .ol.low{color:var(--red)}
+#boards.split{--cwO:calc(var(--cw)*.8);--cwP:calc(var(--cw)*.46)}
+.splitTop{flex:9 1 0}
+.splitBot{flex:11 1 0}
+#boards.split .pbody{overflow:hidden}
+#boards.split .bf,#boards.split .piles{scrollbar-width:thin;scrollbar-color:#3a4256 transparent}
+#boards.split .phead{padding:3px 8px;gap:6px}
+#boards.split.nohand .phead .bh{display:none}
+.opp .pboard{--cw:var(--cwO)}
+.opp .piles{--cw:var(--cwP);display:grid;grid-template-columns:auto auto;align-content:start;gap:4px;padding:4px}
+.opp .pile{min-height:0;padding:2px}
+.opp .pile .pl{font-size:9px;max-width:calc(var(--cw) + 8px);overflow:hidden;text-overflow:ellipsis}
+.opp.big .piles{--cw:var(--cwO);grid-template-columns:repeat(4,auto)}
+.opp.big .pile .pl{font-size:11px;max-width:none}
 #boards.tv{overflow:hidden;flex-direction:row}
 #boards.tv .pboard{flex:1 1 0;min-width:0;min-height:0}
 #boards.tv .pbody{flex-direction:column}
@@ -407,7 +436,7 @@ label{color:var(--dim)}
       <label title="Online rooms: when a player does nothing for 90 seconds, the game moves on without them (they pass, or their turn ends). A countdown shows for the last 30 seconds. The host's screen keeps the time."><input type="checkbox" id="turnTimer" checked> Turn timer (online, 90 s)</label>
       <label title="Off: permanents only tap, get counters or move by casting, attacking and using abilities, like Arena. Tick it when a card says to do something the game can't do by itself; right-click menus then offer Tap / untap, counters and moving cards, and each use is written in the log as BY HAND."><input type="checkbox" id="byHand"> Allow changes by hand</label>
       <label title="Everyone's cards are laid out around one shared table. Click a life total to open that player's full board."><input type="checkbox" id="tableView" checked> Table view</label>
-      <label title="Battlefield: a table you look around, with a full-size battlefield for every player. Picture table: everyone on one fixed picture.">Table style <select id="tvKind" style="font-size:12px"><option value="bf">Battlefield (look around)</option><option value="pic">Picture table</option></select></label>
+      <label title="Split: your board fills the bottom and your opponents share the top; point at an opponent, or wait for their turn, and their board grows. Battlefield: a table you look around. Picture table: everyone on one fixed picture.">Table style <select id="tvKind" style="font-size:12px"><option value="split">Split (you below, opponents above)</option><option value="bf">Battlefield (look around)</option><option value="pic">Picture table</option></select></label>
       <div class="row"><button data-act="d20">d20</button><button data-act="d6">d6</button><button data-act="coin">Coin</button></div>
       <button data-act="token">Create token…</button>
       <button data-act="players" title="Damage, life loss or life gain for several players at once">Damage / drain players…</button>
@@ -1711,9 +1740,9 @@ function render() {
         <span class="life ${pl.life <= 5 ? 'low' : ''}" title="Shift-click for ±5"><button data-act="life" data-d="-1">−</button><span class="lv" data-life="${i}">${pl.life}</span><button data-act="life" data-d="1">+</button></span>
         <span class="poison" title="Poison counters">☠<button data-act="poison" data-d="-1">−</button>${pl.poison}<button data-act="poison" data-d="1">+</button></span>
         <span class="cnt drop" data-zone="hand" title="Drop here to put into this player's hand">Hand ${pl.z.hand.length}</span>
-        <button data-act="draw">Draw</button><button data-act="untap">Untap all</button><button data-act="shuffle">Shuffle</button>
-        <button data-act="mull">Mulligan</button><button data-act="viewlib">Search library</button><button data-act="look">Top N…</button>
-        <button data-act="seehand">Hand</button>
+        <button class="bh" data-act="draw">Draw</button><button class="bh" data-act="untap">Untap all</button><button class="bh" data-act="shuffle">Shuffle</button>
+        <button class="bh" data-act="mull">Mulligan</button><button class="bh" data-act="viewlib">Search library</button><button class="bh" data-act="look">Top N…</button>
+        <button class="bh" data-act="seehand">Hand</button>
         ${cmdDmgHTML(pl)}
       </div>
       <div class="pbody">
@@ -1722,7 +1751,10 @@ function render() {
       </div></div>`;
   };
   const tv = $('#tableView').checked && G.players.length >= 2;
-  $('#boards').classList.toggle('tv', tv);
+  const split = tv && splitOn();
+  $('#boards').classList.toggle('nohand', !!G.rules && !$('#byHand').checked);      // the by-hand buttons only show when changes by hand are allowed
+  $('#boards').classList.toggle('tv', tv && !split); $('#boards').classList.toggle('split', split);
+  if (split) splitRender(boardHTML); else
   if (tv && bfOn()) {                         // the look-around battlefield; a player's full board opens beside it when their life total is clicked
     const f = focusP == null ? -1 : focusP;
     bfRender(f, G.players[f] ? boardHTML(G.players[f], f) : '');
@@ -2023,7 +2055,37 @@ function bfTick(now) {
   r.querySelector('#bfWho').textContent = c.z > .5 ? 'Whole table' : k === 0 ? 'Your battlefield' : pl ? `${pl.name}'s battlefield` : '';
 }
 $('#tvKind').onchange = e => { try { localStorage.setItem('at-tvk', e.target.value); } catch { } focusP = null; if (G) render(); };
-try { if (localStorage.getItem('at-tvk') === 'pic') $('#tvKind').value = 'pic'; } catch { }
+try { const k = localStorage.getItem('at-tvk'); if (k === 'pic' || k === 'bf' || k === 'split') $('#tvKind').value = k; } catch { }
+// Split table: which opponent has the big share of the top. The one under the mouse, else the one whose turn it is;
+// null = everyone gets an equal share (also when there is only one opponent).
+const SPLIT = { hover: null };
+const splitOn = () => $('#tvKind').value === 'split';
+function splitFocus() {
+  const me = G.viewHand, opps = G.players.map((_, i) => i).filter(i => i !== me);
+  if (opps.length < 2) return null;
+  if (opps.includes(SPLIT.hover)) return SPLIT.hover;
+  return opps.includes(G.active) && !G.players[G.active].lost ? G.active : null;
+}
+function splitRender(boardHTML) {
+  const me = G.viewHand, opps = G.players.map((_, i) => i).filter(i => i !== me), f = splitFocus();
+  $('#boards').innerHTML = `<div class="splitTop">${opps.map(i => { const pl = G.players[i]; return `<div class="opp ${f == null ? '' : f === i ? 'big' : 'mini'}" data-opp="${i}">` +
+    `<div class="oppTab ${i === G.active ? 'turn' : ''} ${pl.lost ? 'out' : ''}" title="Point here to see ${esc(pl.name)}'s board">${esc(pl.name)}${pl.bot ? ' 🤖' : ''}${i === G.active ? ' · TURN' : ''}<span class="ol ${pl.life <= 5 ? 'low' : ''}" data-life="${i}">${pl.lost ? 'OUT' : '♥ ' + pl.life}</span></div>` +
+    boardHTML(pl, i) + `</div>`; }).join('')}</div><div class="splitBot">${G.players[me] ? boardHTML(G.players[me], me) : ''}</div>`;
+}
+function splitApply() {
+  const f = splitFocus();
+  for (const el of document.querySelectorAll('#boards.split .opp')) { const i = +el.dataset.opp; el.classList.toggle('big', f === i); el.classList.toggle('mini', f != null && f !== i); }
+}
+function splitHover(e) {
+  if (!G || !$('#boards').classList.contains('split')) return;
+  const o = e.target.closest && e.target.closest('.opp'), to = o ? +o.dataset.opp : (e.target.closest && e.target.closest('.splitTop') ? SPLIT.hover : null);
+  if (to === SPLIT.hover) return;
+  SPLIT.hover = to; splitApply();
+  try { fanRows(); drawArrows(); } catch (err) { }
+}
+$('#boards').addEventListener('mouseover', splitHover);
+$('#boards').addEventListener('dragover', splitHover);          // dragging a card over a name tab opens that board to drop on
+$('#boards').addEventListener('mouseleave', () => { if (SPLIT.hover != null) { SPLIT.hover = null; if (G && $('#boards').classList.contains('split')) splitApply(); } });
 $('#tableView').onchange = e => { try { localStorage.setItem('at-tv', e.target.checked ? '1' : '0'); } catch { } if (G) render(); };
 try { if (localStorage.getItem('at-tv') === '0') $('#tableView').checked = false; } catch { }
 

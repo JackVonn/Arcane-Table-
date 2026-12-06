@@ -42,7 +42,7 @@ window.addEventListener('load', () => setTimeout(async () => {
     const forest = mk('Forest', 'Basic Land — Forest', '', '({T}: Add {G}.)');
     Cards.add([forest]);
     if (!decks.length) { const d = newDeck('Test deck'); d.cards = [{ id: forest.id, n: 40, cmdr: false }]; decks.push(d); }
-    G = null; showTab('play'); await wait(100);
+    $('#tvKind').value = 'bf'; G = null; showTab('play'); await wait(100);
     ok('Play tab leads with a Create room button', !!$('#onCreate') && /Create room/.test($('#onCreate').textContent) && $('#onCreate').classList.contains('primary'));
     ok('and a place to type a room code', !!$('#joinCode') && !!$('#joinBtn'));
     ok('seat 1 on this computer is named after the profile', $('#seats .seat input').value === 'Ana', $('#seats .seat input').value);
