@@ -90,6 +90,17 @@ BOTS
   sorceries and auras the game fully understands (see below).
 - Playing on one computer: on the New game screen, set each seat to Human or Bot.
 
+THE CARDS TAB
+- "Advanced search…" opens a form like Gatherer's: card name, rules text
+  (all words, any word or an exact phrase), type, subtype, colour (exactly
+  these, these and maybe more, or only from these; optionally by colour
+  identity), mana cost, mana value, power, toughness, rarity, set code,
+  artist, flavour text and format. The search it will run is shown as you
+  fill it in. It remembers what you typed until you press Clear.
+- Custom cards are here now: open "Custom cards" above the results to make,
+  edit, load or save them. "+" adds one to the deck at "Click adds to".
+- The format box says "Commander" (it still means legal in Commander).
+
 BUILDING A DECK: QUICK ADD
 - On the Decks tab, the search box above the list is "Quick add". Start
   typing a card name (two letters or more) and matching cards appear under

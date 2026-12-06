@@ -38,6 +38,21 @@ label{color:var(--dim)}
 .toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .toolbar .sep{flex:1}
 #grid{flex:1;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px;padding:4px 4px 20px;align-content:start}
+#customBox{border:1px solid var(--line);border-radius:8px;padding:6px 10px;background:var(--panel);flex:none}
+#customBox summary{cursor:pointer}
+#customBox .row{margin:8px 0 6px}
+#customList{display:flex;flex-wrap:wrap;gap:6px;max-height:150px;overflow:auto}
+#customList .cust{width:240px}
+.adv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:7px 12px;align-items:center;width:min(620px,84vw);max-height:62vh;overflow:auto;padding-right:4px}
+.adv>label{color:var(--dim);font-size:13px;white-space:nowrap}
+.adv input:not([type=checkbox]),.adv select{min-width:0}
+.adv>input,.adv>select{width:100%;box-sizing:border-box}
+.advrow{display:flex;gap:8px;align-items:center}
+.advrow.wrap{flex-wrap:wrap}
+.advrow>input:not([type=checkbox]){flex:1}
+.advrow input[type=number]{flex:0 0 72px;width:72px}
+.advrow .lbl{color:var(--dim);font-size:13px;margin-left:8px}
+.adv .chk{color:var(--text);font-size:13px;display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
 .tile{position:relative;cursor:pointer;border-radius:5%;transition:transform .12s}
 .tile:hover{transform:translateY(-3px)}
 .tile img,.tile .frame{width:100%;display:block;border-radius:4.75%;box-shadow:0 4px 14px #0009}
@@ -281,7 +296,7 @@ label{color:var(--dim)}
   <div class="toolbar">
     <input id="q" size="38" placeholder="Search — Scryfall syntax works (t:cat, o:draw, c:g, cmc<3)">
     <select id="fmt" title="Format legality">
-      <option value="commander" selected>Commander-legal</option>
+      <option value="commander" selected>Commander</option>
       <option value="legacy">Legacy</option>
       <option value="vintage">Vintage</option>
       <option value="pauper">Pauper</option>
@@ -297,11 +312,21 @@ label{color:var(--dim)}
       <option value="usd">Price</option>
     </select>
     <button id="go" class="primary">Search</button>
+    <button id="advBtn" title="Search by name, rules text, type, colour, mana value, power, rarity, set and more">Advanced search…</button>
     <button id="fetchTop" title="Keep loading pages until you have this many cards">Fetch top…</button>
     <span class="sep"></span>
     <label>Click adds to <select id="addTo"></select></label>
     <span class="dim" style="font-size:12px">Shift-click = commander</span>
   </div>
+  <details id="customBox">
+    <summary><b>Custom cards</b> <span id="customCount" class="dim"></span> <span class="dim" style="font-size:12px">— cards you make yourself</span></summary>
+    <div class="row">
+      <button id="newCustom">+ New custom card</button>
+      <label class="btnlike">Load card file<input type="file" id="cardFile" accept=".json,application/json" hidden></label>
+      <button id="saveCustoms">Save card file</button>
+    </div>
+    <div id="customList"></div>
+  </details>
   <div id="bstatus" class="dim"></div>
   <div id="grid"></div>
   <div id="moreWrap"><button id="more" hidden>Load more</button></div>
@@ -314,13 +339,6 @@ label{color:var(--dim)}
     <div id="deckList" style="display:flex;flex-direction:column;gap:5px"></div>
     <button id="newDeck">+ New deck</button>
     <button id="reStarters" title="The game starts with no decks. This adds Freedom Fire, The Ur-Dragon and Soverpain to your list.">＋ Add the built-in decks</button>
-    <h3 style="margin-top:16px">Custom cards</h3>
-    <div id="customList" style="display:flex;flex-direction:column;gap:4px"></div>
-    <div class="row">
-      <button id="newCustom">+ New custom card</button>
-      <label class="btnlike">Load card file<input type="file" id="cardFile" accept=".json,application/json" hidden></label>
-      <button id="saveCustoms">Save card file</button>
-    </div>
   </div>
   <div id="deckMain"></div>
 </section>
@@ -665,6 +683,7 @@ async function runSearch(more) {
   renderBrowse();
 }
 function renderBrowse() {
+  renderCustoms();
   const d = decks.find(x => x.id === $('#addTo').value);
   const inDeck = new Map(d ? d.cards.map(x => [x.id, x.n]) : []);
   $('#grid').innerHTML = browseResults.map((c, i) =>
@@ -682,6 +701,7 @@ function renderAddTo() {
   if (keep && decks.some(d => d.id === keep)) sel.value = keep;
 }
 $('#go').onclick = () => runSearch(false);
+$('#advBtn').onclick = openAdvanced;
 $('#q').onkeydown = e => { if (e.key === 'Enter') runSearch(false); };
 ['#fmt', '#notArena', '#order'].forEach(s => $(s).onchange = () => runSearch(false));
 $('#more').onclick = () => runSearch(true);
@@ -720,8 +740,7 @@ function renderDecks() {
   if (!curDeck && decks.length) curDeck = decks[0];
   $('#deckList').innerHTML = decks.map(d =>
     `<div class="ditem ${curDeck && d.id === curDeck.id ? 'on' : ''}" data-id="${d.id}"><span>${esc(d.name)}</span><small>${deckCount(d)} · ${esc(d.format)}</small></div>`).join('');
-  $('#customList').innerHTML = Cards.customs().map(c =>
-    `<div class="cust" data-prev="${c.id}"><span>${esc(c.name)}</span><button data-cadd="${c.id}" title="Add to the open deck">+</button><button data-cedit="${c.id}">Edit</button></div>`).join('') || '<div class="dim">None yet.</div>';
+  renderCustoms();
   const m = $('#deckMain');
   if (!decks.length) $('#deckList').innerHTML = '<div class="dim">No decks yet.</div>';
   if (!curDeck) { m.innerHTML = '<p class="dim">You have no decks yet. Press <b>+ New deck</b>, give it a name, then type card names into <b>Quick add</b> or press <b>Import</b> to paste a decklist (Arena, Moxfield or MTGO text all work) or add cards from the Cards tab. <b>＋ Add the built-in decks</b> adds three ready-made ones if you want them.</p>'; return; }
@@ -1106,6 +1125,73 @@ $('#deckMain').addEventListener('change', e => {
   if (e.target.id === 'dFormat') { curDeck.format = e.target.value; saveDecks(); renderDecks(); }
 });
 
+/* ---------- Custom cards (on the Cards tab) ---------- */
+function renderCustoms() {
+  const cs = Cards.customs();
+  $('#customCount').textContent = cs.length ? `(${cs.length})` : '(none yet)';
+  $('#customList').innerHTML = cs.map(c =>
+    `<div class="cust" data-prev="${c.id}"><span>${esc(c.name)}</span><button data-cadd="${c.id}" title="Add to the deck chosen at “Click adds to”">+</button><button data-cedit="${c.id}">Edit</button></div>`).join('') || '<div class="dim">No custom cards yet. Press “+ New custom card” to make one.</div>';
+}
+/* ---------- Advanced search: a form like Gatherer's, turned into one search ---------- */
+const ADV = { v: null };
+const ADV_EMPTY = () => ({ name: '', text: '', textMode: 'all', type: '', sub: '', cols: [], colMode: 'exact', ident: false, mana: '', mvOp: '=', mv: '', powOp: '=', pow: '', touOp: '=', tou: '', rar: [], set: '', artist: '', flavor: '', fmt: 'commander' });
+// The form's values as one Scryfall search (the format is set with the Format box, not written into the text)
+function advQuery(v) {
+  const out = [], words = s => String(s || '').trim().split(/\s+/).filter(Boolean), qq = w => /[^\w'-]/.test(w) ? `"${w.replace(/"/g, '')}"` : w;
+  const phrase = s => `"${String(s).trim().replace(/"/g, '')}"`, opOf = o => ({ '=': '=', '≤': '<=', '≥': '>=', '<': '<', '>': '>' })[o] || '=';
+  for (const w of words(v.name)) out.push('name:' + qq(w));
+  if (String(v.text || '').trim()) {
+    if (v.textMode === 'phrase') out.push('o:' + phrase(v.text));
+    else if (v.textMode === 'any' && words(v.text).length > 1) out.push('(' + words(v.text).map(w => 'o:' + qq(w)).join(' or ') + ')');
+    else for (const w of words(v.text)) out.push('o:' + qq(w));
+  }
+  for (const w of [...words(v.type), ...words(v.sub)]) out.push('t:' + qq(w));
+  const cols = [...'WUBRG'].filter(c => (v.cols || []).includes(c)).join(''), k = v.ident ? 'id' : 'c';
+  if ((v.cols || []).includes('C') && !cols) out.push(k + '=c');
+  else if (cols) out.push(k + (v.ident ? (v.colMode === 'include' ? '>=' : v.colMode === 'exact' ? '=' : '<=') : (v.colMode === 'include' ? '>=' : v.colMode === 'atmost' ? '<=' : '=')) + cols.toLowerCase());
+  if (String(v.mana || '').trim()) out.push('m:' + String(v.mana).trim().replace(/\s+/g, ''));
+  for (const [key, op, val] of [['mv', v.mvOp, v.mv], ['pow', v.powOp, v.pow], ['tou', v.touOp, v.tou]]) if (String(val ?? '').trim() !== '' && /^-?\d+$/.test(String(val).trim())) out.push(key + opOf(op) + String(val).trim());
+  const rar = (v.rar || []).filter(r => ['common', 'uncommon', 'rare', 'mythic'].includes(r));
+  if (rar.length === 1) out.push('r:' + rar[0]); else if (rar.length > 1 && rar.length < 4) out.push('(' + rar.map(r => 'r:' + r).join(' or ') + ')');
+  if (String(v.set || '').trim()) out.push('e:' + String(v.set).trim().toLowerCase().replace(/[^a-z0-9]/g, ''));
+  if (String(v.artist || '').trim()) out.push('a:' + phrase(v.artist));
+  if (String(v.flavor || '').trim()) out.push('ft:' + phrase(v.flavor));
+  return out.join(' ');
+}
+function openAdvanced() {
+  const v = ADV.v || { ...ADV_EMPTY(), fmt: $('#fmt').value }, op = (id, cur) => `<select id="${id}">${['=', '≤', '≥', '<', '>'].map(o => `<option ${o === cur ? 'selected' : ''}>${o}</option>`).join('')}</select>`;
+  const COLS = [['W', 'White'], ['U', 'Blue'], ['B', 'Black'], ['R', 'Red'], ['G', 'Green'], ['C', 'Colourless']];
+  overlay(`<b>Advanced search</b>
+    <div class="adv">
+      <label>Card name</label><input id="avName" value="${esc(v.name)}" placeholder="any part of the name">
+      <label>Rules text</label><div class="advrow"><input id="avText" value="${esc(v.text)}" placeholder="e.g. draw a card"><select id="avTextMode"><option value="all" ${v.textMode === 'all' ? 'selected' : ''}>all of these words</option><option value="any" ${v.textMode === 'any' ? 'selected' : ''}>any of these words</option><option value="phrase" ${v.textMode === 'phrase' ? 'selected' : ''}>this exact phrase</option></select></div>
+      <label>Type</label><input id="avType" value="${esc(v.type)}" placeholder="e.g. Legendary Creature, Instant">
+      <label>Subtype</label><input id="avSub" value="${esc(v.sub)}" placeholder="e.g. Angel, Equipment, Forest">
+      <label>Colour</label><div class="advrow wrap">${COLS.map(([c, n]) => `<label class="chk"><input type="checkbox" data-col="${c}" ${v.cols.includes(c) ? 'checked' : ''}> ${n}</label>`).join('')}
+        <select id="avColMode"><option value="exact" ${v.colMode === 'exact' ? 'selected' : ''}>exactly these</option><option value="include" ${v.colMode === 'include' ? 'selected' : ''}>these, and maybe more</option><option value="atmost" ${v.colMode === 'atmost' ? 'selected' : ''}>only from these</option></select>
+        <label class="chk" title="Colour identity also counts mana symbols in the rules text: what decides whether a card may go in a Commander deck"><input type="checkbox" id="avIdent" ${v.ident ? 'checked' : ''}> use colour identity</label></div>
+      <label>Mana cost</label><input id="avMana" value="${esc(v.mana)}" placeholder="e.g. {2}{W}{W}">
+      <label>Mana value</label><div class="advrow">${op('avMvOp', v.mvOp)}<input id="avMv" type="number" min="0" value="${esc(v.mv)}"></div>
+      <label>Power</label><div class="advrow">${op('avPowOp', v.powOp)}<input id="avPow" type="number" value="${esc(v.pow)}"><span class="lbl">Toughness</span>${op('avTouOp', v.touOp)}<input id="avTou" type="number" value="${esc(v.tou)}"></div>
+      <label>Rarity</label><div class="advrow wrap">${['common', 'uncommon', 'rare', 'mythic'].map(r => `<label class="chk"><input type="checkbox" data-rar="${r}" ${v.rar.includes(r) ? 'checked' : ''}> ${r[0].toUpperCase() + r.slice(1)}</label>`).join('')}</div>
+      <label>Set code</label><input id="avSet" value="${esc(v.set)}" placeholder="e.g. MH3, LTR, CMM">
+      <label>Artist</label><input id="avArtist" value="${esc(v.artist)}">
+      <label>Flavour text</label><input id="avFlavor" value="${esc(v.flavor)}">
+      <label>Format</label><select id="avFmt">${[...$('#fmt').options].map(o => `<option value="${o.value}" ${o.value === v.fmt ? 'selected' : ''}>${esc(o.textContent)}</option>`).join('')}</select>
+    </div>
+    <div id="avQ" class="dim" style="font-size:12px;max-width:min(620px,84vw);word-break:break-word"></div>
+    <div class="row"><button id="avClose">Close</button><button id="avClear">Clear</button><button id="avGo" class="primary">Search</button></div>`);
+  const val = id => $('#' + id).value;
+  const read = () => ({ name: val('avName'), text: val('avText'), textMode: val('avTextMode'), type: val('avType'), sub: val('avSub'), cols: $$('#ovBox [data-col]').filter(b => b.checked).map(b => b.dataset.col), colMode: val('avColMode'), ident: $('#avIdent').checked,
+    mana: val('avMana'), mvOp: val('avMvOp'), mv: val('avMv'), powOp: val('avPowOp'), pow: val('avPow'), touOp: val('avTouOp'), tou: val('avTou'), rar: $$('#ovBox [data-rar]').filter(b => b.checked).map(b => b.dataset.rar), set: val('avSet'), artist: val('avArtist'), flavor: val('avFlavor'), fmt: val('avFmt') });
+  const show = () => { ADV.v = read(); const q = advQuery(ADV.v); $('#avQ').textContent = q ? 'Search: ' + q : 'Fill in any of the boxes, then press Search.'; };
+  $('#ovBox').oninput = show; $('#ovBox').onchange = show; show();
+  $('#ovBox').onkeydown = e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); $('#avGo').click(); } };
+  $('#avClose').onclick = closeOverlay;
+  $('#avClear').onclick = () => { ADV.v = null; openAdvanced(); };
+  $('#avGo').onclick = () => { const v2 = read(); ADV.v = v2; $('#q').value = advQuery(v2); $('#fmt').value = v2.fmt; closeOverlay(); runSearch(false); };
+  $('#avName').focus();
+}
 /* ---------- Deck categories: cards can be dragged between them; categories can be made and removed ---------- */
 const CAT_CMD = 'Commander / Companion', CAT_NONE = 'Uncategorised', CAT_DEFAULTS = [...GROUPS.map(g => g[1]), 'Other'];
 const catKnown = (d, name) => (d.cats || []).includes(name) || (CAT_DEFAULTS.includes(name) && !(d.hide || []).includes(name));
@@ -1308,10 +1394,11 @@ $('#customList').onclick = e => {
   const a = e.target.dataset.cadd, ed = e.target.dataset.cedit;
   if (ed) editCustom(Cards.byId.get(ed));
   if (a) {
-    if (!curDeck) { toast('Open a deck first'); return; }
-    const why = whyNotInDeck(curDeck, Cards.byId.get(a));
+    const dk = decks.find(x => x.id === $('#addTo').value) || curDeck;
+    if (!dk) { toast('Make a deck first'); return; }
+    const why = whyNotInDeck(dk, Cards.byId.get(a));
     if (why) { toast(why, 5200); return; }
-    deckAdd(curDeck, Cards.byId.get(a)); renderDecks(); renderAddTo(); toast('Added to ' + curDeck.name);
+    deckAdd(dk, Cards.byId.get(a)); renderDecks(); renderAddTo(); renderBrowse(); toast('Added to ' + dk.name);
   }
 };
 $('#saveCustoms').onclick = () => {
