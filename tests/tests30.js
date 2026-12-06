@@ -130,6 +130,15 @@ window.addEventListener('load', () => setTimeout(async () => {
     totalCards = 40; asked.length = 0; await runSearch(); await wait(200);
     ok('a small search is one page with no arrows', tiles() === 40 && reqs() === 1 && $('#pgPrev').hidden && $('#pgNext').hidden && /Cards 1–40 of 40\./.test($('#bstatus').textContent), $('#bstatus').textContent);
     totalCards = 0;
+
+    // --- a custom card drawn by the game shows its artwork in the hover preview ---
+    const cv2 = document.createElement('canvas'); cv2.width = 300; cv2.height = 200; cv2.getContext('2d').fillRect(0, 0, 300, 200);
+    Cards.add([{ id: 'custom-zero', custom: true, name: '0', mana: '{1}', cmc: 1, type: 'Creature — Cat', text: 'Flying', pt: '1/1', loy: '', img: '', sm: '', art: cv2.toDataURL('image/jpeg'), back: '' }]);
+    renderBrowse(); $('#customBox').open = true; await wait(100);
+    $('#customList [data-prev="custom-zero"]').dispatchEvent(new MouseEvent('mouseover', { bubbles: true, clientX: 10 })); await wait(100);
+    const pfa = $('#preview .fa'), pfr = $('#preview .frame'), ph = el => Math.round(el.getBoundingClientRect().height);
+    ok('hovering the custom card "0" shows its artwork (the art box has a real height)', $('#preview').style.display === 'block' && !!pfa && ph(pfa) > 100 && /^url\("data:image/.test(getComputedStyle(pfa).backgroundImage), pfa ? ph(pfa) : 'no art box');
+    ok('…and the name, art, type, text and power/toughness all fit inside the card', pfr.scrollHeight <= pfr.clientHeight + 1 && ph($('#preview .fx')) > 80 && /^0/.test($('#preview .fn').textContent), `${pfr.scrollHeight} ${pfr.clientHeight} ${ph($('#preview .fx'))}`);
     const errs0 = window.__errs.length; const ask = askText('Name?', 'x'); await wait(100); $('#askIn').value = 'typed'; $('#askIn').dispatchEvent(new Event('input', { bubbles: true })); $('#askIn').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); if ($('#askOk')) $('#askOk').click();
     ok('other question windows still work after the form was used', (await ask) === 'typed' && window.__errs.length === errs0, window.__errs.slice(errs0).join(' '));
     sf = realSf;
