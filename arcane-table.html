@@ -13,6 +13,7 @@ header{display:flex;align-items:center;gap:18px;padding:8px 16px;background:#080
 h1{font:600 19px Georgia,"Times New Roman",serif;color:var(--gold);margin:0;letter-spacing:.6px}
 h2,h3,h4{font-family:Georgia,serif;color:var(--gold);font-weight:600;margin:.4em 0}
 nav{display:flex;gap:4px}
+body.inmatch nav{display:none}
 nav button{background:none;border:none;border-bottom:2px solid transparent;border-radius:0;padding:6px 14px;color:var(--dim);font-size:15px}
 nav button.on{color:var(--text);border-bottom-color:var(--gold)}
 header .fine{margin-left:auto;color:var(--dim);font-size:11px;max-width:520px;text-align:right}
@@ -222,6 +223,24 @@ label{color:var(--dim)}
 .opp .pile .pl{font-size:9px;max-width:calc(var(--cw) + 8px);overflow:hidden;text-overflow:ellipsis}
 .opp.big .piles{--cw:var(--cwO);grid-template-columns:repeat(4,auto)}
 .opp.big .pile .pl{font-size:11px;max-width:none}
+/* Your own life total sits at the bottom middle, where the hand is; the hand covers it when it comes up.
+   The row of name, mana and hand count over your board is gone (it returns with "Allow changes by hand"). */
+.splitBot{position:relative}
+#boards.split.nohand .splitBot .phead{display:none}
+#myLife{position:absolute;left:50%;bottom:calc(var(--peek) + 10px);transform:translateX(-50%);z-index:3;display:flex;align-items:center;gap:8px;pointer-events:none}
+#myLife>*{pointer-events:auto}
+#myLife .lv{min-width:54px;height:54px;box-sizing:border-box;padding:0 8px;display:flex;align-items:center;justify-content:center;border-radius:27px;font:700 26px Georgia,serif;color:#fff;background:radial-gradient(circle at 50% 35%,#3a2c12,#17120a);border:2px solid var(--gold);box-shadow:0 0 0 3px #0008,0 0 18px #d8b35a55}
+#myLife.low .lv{border-color:var(--red);box-shadow:0 0 0 3px #0008,0 0 18px #d8606088;color:#ffd0d0}
+#myLife .mp{font-weight:700;color:#b5f08a;background:#000a;border-radius:10px;padding:1px 8px}
+#myLife .pool,#myLife .cmddmg{background:#000a;border-radius:10px;padding:1px 8px;font-size:12px}
+/* An opponent's board is yours turned around, with the cards still upright: their name and life at the far (top)
+   edge in the middle, lands at the back, creatures towards the middle of the table, piles on the other side,
+   and rows filling from the right. */
+.opp .phead{justify-content:center}
+.opp .pbody{flex-direction:row-reverse}
+.opp .bf{flex-direction:column-reverse}
+.opp .bfrow{flex-direction:row-reverse}
+.opp .bfrow.land{border-top:0;padding-top:0;border-bottom:1px dashed #ffffff0d;padding-bottom:6px}
 #boards.tv{overflow:hidden;flex-direction:row}
 #boards.tv .pboard{flex:1 1 0;min-width:0;min-height:0}
 #boards.tv .pbody{flex-direction:column}
@@ -340,6 +359,30 @@ label{color:var(--dim)}
 #tside{width:230px;flex:none;border-left:1px solid var(--line);background:#0b0d12;padding:8px;display:flex;flex-direction:column;gap:7px;min-height:0}
 #tside .turn{font:600 15px Georgia,serif;color:var(--gold)}
 #log{flex:1;overflow:auto;font-size:12px;color:var(--dim);border-top:1px solid var(--line);padding-top:6px;display:flex;flex-direction:column;gap:2px}
+/* The side panel is a drawer behind the ☰ button; on the table there is one button: the next step. */
+#tside{position:absolute;top:0;right:0;bottom:0;z-index:40;width:250px;overflow:auto;transform:translateX(105%);transition:transform .18s ease-out;box-shadow:-12px 0 30px #000a}
+#tside.open{transform:none}
+#tside{scrollbar-width:thin;scrollbar-color:#3a4256 transparent}
+#table{position:relative;overflow:hidden}
+#goBox{position:absolute;right:12px;top:172px;z-index:8;display:flex;flex-direction:column;align-items:stretch;gap:5px;width:214px;pointer-events:none}
+#goBox>*{pointer-events:auto}
+#goCap{font-size:11px;color:var(--dim);text-align:right;text-shadow:0 1px 3px #000;pointer-events:none}
+#goBox #nextBtn{font-size:15px;padding:9px 12px;box-shadow:0 6px 18px #000a}
+#goBox #atkBox:empty{display:none!important}
+#goBox #atkBox{background:#0b0d12d9;border:1px solid var(--line);border-radius:8px;padding:6px}
+#sideBtn{align-self:flex-end;font-size:13px;padding:2px 9px;opacity:.6}
+#sideBtn:hover{opacity:1}
+#stackBox{right:238px}
+#boards{padding-bottom:6px}
+#boards.split{padding:0}
+#tmain{--peek:40px}
+#handbar{--peek:40px;pointer-events:none;justify-content:center;background:none}
+#handbar.shown{transform:none}
+#handbar .hand{flex:0 1 auto;width:min(100%,1100px);overflow:visible;justify-content:center;pointer-events:none}
+#handbar .hand>*{pointer-events:auto}
+/* the hand is held in a curve, like a real hand of cards; the card under the mouse straightens and lifts */
+.arc>.ci{transform:translateY(var(--dy,0px)) rotate(var(--rot,0deg));transform-origin:50% 100%}
+.arc>.ci:hover{transform:translateY(-14px) rotate(0deg)}
 #log .t{color:var(--gold);margin-top:4px}
 
 /* ---------- Floating UI ---------- */
@@ -447,13 +490,14 @@ label{color:var(--dim)}
       <div id="boards"></div>
       <div id="stackBox"></div>
       <div id="handbar"></div>
+      <div id="goBox"><div id="goCap"></div><div id="atkBox" style="display:flex;flex-direction:column;gap:4px"></div><button class="primary" data-act="nextphase" id="nextBtn">Next step ▶</button><button id="sideBtn" title="Game menu: turn and phases, settings, dice and tokens, the log, end the game">☰</button></div>
     </div>
     <aside id="tside">
+      <div class="row" style="justify-content:space-between;align-items:center"><b style="font-family:Georgia,serif">Game menu</b><button id="sideX" title="Close">✕</button></div>
       <div class="turn" id="turnInfo"></div>
       <div id="phases"></div>
       <div id="phaseHint" class="dim" style="font-size:11px"></div>
-      <div id="atkBox" style="display:flex;flex-direction:column;gap:4px"></div>
-      <button class="primary" data-act="nextphase" id="nextBtn">Next step ▶</button>
+      <div id="handTools" style="font-size:13px"></div>
       <button data-act="endturn">End turn ⏭</button>
       <label title="Turn steps, mana, casting costs, combat and keywords are worked out from each card's Oracle text. Turn it off to play fully by hand."><input type="checkbox" id="rulesOn" checked> Rules engine</label>
       <label><input type="checkbox" id="autoUD" checked> Auto untap + draw</label>
@@ -648,7 +692,16 @@ function hidePreview() { $('#preview').style.display = 'none'; }
 
 /* Tabs */
 $$('nav button').forEach(b => b.onclick = () => showTab(b.dataset.tab));
+// While a match is being played the Cards, Decks, Play and Rules tabs are put away. They come back when the game
+// is won or lost, or when it is ended from the game menu.
+const inMatch = () => !!G && !G.over;
+function matchTabs() {
+  const on = inMatch();
+  document.body.classList.toggle('inmatch', on);
+  if (on && !$('#play').classList.contains('on')) showTab('play');      // a game that was saved and comes back opens on the table
+}
 function showTab(t) {
+  if (inMatch() && t !== 'play') return;
   $$('nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
   $$('main > section').forEach(s => s.classList.toggle('on', s.id === t));
   if (t === 'decks') renderDecks();
@@ -1791,19 +1844,22 @@ function render() {
     $('#boards').innerHTML = stageHTML(f) + (G.players[f] ? boardHTML(G.players[f], f) : '');
   } else $('#boards').innerHTML = G.players.map(boardHTML).join('');
   const hp = G.players[G.viewHand];
+  // The hand is only the cards. Whose hand it is, hiding it and looking at another player's are in the game menu (☰).
   if (G.online) {
     const me = NET ? NET.me : -1;
-    $('#handbar').innerHTML = me >= 0
-      ? `<div class="hinfo" data-p="${me}"><b style="font-family:Georgia,serif">Your hand (${hp.z.hand.length})</b><span class="dim" style="font-size:12px">Room ${esc(NET.room)} · ${G.active === me ? '<span style="color:var(--gold)">your turn</span>' : esc(G.players[G.active].name) + "'s turn"}</span>
-          <span class="dim" style="font-size:11px">${netStatus()}</span></div><div class="hand fan drop" data-zone="hand" data-p="${me}">${handHTML(hp, G.viewHand)}</div>`
-      : `<div class="hinfo"><b>Watching room ${esc(NET ? NET.room : '')}</b><span class="dim" style="font-size:11px">${netStatus()}</span></div><div class="hand dim" style="align-items:center">You're watching this game. Hands are hidden.</div>`;
-  } else
-  $('#handbar').innerHTML = `<div class="hinfo" data-p="${G.viewHand}"><b style="font-family:Georgia,serif">${esc(hp.name)}'s hand (${hp.z.hand.length})</b>
-      ${G.revealed ? '<button data-act="hide">Hide hand</button>' : ''}
-      <div class="row">${G.players.map((p, i) => i === G.viewHand ? '' : `<button data-act="viewhand" data-i="${i}">${esc(p.name)}</button>`).join('')}</div></div>` +
-    (G.revealed
-      ? `<div class="hand fan drop" data-zone="hand" data-p="${G.viewHand}">${handHTML(hp, G.viewHand)}</div>`
-      : `<div class="hand" data-p="${G.viewHand}" style="align-items:center"><button class="primary" data-act="reveal">Show ${esc(hp.name)}'s hand</button><span class="dim" style="margin-left:10px">(${esc(hp.name)} only — others look away)</span></div>`);
+    $('#handbar').innerHTML = me >= 0 ? `<div class="hand fan arc drop" data-zone="hand" data-p="${me}">${handHTML(hp, G.viewHand)}</div>` : '';
+    $('#handTools').innerHTML = me >= 0
+      ? `<div data-p="${me}"><b>Your hand (${hp.z.hand.length})</b><br><span class="dim" style="font-size:12px">Room ${esc(NET.room)} · ${G.active === me ? '<span style="color:var(--gold)">your turn</span>' : esc(G.players[G.active].name) + '\'s turn'}</span><br><span class="dim" style="font-size:11px">${netStatus()}</span></div>`
+      : `<b>Watching room ${esc(NET ? NET.room : '')}</b><br><span class="dim" style="font-size:11px">${netStatus()} · hands are hidden</span>`;
+  } else {
+    $('#handbar').innerHTML = G.revealed
+      ? `<div class="hand fan arc drop" data-zone="hand" data-p="${G.viewHand}">${handHTML(hp, G.viewHand)}</div>`
+      : `<div class="hand" data-p="${G.viewHand}" style="align-items:center;justify-content:center"><button class="primary" data-act="reveal">Show ${esc(hp.name)}'s hand</button><span class="dim" style="margin-left:10px">(${esc(hp.name)} only — others look away)</span></div>`;
+    const others = G.players.map((p, i) => i === G.viewHand ? '' : `<button data-act="viewhand" data-i="${i}">${esc(p.name)}</button>`).join('');
+    $('#handTools').innerHTML = `<div data-p="${G.viewHand}"><b>${esc(hp.name)}'s hand (${hp.z.hand.length})</b> ${G.revealed ? '<button data-act="hide">Hide hand</button>' : ''}${others ? `<div class="row" style="margin-top:4px"><span class="dim" style="font-size:12px">Show the hand of</span>${others}</div>` : ''}</div>`;
+  }
+  $('#handbar').classList.toggle('shown', !G.online && !G.revealed);      // the "Show hand" button is not tucked away
+  $('#goCap').textContent = `Turn ${G.turn} · ${G.players[G.active].name}${G.rules ? ' · ' + ((PHASES.find(([k]) => k === phase()) || [])[1] || phase()) : ''}`;
   $('#turnInfo').textContent = `Turn ${G.turn} · ${G.players[G.active].name}`;
   renderRulesUI();
   $('#log').innerHTML = G.log.slice(-200).map(l => `<div class="${l.cls}">${esc(l.msg)}</div>`).join('');
@@ -1823,8 +1879,17 @@ function fanRows() {
     const free = cw + 6, all = m * free <= W2, fit = (W2 - 2 * cw - 14) / Math.max(1, m - 1);          // all side by side when they fit; else overlap, keeping room for one fully shown card
     row.style.setProperty('--step', (all ? free : Math.max(Math.min(14, free), Math.min(free, fit))).toFixed(1) + 'px');
   }
+  // rows held in a curve (the hand): each card is tilted a little more the further it is from the middle, and sits lower
+  for (const row of document.querySelectorAll('.arc')) {
+    const cards = [...row.children].filter(el => el.classList.contains('ci')), n = cards.length;
+    const spread = Math.min(28, 3.4 * n), dip = Math.min(30, 2.6 * n);          // degrees end to end, and how far the ends drop
+    cards.forEach((el, i) => { const t = n > 1 ? (i / (n - 1)) * 2 - 1 : 0; el.style.setProperty('--rot', (t * spread / 2).toFixed(2) + 'deg'); el.style.setProperty('--dy', (t * t * dip).toFixed(1) + 'px'); });
+  }
 }
 addEventListener('resize', () => { try { fanRows(); } catch (e) { } });
+$('#sideBtn').onclick = () => $('#tside').classList.toggle('open');
+$('#sideX').onclick = () => $('#tside').classList.remove('open');
+document.addEventListener('keydown', e => { if (e.key === 'Escape') $('#tside').classList.remove('open'); });
 function renderPlay() { render(); }
 
 /* ---------- Table view ----------
@@ -2098,7 +2163,13 @@ function splitRender(boardHTML) {
   const me = G.viewHand, opps = G.players.map((_, i) => i).filter(i => i !== me), f = splitFocus();
   $('#boards').innerHTML = `<div class="splitTop">${opps.map(i => { const pl = G.players[i]; return `<div class="opp ${f == null ? '' : f === i ? 'big' : 'mini'}" data-opp="${i}">` +
     `<div class="oppTab ${i === G.active ? 'turn' : ''} ${pl.lost ? 'out' : ''}" title="Point here to see ${esc(pl.name)}'s board">${esc(pl.name)}${pl.bot ? ' 🤖' : ''}${i === G.active ? ' · TURN' : ''}<span class="ol ${pl.life <= 5 ? 'low' : ''}" data-life="${i}">${pl.lost ? 'OUT' : '♥ ' + pl.life}</span></div>` +
-    boardHTML(pl, i) + `</div>`; }).join('')}</div><div class="splitBot">${G.players[me] ? boardHTML(G.players[me], me) : ''}</div>`;
+    boardHTML(pl, i) + `</div>`; }).join('')}</div><div class="splitBot">${G.players[me] ? myLifeHTML(me) + boardHTML(G.players[me], me) : ''}</div>`;
+}
+// Your own life at the bottom middle, with poison, commander damage and floating mana beside it only when there is any
+function myLifeHTML(me) {
+  const pl = G.players[me], floating = Object.values(pl.pool || {}).some(v => v > 0);
+  return `<div id="myLife" data-p="${me}" class="${pl.life <= 5 ? 'low' : ''}" title="${esc(pl.name)}: your life total"><span class="lv" data-life="${me}">${pl.life}</span>` +
+    (pl.poison ? `<span class="mp" title="Poison counters: 10 and you lose">☠ ${pl.poison}</span>` : '') + (G.rules && floating ? poolHTML(pl) : '') + cmdDmgHTML(pl) + `</div>`;
 }
 function splitApply() {
   const f = splitFocus();
@@ -6525,11 +6596,13 @@ function endCard() {
   b.querySelector('#endNew').onclick = () => { b.style.display = 'none'; const q = document.querySelector('[data-act="quit"]'); if (q) q.click(); };
 }
 // Every redraw is followed by whatever has not been shown yet: effects, chat, hints, arrows, the mulligan question
+// leaving a game by any road puts the tabs back
+for (const name of ['renderSetup', 'renderLobby']) { const plain = window[name]; if (typeof plain === 'function') window[name] = function () { const r = plain.apply(this, arguments); try { matchTabs(); } catch (e) { } return r; }; }
 const renderPlain = withBonusCache(render);
 botAttack = withBonusCache(botAttack); botBlocks = withBonusCache(botBlocks);
 render = function () {
   const r = renderPlain.apply(this, arguments);
-  for (const fn of [fanRows, fxPlay, chatRender, chatBubbles, hintPlayable, drawArrows, endCard, turnNudge]) { try { fn(); } catch (e) { console.warn(e); } }
+  for (const fn of [matchTabs, fanRows, fxPlay, chatRender, chatBubbles, hintPlayable, drawArrows, endCard, turnNudge]) { try { fn(); } catch (e) { console.warn(e); } }
   if (G && G.mull && mullPending()) Promise.resolve().then(mullCheck).catch(e => console.warn(e));
   return r;
 };

@@ -6,7 +6,7 @@ window.addEventListener('load', () => setTimeout(async () => {
   try {
     const forest = { id: 'tst-forest', name: 'Forest', mana: '', cmc: 0, type: 'Basic Land — Forest', text: '({T}: Add {G}.)', pt: '', loy: '', img: '', sm: '', back: '' };
     const game = bots => { G = buildGame([0, 1, 2].map(i => ({ name: 'P' + i, bot: bots.includes(i), entries: [{ card: forest, n: 30, cmdr: false }] })), 40, false); G.players.forEach(pl => pl.z.hand.splice(7)); showTab('play'); render(); };
-    const press = async act => { document.querySelector(`#tside [data-act="${act}"]`).click(); await wait(150); };
+    const press = async act => { document.querySelector(`#table [data-act="${act}"]`).click(); await wait(150); };
     let asked = 0; confirmBox = async () => { asked++; return true; };
 
     // one shared screen, three people

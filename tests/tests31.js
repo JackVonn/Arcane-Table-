@@ -5,7 +5,7 @@ window.addEventListener('load', () => setTimeout(async () => {
   const ok = (name, cond, extra = '') => out.push((cond ? 'PASS ' : 'FAIL ') + name + (extra !== '' ? ' :: ' + extra : ''));
   const wait = ms => new Promise(r => setTimeout(r, ms));
   try {
-    document.head.insertAdjacentHTML('beforeend', '<style>.ci{transition:none!important}#tside{display:none!important}</style>');      // sizes are measured, so no half-finished slides
+    document.head.insertAdjacentHTML('beforeend', '<style>.ci{transition:none!important}</style>');      // sizes are measured, so no half-finished slides
     const mk = (name, type, pt) => ({ id: 'tst-' + name.toLowerCase(), name, mana: '{1}', cmc: 1, type, text: '', pt: pt || '', loy: '', img: '', sm: '', back: '' });
     const forest = mk('Forest', 'Basic Land — Forest'), boss = mk('Boss', 'Legendary Creature — Cat', '3/3');
     Cards.add([forest, boss]);
@@ -13,16 +13,16 @@ window.addEventListener('load', () => setTimeout(async () => {
     G = buildGame([{ name: 'Ana', bot: false, entries }, { name: 'Bot', bot: true, entries }], 40, false);
     showTab('play'); render(); await wait(200);
     const hand = () => $('#handbar .hand'), cards = () => [...hand().children].filter(el => el.classList.contains('ci'));
-    const lefts = () => cards().map(c => c.getBoundingClientRect().left), step = () => { const l = lefts(); return l[2] - l[1]; };
-    const fits = () => { const h = hand().getBoundingClientRect(), last = cards().pop().getBoundingClientRect(); return last.right <= h.right + 1 && hand().scrollWidth <= hand().clientWidth + 1; };
-    const cw = () => cards()[0].getBoundingClientRect().width;
+    const lefts = () => cards().map(c => c.offsetLeft), step = () => { const l = lefts(); return l[2] - l[1]; };      // positions before the tilt of the curve
+    const fits = () => { const cs = cards(), a = cs[0], z = cs[cs.length - 1]; return a.offsetLeft >= hand().offsetLeft - 1 && z.offsetLeft + z.offsetWidth <= hand().offsetLeft + hand().offsetWidth + 1; };
+    const cw = () => cards()[0].offsetWidth;
     ok('the hand is a fanned row with bigger cards than before', hand().classList.contains('fan') && cw() >= 115, cw());
     ok('the hand bar is taller, to make room', $('#handbar').getBoundingClientRect().height >= 185, $('#handbar').getBoundingClientRect().height);
     ok('the commander sits first in the row, then the 7 cards', cards().length === 8 && cards()[0].classList.contains('cmdr'));
     ok('everything fits in the bar: no scrolling sideways', fits(), `${hand().scrollWidth} ${hand().clientWidth}`);
     const s7 = step();
     draw(0, 3); render(); await wait(100);
-    const room = hand().clientWidth - (cards().pop().getBoundingClientRect().right - hand().getBoundingClientRect().left);
+    const room = hand().offsetWidth - (cards().pop().offsetLeft + cw() - cards()[0].offsetLeft);
     ok('with 10 cards they overlap, all fit, and room is kept for the card under the mouse to show in full', step() < cw() && fits() && room >= cw() - step() - 2, `${room} ${cw()} ${step()}`);
     draw(0, 11); render(); await wait(100);
     ok('with 21 cards they overlap more', cards().length === 22 && step() < s7 && step() < cw(), `${s7} → ${step()} of ${cw()} · ${hand().scrollWidth}/${hand().clientWidth}`);
@@ -33,6 +33,23 @@ window.addEventListener('load', () => setTimeout(async () => {
     G.players[0].z.hand.length = 3; render(); await wait(100);
     ok('with a few cards they don\'t overlap at all', step() >= cw(), `${step()} ${cw()}`);
     ok('double-clicking a land in the hand still plays it', (() => { const el = cards().find(c => !c.classList.contains('cmdr')); el.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })); return true; })() && (await wait(200), G.players[0].z.battlefield.length === 1));
+
+
+    // --- only the cards, held in a curve ---
+    G = buildGame([{ name: 'Ana', bot: false, entries }, { name: 'Bot', bot: true, entries }], 40, false); showTab('play'); render(); await wait(100);
+    ok('the hand is just the cards: no name, no buttons beside it', !$('#handbar .hinfo') && !$('#handbar button') && [...$('#handbar').children].length === 1 && $('#handbar').children[0] === hand());
+    ok('…whose hand it is and "Hide hand" are in the game menu instead', /Ana's hand \(7\)/.test($('#handTools').textContent) && !!$('#handTools [data-act="hide"]') && !!$('#handTools [data-act="viewhand"]'));
+    const rot = c => parseFloat(c.style.getPropertyValue('--rot')), dy = c => parseFloat(c.style.getPropertyValue('--dy')), cs = cards(), mid = cs[Math.floor(cs.length / 2)];
+    ok('the hand is held in a curve: the left cards lean left, the right cards lean right', hand().classList.contains('arc') && rot(cs[0]) < -5 && rot(cs[cs.length - 1]) > 5 && rot(cs[1]) > rot(cs[0]) && rot(cs[cs.length - 1]) > rot(cs[cs.length - 2]), cs.map(rot).join());
+    ok('…and the ends sit lower than the middle', dy(cs[0]) > 10 && dy(cs[cs.length - 1]) > 10 && dy(mid) < 3 && Math.abs(dy(cs[0]) - dy(cs[cs.length - 1])) < 1, cs.map(dy).join());
+    const tf = getComputedStyle(cs[0]).transform;
+    ok('…the tilt is really applied to the cards', tf && tf !== 'none' && new DOMMatrix(tf).b < -0.05, tf);
+    ok('the card under the mouse straightens up and lifts', [...document.styleSheets].flatMap(s => { try { return [...s.cssRules]; } catch (e) { return []; } }).some(r => /\.arc\s*>\s*\.ci:hover/.test(r.selectorText || '') && /rotate\(0deg\)/.test(r.cssText)));
+    ok('the hand is in the middle of the table\'s width', Math.abs((cs[0].getBoundingClientRect().left + cs[cs.length - 1].getBoundingClientRect().right) / 2 - ($('#tmain').getBoundingClientRect().left + $('#tmain').getBoundingClientRect().width / 2)) < 40);
+    G.revealed = false; render(); await wait(50);
+    ok('a hidden hand shows only the "Show hand" button, and that is not tucked away', !!$('#handbar [data-act="reveal"]') && $('#handbar').classList.contains('shown'));
+    $('#handbar [data-act="reveal"]').click(); await wait(100);
+    ok('…pressing it shows the cards again', cards().length === 8 && !$('#handbar').classList.contains('shown'));
 
     // the opening hand
     G = buildGame([{ name: 'Ana', bot: false, entries }, { name: 'Bot', bot: true, entries }], 40, false);

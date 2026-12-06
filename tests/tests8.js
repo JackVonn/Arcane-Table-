@@ -22,7 +22,7 @@ window.addEventListener('load', () => setTimeout(async () => {
     if (new URLSearchParams(location.search).has('shot')) return;
     ok('the panel is part of the table area, not the side bar', sb.parentElement.id === 'tmain' && !document.querySelector('#tside #stackBox'));
     const r = sb.getBoundingClientRect(), t = $('#tmain').getBoundingClientRect();
-    ok('it sits at the top right of the table', sb.classList.contains('on') && t.right - r.right < 30 && r.top - t.top < 30, `${Math.round(t.right - r.right)}/${Math.round(r.top - t.top)}`);
+    ok('it sits at the top right of the table, beside the next-step button', sb.classList.contains('on') && t.right - r.right < 260 && r.top - t.top < 30, `${Math.round(t.right - r.right)}/${Math.round(r.top - t.top)}`);
     const cards = [...sb.querySelectorAll('.stkc')];
     ok('one card per item on the stack', cards.length === 2, cards.length);
     ok('the newest is in front, on the right, and bigger', cards[1].classList.contains('top') && /Counterspell/.test(cards[1].title) && cards[1].getBoundingClientRect().width > cards[0].getBoundingClientRect().width);

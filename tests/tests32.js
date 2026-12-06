@@ -5,7 +5,7 @@ window.addEventListener('load', () => setTimeout(async () => {
   const ok = (name, cond, extra = '') => out.push((cond ? 'PASS ' : 'FAIL ') + name + (extra !== '' ? ' :: ' + extra : ''));
   const wait = ms => new Promise(r => setTimeout(r, ms));
   try {
-    document.head.insertAdjacentHTML('beforeend', '<style>.ci{transition:none!important}#tside{display:none!important}</style>');
+    document.head.insertAdjacentHTML('beforeend', '<style>.ci{transition:none!important}</style>');
     const mk = (name, type, pt) => ({ id: 'tst-' + name.toLowerCase(), name, mana: '{1}', cmc: 1, type, text: '', pt: pt || '', loy: '', img: '', sm: '', back: '' });
     const forest = mk('Forest', 'Basic Land — Forest'), bear = mk('Bear', 'Creature — Bear', '2/2');
     Cards.add([forest, bear]);
@@ -50,12 +50,12 @@ window.addEventListener('load', () => setTimeout(async () => {
     ok('the hand lies over the bottom of the table instead of taking its own strip', hcs.position === 'absolute' && Math.abs($('#boards').getBoundingClientRect().bottom - tm.bottom) < 2, `${hcs.position} ${$('#boards').getBoundingClientRect().bottom} ${tm.bottom}`);
     const shift = () => new DOMMatrix(getComputedStyle(hb).transform).m42;
     document.head.insertAdjacentHTML('beforeend', '<style>#handbar{transition:none!important}</style>');
-    ok('when the mouse is not on it, it slides down so only the tops of the cards show', shift() > 100 && Math.abs(hb.offsetHeight - shift() - 52) < 3, `${shift()} of ${hb.offsetHeight}`);
+    ok('when the mouse is not on it, it slides down so only the tops of the cards show', shift() > 100 && Math.abs(hb.offsetHeight - shift() - 40) < 3, `${shift()} of ${hb.offsetHeight}`);
     hb.classList.add('open');
     ok('…and it comes all the way up when it is opened', shift() === 0);
     hb.classList.remove('open');
     ok('…the same happens when the mouse is on it', [...document.styleSheets].flatMap(s => { try { return [...s.cssRules]; } catch (e) { return []; } }).some(r => /#handbar:hover/.test(r.selectorText || '') && /transform:\s*none/.test(r.cssText)));
-    ok('the table keeps a strip free under the tucked-away hand', parseFloat(getComputedStyle($('#boards')).paddingBottom) >= 52);
+    ok('the battlefield runs all the way down, under the hand', parseFloat(getComputedStyle($('#boards')).paddingBottom) <= 6 && Math.abs($('#boards .splitBot').getBoundingClientRect().bottom - $('#tmain').getBoundingClientRect().bottom) < 8, getComputedStyle($('#boards')).paddingBottom);
     const pb = getComputedStyle($('#boards .splitBot .pboard')), ob = getComputedStyle(opp(1).querySelector('.pboard'));
     ok('the boards are one table, not separate boxes: no borders, no gaps', pb.borderTopWidth === '0px' && ob.borderTopWidth === '0px' && pb.borderRadius === '0px' && getComputedStyle($('#boards')).gap.startsWith('0') && getComputedStyle($('#boards .pile')).borderTopColor.replace(/\s/g, '') === 'rgba(0,0,0,0)', `${pb.borderTopWidth} ${getComputedStyle($('#boards')).gap} ${getComputedStyle($('#boards .pile')).borderTopColor}`);
     ok('poison is not shown while nobody has any', !vis($('#boards .splitBot .poison')));
@@ -81,6 +81,66 @@ window.addEventListener('load', () => setTimeout(async () => {
     ok('the other table styles are still there to choose', !!$('#boards > #bfRoot') && !$('#boards').classList.contains('split'));
     $('#tvKind').value = 'split'; $('#tvKind').dispatchEvent(new Event('change')); await wait(100);
     ok('…and switching back works', $('#boards').classList.contains('split') && !!$('#boards .splitBot'));
+
+
+    // --- your life at the bottom middle; nothing else in the middle of the table ---
+    game(4); await wait(100);
+    const ml = $('#myLife'), mr = ml.getBoundingClientRect(), tb = $('#tmain').getBoundingClientRect();
+    ok('your life total is at the bottom middle of the table, where the hand is', vis(ml) && ml.querySelector('.lv').textContent === '40' && Math.abs(mr.left + mr.width / 2 - (tb.left + tb.width / 2)) < 30 && tb.bottom - mr.bottom < 70 && tb.bottom - mr.bottom > 30, `${Math.round(mr.left + mr.width / 2)} of ${Math.round(tb.left + tb.width / 2)}, ${Math.round(tb.bottom - mr.bottom)} from the bottom`);
+    ok('…the hand covers it when the hand comes up', +getComputedStyle($('#handbar')).zIndex > +getComputedStyle(ml).zIndex);
+    ok('the row with your name, mana and hand count is gone from the middle', !vis($('#boards .splitBot .phead')) && !vis($('#boards .splitBot .phead b')) && !vis($('#boards .splitBot .cnt')));
+    ok('opponents still show their name and life at the top', vis(opp(1).querySelector('.phead')) && /Ana/.test(opp(1).querySelector('.phead').textContent) && /40/.test(opp(1).querySelector('.phead').textContent));
+    ok('poison and floating mana only show beside your life when you have any', !ml.querySelector('.mp') && !ml.querySelector('.pool'));
+    G.players[0].poison = 2; G.players[0].pool = { G: 2 }; G.players[0].life = 4; render(); await wait(50);
+    ok('…then they do, and a low life total turns red', /☠ 2/.test($('#myLife .mp').textContent) && !!$('#myLife .pool') && /G/.test($('#myLife .pool').textContent) && $('#myLife').classList.contains('low') && $('#myLife .lv').textContent === '4');
+    ok('life-change effects still find your total', (() => { const r = fxLifeRect(0); return !!r && r.width > 20 && Math.abs(r.left + r.width / 2 - (tb.left + tb.width / 2)) < 160 && tb.bottom - r.bottom < 80; })());
+    $('#byHand').checked = true; render(); await wait(50);
+    ok('with "Allow changes by hand" the row and its buttons come back', vis($('#boards .splitBot .phead')) && vis($('#boards .splitBot [data-act="life"]')));
+    $('#byHand').checked = false; G.players[0].pool = null;
+
+
+    // --- an opponent's board is yours turned around (cards still upright) ---
+    game(3); await wait(100);
+    for (let k = 0; k < 2; k++) for (const p of [0, 1]) { const x = inst(forest, p); G.players[p].z.battlefield.push(x); }
+    render(); await wait(50);
+    const top1 = sel => opp(1).querySelector(sel).getBoundingClientRect(), mine1 = sel => $('#boards .splitBot ' + sel).getBoundingClientRect();
+    ok('my lands are at the back (below my creatures); an opponent\'s lands are at their back (above their creatures)', mine1('.bfrow.land').top > mine1('.bfrow:not(.land)').top && top1('.bfrow.land').top < top1('.bfrow:not(.land)').top, `${top1('.bfrow.land').top} ${top1('.bfrow:not(.land)').top}`);
+    ok('my piles are on my right; theirs are on the other side', mine1('.piles').left > mine1('.bf').left && top1('.piles').left < top1('.bf').left);
+    const oc = [...opp(1).querySelectorAll('.bfrow.land .ci')].map(c => c.getBoundingClientRect().left), mc2 = [...document.querySelectorAll('#boards .splitBot .bfrow.land .ci')].map(c => c.getBoundingClientRect().left);
+    ok('my rows fill from the left; theirs fill from the right', mc2[1] > mc2[0] && oc[1] < oc[0] && top1('.bfrow.land').right - (oc[0] + 40) < top1('.bfrow.land').width / 2, `${mc2.join()} | ${oc.join()}`);
+    const ph1 = top1('.phead'), nm1 = top1('.phead b'), ob1 = opp(1).getBoundingClientRect();
+    ok('their name and life are at their far edge, in the middle, as mine are at my edge', ph1.top - ob1.top < 4 && Math.abs((nm1.left + top1('.phead .lv').right) / 2 - (ob1.left + ob1.width / 2)) < ob1.width * 0.3, `${Math.round((nm1.left + top1('.phead .lv').right) / 2)} of ${Math.round(ob1.left + ob1.width / 2)}`);
+    ok('their cards are still the right way up', getComputedStyle(opp(1).querySelector('.ci')).transform === 'none' && getComputedStyle(opp(1).querySelector('.pboard')).transform === 'none');
+
+    // --- one button on the table; the rest is in the game menu; tabs are put away during a match ---
+    game(3); await wait(100);
+    const go = $('#goBox'), nb = $('#nextBtn'), side = $('#tside'), offX = () => new DOMMatrix(getComputedStyle(side).transform).m41;
+    document.head.insertAdjacentHTML('beforeend', '<style>#tside{transition:none!important}</style>');
+    ok('the side panel is gone from the table', offX() > 200 && !side.classList.contains('open') && $('#tmain').getBoundingClientRect().width > $('#table').getBoundingClientRect().width - 4, `${offX()} ${$('#tmain').getBoundingClientRect().width} ${$('#table').getBoundingClientRect().width}`);
+    ok('one "go to" button sits on the table at the right', go.contains(nb) && vis(nb) && /Go to combat/.test(nb.textContent) && go.querySelectorAll('button.primary').length === 1 && nb.getBoundingClientRect().right > $('#tmain').getBoundingClientRect().right - 30, nb.textContent);
+    ok('…with the turn and step in small print above it', /Turn 1 · Mike · Main 1/.test($('#goCap').textContent), $('#goCap').textContent);
+    nb.click(); await wait(200);
+    ok('pressing it goes to the next step, and its words change', phase() === 'attack' && /No attack|Attack/.test(nb.textContent), `${phase()} ${nb.textContent}`);
+    ok('choosing who to attack appears by the button when it is needed', go.contains($('#atkBox')) && !!$('#atkBox [data-act="atkmenu"]'));
+    G.phase = 'main1'; render();
+    $('#sideBtn').click(); await wait(50);
+    ok('the ☰ button opens the game menu with everything else', side.classList.contains('open') && offX() === 0 && ['#rulesOn', '#byHand', '#tvKind', '#log', '[data-act="quit"]', '[data-act="endturn"]', '#phases'].every(s => side.querySelector(s)));
+    $('#sideX').click(); await wait(50);
+    ok('…and ✕ closes it', !side.classList.contains('open') && offX() > 200);
+    const nav = document.querySelector('nav');
+    ok('during a match the Cards, Decks, Play and Rules tabs are not shown', document.body.classList.contains('inmatch') && getComputedStyle(nav).display === 'none');
+    showTab('decks'); await wait(50);
+    ok('…and the other pages can\'t be opened', $('#play').classList.contains('on') && !$('#decks').classList.contains('on'));
+    G.players[1].lost = true; G.players[2].lost = true; checkState(); render(); await wait(100);
+    ok('when the game is won the tabs come back', G.over === true && !document.body.classList.contains('inmatch') && getComputedStyle(nav).display !== 'none');
+    showTab('decks'); await wait(50);
+    ok('…and work again', $('#decks').classList.contains('on'));
+    showTab('play'); game(2); await wait(100);
+    const cb0 = confirmBox; confirmBox = async () => true;
+    ok('a new game hides them again', getComputedStyle(nav).display === 'none');
+    $('#tside [data-act="quit"]').click(); await wait(300);
+    ok('ending the game from the menu brings them back too', !G && !document.body.classList.contains('inmatch') && getComputedStyle(nav).display !== 'none', `${!!G} ${document.body.className}`);
+    confirmBox = cb0;
   } catch (e) { out.push('EXCEPTION ' + e.message + '\n' + (e.stack || '')); }
   document.body.insertAdjacentHTML('beforeend', '<pre id="testout">' + esc(out.concat(window.__errs.map(e => 'ERROR ' + e)).join('\n')) + '\nEND</pre>');
 }, 1500));

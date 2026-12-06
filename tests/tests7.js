@@ -16,7 +16,7 @@ window.addEventListener('load', () => setTimeout(async () => {
     const inHand = () => document.querySelector(`#handbar .ci.cmdr[data-uid="${cz.uid}"]`);
     ok('commander is shown with the hand, glowing', !!inHand() && /cmdrGlow/.test(getComputedStyle(inHand()).animationName), inHand() ? getComputedStyle(inHand()).animationName : 'missing');
     ok('it is still in the command zone, not in the hand', G.players[0].z.command.length === 1 && !G.players[0].z.hand.includes(cz));
-    ok('hand count does not include it', new RegExp(`hand \\(${G.players[0].z.hand.length}\\)`).test($('#handbar').textContent), $('#handbar .hinfo').textContent.slice(0, 40));
+    ok('hand count does not include it', new RegExp(`hand \\(${G.players[0].z.hand.length}\\)`).test($('#handTools').textContent) && !$('#handbar .hinfo'), $('#handTools').textContent.slice(0, 40));
     // 3 players: the command zone and library on the table are on screen
     bfTick(performance.now());
     const box = BFV.root.getBoundingClientRect(), vis = sel => { const r = document.querySelector(`#bfSeats .bfseat[data-p="0"] ${sel}`).getBoundingClientRect(); return r.left >= box.left && r.right <= box.right && r.top >= box.top && r.bottom <= box.bottom; };

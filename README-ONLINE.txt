@@ -229,6 +229,27 @@ THE TABLE
 - Dragging a card over a name tab opens that board so you can drop on it.
 - The Draw, Shuffle, Mulligan and similar buttons on each board are hidden
   unless "Allow changes by hand" is ticked.
+- During a match the Cards, Decks, Play and Rules tabs are put away. They
+  come back when the game is won or lost, or when you end it from the
+  game menu.
+- There is one button on the table, at the right: it takes you to the next
+  step ("Go to combat", "Deal combat damage", "Pass the turn" and so on),
+  with the turn and step in small print above it. When you attack, the
+  choice of who to attack appears beside it.
+- Everything else is in the game menu behind the small ☰ under that
+  button: the steps of the turn, End turn, whose hand is showing (Hide
+  hand, show another player's hand), the settings, dice and tokens, the
+  log and End game. ✕ or Esc closes it.
+- Your life total is at the bottom middle, where the hand is (the hand
+  covers it when it comes up). Poison, commander damage and floating mana
+  show beside it only when you have any. The row with your name, mana and
+  hand count is gone; it returns with "Allow changes by hand".
+- An opponent's board is yours turned around, with the cards still the
+  right way up: name and life at their far edge, lands at the back,
+  creatures towards the middle, piles on the other side.
+- The hand is only the cards, held in a curve like a real hand. The card
+  under the mouse straightens and lifts. The battlefield runs all the way
+  to the bottom underneath it.
 - The hand lies over the bottom of the table and tucks itself away: only
   the tops of the cards show until you put the mouse on it, then it slides
   up over the battlefield. Move away and it slides back down.
