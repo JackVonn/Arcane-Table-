@@ -35,7 +35,9 @@ window.addEventListener('load', () => setTimeout(async () => {
       const life = G.players[0].life; render();
       ok('chatting does not touch the game', G.players[0].life === life && G.log.every(l => !/hello/.test(l.msg)));
       showTab('decks'); await wait(100); chatRender();
-      ok('on other tabs the chat is hidden', !shown());
+      ok('during a match the other tabs cannot be opened, so the chat stays', shown() && $('#play').classList.contains('on'));
+      G.over = true; render(); showTab('decks'); await wait(100); chatRender();
+      ok('on other tabs (after the game) the chat is hidden', !shown());
     } else {
       const room = (await (await fetch('/room/new', { method: 'POST' })).json()).id;
       netStart(room); NET.data = {};

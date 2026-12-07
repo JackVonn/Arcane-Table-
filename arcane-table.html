@@ -4017,6 +4017,7 @@ function applyRemoteGame() {
 function onRoomData(fromMe) {
   const d = NET.data || {};
   try { presenceWatch(); } catch (e) { }
+  try { voiceWatch(); } catch (e) { }
   if (d.game) {
     const sameGame = G && G.online && NET.gvSeen === (d.gv || 0);      // only the chat changed: leave the game alone
     if (!sameGame) applyRemoteGame();
@@ -6418,14 +6419,17 @@ function chatBox() {
   b.style.cssText = 'position:fixed;right:10px;bottom:10px;z-index:900;display:none;flex-direction:column;align-items:flex-end;gap:6px;font-size:13px';
   b.innerHTML = `<div id="chatPanel" style="display:none;flex-direction:column;width:300px;height:340px;background:var(--panel,#1c1f2b);border:1px solid var(--line,#39405a);border-radius:10px;box-shadow:0 8px 30px #000a;overflow:hidden">
       <div style="padding:7px 10px;border-bottom:1px solid var(--line,#39405a);display:flex;justify-content:space-between;align-items:center"><b>💬 Chat</b><span id="chatWho" class="dim" style="font-size:11px"></span></div>
+      <div id="voiceRow" style="display:none;flex-wrap:wrap;gap:6px;align-items:center;padding:6px 10px;border-bottom:1px solid var(--line,#39405a)"><button type="button" id="voiceBtn" style="font-size:12px;padding:3px 10px" title="Talk with the other players in this room. Your browser will ask to use the microphone.">🎤 Join voice</button><button type="button" id="voiceMute" style="display:none;font-size:12px;padding:3px 10px">🎙 Mute</button><span id="voiceWho" class="dim" style="font-size:11px;flex:1 1 100%"></span></div>
       <div id="chatLog" style="flex:1;overflow:auto;padding:8px 10px;display:flex;flex-direction:column;gap:5px"></div>
       <div id="chatEmotes" style="display:flex;flex-wrap:wrap;gap:4px;padding:6px 8px 0;border-top:1px solid var(--line,#39405a)">${['Hello!', 'Good luck!', 'Nice!', 'Thinking…', 'Oops', 'Your go', 'Good game'].map(e => `<button type="button" data-emote="${e}" style="font-size:11px;padding:2px 8px;border-radius:12px">${e}</button>`).join('')}</div>
       <form id="chatForm" style="display:flex;gap:6px;padding:8px"><input id="chatIn" maxlength="300" autocomplete="off" placeholder="Type a message…" style="flex:1;min-width:0"><button class="primary">Send</button></form>
     </div>
-    <button id="chatBtn" style="border-radius:20px;padding:7px 14px;box-shadow:0 3px 12px #0008">💬 Chat<span id="chatBadge" style="display:none;margin-left:6px;background:#e5484d;color:#fff;border-radius:10px;padding:1px 7px;font-weight:700"></span></button>`;
+    <button id="chatBtn" style="border-radius:20px;padding:7px 14px;box-shadow:0 3px 12px #0008">💬 Chat<span id="voiceMark" style="display:none"></span><span id="chatBadge" style="display:none;margin-left:6px;background:#e5484d;color:#fff;border-radius:10px;padding:1px 7px;font-weight:700"></span></button>`;
   document.body.appendChild(b);
   b.querySelector('#chatBtn').onclick = () => { CHAT.open = !CHAT.open; chatRender(); if (CHAT.open) b.querySelector('#chatIn').focus(); };
   b.querySelector('#chatForm').onsubmit = ev => { ev.preventDefault(); const i = b.querySelector('#chatIn'), v = i.value; i.value = ''; chatSend(v); };
+  b.querySelector('#voiceBtn').onclick = () => (VOICE.on ? voiceLeave() : voiceJoin());
+  b.querySelector('#voiceMute').onclick = () => voiceMute();
   b.querySelector('#chatIn').addEventListener('keydown', ev => ev.stopPropagation());      // typing never triggers the game's keyboard shortcuts
   b.querySelectorAll('[data-emote]').forEach(e => { e.onclick = () => chatSend(e.dataset.emote); });      // one-click things to say, like Arena's emotes
   return b;
@@ -6452,6 +6456,7 @@ function chatRender() {
   badge.style.display = unread ? 'inline' : 'none'; badge.textContent = unread;
   b.querySelector('#chatPanel').style.display = CHAT.open ? 'flex' : 'none';
   b.querySelector('#chatWho').textContent = NET ? 'Room ' + NET.room : 'only on this screen (no room)';
+  voiceUI(b);
   const sig = key + '|' + list.map(x => x.id).join();
   if (CHAT.open && sig !== CHAT.shown) {
     CHAT.shown = sig;
@@ -6703,9 +6708,110 @@ function chime(kind) {
 // Presence: every screen in a room says "I'm here" now and then. Each screen keeps its own note of when it last heard
 // from the others (so different clocks on different computers don't matter).
 const PRES = { last: {}, heard: {}, seats: null, room: null, turnKey: '', prio: -9 };
+/* ---------- Voice chat in an online room ----------
+   Sound goes straight from browser to browser (WebRTC), one link to each other player in the call. The room only
+   carries the call set-up: who is in the call (d.voice) and the offers and answers between two players (d.rtc).
+   Browsers only allow the microphone on a secure page: the internet invite link (https) or this computer (localhost). */
+const VOICE = { on: false, muted: false, stream: null, peers: {}, seen: new Set(), who: [], joining: false };
+const VOICE_ICE = [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun.cloudflare.com:3478' }];      // only used to find each computer's public address
+const voiceOK = () => !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.RTCPeerConnection && window.isSecureContext);
+const voiceName = cid => { const s = NET && NET.data && NET.data.lobby && (NET.data.lobby.seats || []).find(x => x.cid === cid); const g = G && G.players.find(p => p.cid === cid); return (s && s.name) || (g && g.name) || 'someone'; };
+const voiceIceDone = pc => new Promise(res => { if (pc.iceGatheringState === 'complete') return res(); const t = setTimeout(res, 3500); pc.addEventListener('icegatheringstatechange', () => { if (pc.iceGatheringState === 'complete') { clearTimeout(t); res(); } }); });
+function voiceSend(to, type, sdp) {
+  return netModify(d => { const now = Date.now(); d.rtc = [...(d.rtc || []).filter(m => now - m.t < 60000).slice(-30), { id: now.toString(36) + Math.random().toString(36).slice(2, 6), from: NET.cid, to, type, sdp, t: now }]; });
+}
+function voiceDrop(cid) {
+  const p = VOICE.peers[cid]; if (!p) return;
+  try { p.pc.close(); } catch (e) { }
+  if (p.audio) { p.audio.srcObject = null; p.audio.remove(); }
+  delete VOICE.peers[cid];
+}
+function voicePeer(cid) {
+  voiceDrop(cid);
+  const pc = new RTCPeerConnection({ iceServers: VOICE_ICE }), p = VOICE.peers[cid] = { pc, at: Date.now(), audio: null };
+  if (VOICE.stream) for (const tr of VOICE.stream.getTracks()) pc.addTrack(tr, VOICE.stream);
+  pc.ontrack = ev => {
+    if (!p.audio) { p.audio = document.createElement('audio'); p.audio.autoplay = true; p.audio.dataset.voice = cid; p.audio.style.display = 'none'; document.body.appendChild(p.audio); }
+    p.audio.srcObject = ev.streams[0] || new MediaStream([ev.track]);
+    const play = p.audio.play(); if (play && play.catch) play.catch(() => { });
+  };
+  pc.onconnectionstatechange = () => { if (pc.connectionState === 'connected') { p.ok = true; try { chatRender(); } catch (e) { } } if (pc.connectionState === 'failed' || pc.connectionState === 'closed') { if (VOICE.peers[cid] === p) voiceDrop(cid); try { chatRender(); } catch (e) { } } };
+  return p;
+}
+async function voiceCall(cid) {                                // the one with the smaller id rings the other
+  const p = voicePeer(cid);
+  await p.pc.setLocalDescription(await p.pc.createOffer({ offerToReceiveAudio: true }));
+  await voiceIceDone(p.pc);
+  if (VOICE.peers[cid] === p && VOICE.on) await voiceSend(cid, 'offer', p.pc.localDescription.sdp);
+}
+async function voiceHandle(m) {
+  if (m.type === 'offer') {
+    const p = voicePeer(m.from);
+    await p.pc.setRemoteDescription({ type: 'offer', sdp: m.sdp });
+    await p.pc.setLocalDescription(await p.pc.createAnswer());
+    await voiceIceDone(p.pc);
+    if (VOICE.peers[m.from] === p && VOICE.on) await voiceSend(m.from, 'answer', p.pc.localDescription.sdp);
+  } else if (m.type === 'answer') {
+    const p = VOICE.peers[m.from];
+    if (p && p.pc.signalingState === 'have-local-offer') await p.pc.setRemoteDescription({ type: 'answer', sdp: m.sdp });
+  }
+}
+// Called whenever the room changes, and every few seconds: answer what was sent to me, ring whoever I should, hang up on who left
+function voiceWatch() {
+  if (!NET || !NET.data) { if (VOICE.on) voiceStop(); VOICE.who = []; return; }
+  const d = NET.data, now = Date.now();
+  VOICE.who = Object.keys(d.voice || {}).filter(c => now - d.voice[c] < 90000);
+  if (!VOICE.on) return;
+  for (const m of d.rtc || []) {
+    if (m.to !== NET.cid || VOICE.seen.has(m.id) || now - m.t > 60000) continue;
+    VOICE.seen.add(m.id); voiceHandle(m).catch(e => console.warn('voice', e));
+  }
+  for (const c of VOICE.who) {
+    const p = VOICE.peers[c];
+    if (p && !p.ok && now - p.at > 25000) voiceDrop(c);          // no answer, or it never connected: try again
+    if (c !== NET.cid && !VOICE.peers[c] && NET.cid < c) voiceCall(c).catch(e => console.warn('voice', e));
+  }
+  for (const c of Object.keys(VOICE.peers)) if (!VOICE.who.includes(c)) voiceDrop(c);
+}
+async function voiceJoin() {
+  if (VOICE.on || VOICE.joining) return;
+  if (!NET || !NET.data) return toast('Voice chat works in an online room: host or join one first', 3600);
+  if (!voiceOK()) return toast(window.isSecureContext === false ? 'The browser only allows the microphone on a secure page. Open the room through the internet invite link (https), or on the host\'s own computer.' : 'This browser can\'t do voice chat', 7000);
+  VOICE.joining = true;
+  try { VOICE.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: false }); }
+  catch (e) { VOICE.joining = false; return toast('The microphone could not be used' + (e && e.name === 'NotAllowedError' ? ': allow it in the browser when asked' : e && e.message ? ': ' + e.message : ''), 5200); }
+  VOICE.on = true; VOICE.muted = false; VOICE.joining = false;
+  try { await netModify(d => { d.voice = { ...(d.voice || {}), [NET.cid]: Date.now() }; }); } catch (e) { }
+  chime('join'); voiceWatch(); chatRender();
+}
+function voiceStop() {
+  VOICE.on = false;
+  for (const c of Object.keys(VOICE.peers)) voiceDrop(c);
+  if (VOICE.stream) { for (const tr of VOICE.stream.getTracks()) tr.stop(); VOICE.stream = null; }
+}
+async function voiceLeave() {
+  voiceStop();
+  if (NET && NET.data) { try { await netModify(d => { if (d.voice) { d.voice = { ...d.voice }; delete d.voice[NET.cid]; } }); } catch (e) { } }
+  voiceWatch(); chatRender();
+}
+function voiceMute(on) { VOICE.muted = on == null ? !VOICE.muted : !!on; if (VOICE.stream) for (const tr of VOICE.stream.getAudioTracks()) tr.enabled = !VOICE.muted; chatRender(); }
+// The voice controls inside the chat panel, and a small mark on the chat button
+function voiceUI(b) {
+  const row = b.querySelector('#voiceRow'); if (!row) return;
+  row.style.display = NET ? 'flex' : 'none';
+  const others = VOICE.who.filter(c => !NET || c !== NET.cid);
+  b.querySelector('#voiceBtn').textContent = VOICE.on ? '📞 Leave voice' : VOICE.joining ? 'Asking for the microphone…' : '🎤 Join voice';
+  const mute = b.querySelector('#voiceMute'); mute.style.display = VOICE.on ? '' : 'none'; mute.textContent = VOICE.muted ? '🔇 Unmute' : '🎙 Mute';
+  b.querySelector('#voiceWho').textContent = VOICE.on
+    ? (others.length ? 'With ' + others.map(c => voiceName(c) + (VOICE.peers[c] && VOICE.peers[c].ok ? '' : ' (connecting…)')).join(', ') : 'Nobody else is in the call yet')
+    : (others.length ? others.map(voiceName).join(', ') + (others.length === 1 ? ' is' : ' are') + ' in the call' : '');
+  const mark = b.querySelector('#voiceMark'); mark.style.display = VOICE.on || others.length ? 'inline' : 'none'; mark.textContent = VOICE.on ? (VOICE.muted ? ' 🔇' : ' 🎙') : ' 📞' + others.length;
+}
+setInterval(() => { try { if (VOICE.on || (NET && NET.data && NET.data.voice)) { voiceWatch(); const b = document.getElementById('chatBox'); if (b) voiceUI(b); } } catch (e) { } }, 3000);
+addEventListener('pagehide', () => { try { voiceStop(); } catch (e) { } });
 function presenceBeat() {
   if (!NET || !NET.data || NET.busy || NET.dirty || document.hidden) return;
-  netModify(d => { d.seen = { ...(d.seen || {}), [NET.cid]: Date.now() }; }).catch(() => { });
+  netModify(d => { d.seen = { ...(d.seen || {}), [NET.cid]: Date.now() }; if (VOICE.on) d.voice = { ...(d.voice || {}), [NET.cid]: Date.now() }; }).catch(() => { });
 }
 setInterval(() => { try { presenceBeat(); } catch (e) { } }, 25000);
 function presenceWatch() {

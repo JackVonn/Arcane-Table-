@@ -307,6 +307,23 @@ YOUR HAND
 - Piles of overlapping cards on the table (the command zone) slide aside
   the same way.
 
+CHAT AND VOICE
+- Text chat is part of the room, so it reaches everyone who is in the
+  room, also over the internet invite link.
+- Voice chat: open Chat and press "🎤 Join voice". The browser asks to use
+  your microphone. Everyone in the room who also joins can hear each
+  other. "Mute" switches your microphone off without leaving; "Leave
+  voice" hangs up. The chat panel shows who is in the call.
+- The sound goes straight from one player's browser to the other's, not
+  through this server. The room only carries the call set-up.
+- Browsers only allow the microphone on a secure page. That means the
+  internet invite link (https) or the host's own computer. Friends who
+  join over Wi-Fi with a plain http://192.168… address can chat by text
+  but their browser will refuse the microphone.
+- To find each other across the internet the browsers ask a public
+  address-finder (Google's and Cloudflare's STUN servers). On some strict
+  networks two players may still fail to connect; text chat keeps working.
+
 LIKE ARENA
 - Cards you can play right now glow light blue in your hand; permanents with
   an ability you can use glow gold.

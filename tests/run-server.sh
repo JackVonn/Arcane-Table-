@@ -17,7 +17,7 @@ SRV=$!
 for i in $(seq 1 40); do curl -s -o /dev/null "http://localhost:$PORT/info" && break; sleep 0.5; done
 EDGE="/c/Program Files (x86)/Microsoft/Edge/Application/msedge.exe"
 rm -rf "$WORK/profS"
-"$EDGE" --headless --disable-gpu --user-data-dir="$(cygpath -w "$WORK/profS")" --timeout=90000 --virtual-time-budget=90000 --dump-dom "http://localhost:$PORT/zz-test-page.html" 2>/dev/null > out-server.html
+"$EDGE" --headless --disable-gpu --user-data-dir="$(cygpath -w "$WORK/profS")" --use-fake-device-for-media-stream --use-fake-ui-for-media-stream --autoplay-policy=no-user-gesture-required --timeout=90000 --virtual-time-budget=90000 --dump-dom "http://localhost:$PORT/zz-test-page.html" 2>/dev/null > out-server.html
 RES=$(tr '\n' '\001' < out-server.html | grep -o '<pre id="testout">[^<]*END</pre>' | tr '\001' '\n' | sed 's/<pre id="testout">//; s/&#39;/'"'"'/g; s/&quot;/"/g; s/&gt;/>/g; s/&lt;/</g; s/&amp;/\&/g')
 echo "$RES" | grep -v "^PASS\|^END"
 echo "passed: $(echo "$RES" | grep -c '^PASS')"
