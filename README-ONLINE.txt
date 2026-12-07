@@ -234,6 +234,9 @@ THE TABLE
 - During a match the Cards, Decks, Play and Rules tabs are put away. They
   come back when the game is won or lost, or when you end it from the
   game menu.
+- When that button is not yours to press it turns grey and tells you what
+  is happening instead: whose step it is ("Ana · Attacking"), or who has
+  priority while something is on the stack.
 - There is one button on the table, at the right: it takes you to the next
   step ("Go to combat", "Deal combat damage", "Pass the turn" and so on),
   with the turn and step in small print above it. When you attack, the
@@ -276,7 +279,7 @@ THE TABLE
 - Lands and mana rocks of the same name are kept in one pile with a count
   (×3); tapped ones form their own pile.
 - There is no command zone pile on the table. Your commander waits at the
-  right end of your hand; an opponent's shows face up at the end of their
+  right end of your hand; an opponent's shows face up at the left end of their
   hand of card backs.
 - Your library, graveyard and exile are in your lower left
   corner beside the hand (the hand goes over them). An opponent's are in

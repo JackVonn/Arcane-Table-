@@ -288,7 +288,9 @@ label{color:var(--dim)}
 #boards.split .opp .bfrow.land{padding-right:calc((var(--cwP) + 11px)*3 + 10px)}
 /* The command zone is not a pile on the table: your commander waits at the right end of your hand, an opponent's at the end of theirs */
 #boards.split .piles .pile[data-zone="command"]{display:none}
-.oppHand .ci.cmdr{pointer-events:auto;margin-left:10px;box-shadow:0 0 0 2px #8f7dff,0 0 10px 3px #6f8cffaa;animation:none;margin-right:0}
+.oppHand .ci.cmdr{pointer-events:auto;margin-right:10px;box-shadow:0 0 0 2px #8f7dff,0 0 10px 3px #6f8cffaa;animation:none}
+.oppHand .ci.cmdr+.ci:not(.cmdr){margin-left:0}
+#goBox #nextBtn:disabled,#goBox #nextBtn.waiting{background:#2b303b;color:#aeb4c2;border-color:#4a5162;cursor:default;box-shadow:none;font-size:14px}
 #boards.tv{overflow:hidden;flex-direction:row}
 #boards.tv .pboard{flex:1 1 0;min-width:0;min-height:0}
 #boards.tv .pbody{flex-direction:column}
@@ -2256,7 +2258,7 @@ function oppTopHTML(i) {
   const spread = Math.min(28, 3.4 * shown), dip = Math.min(16, 1.6 * shown), step = shown > 1 ? Math.min(34, 190 / (shown - 1)) : 34;
   const backs = Array.from({ length: shown }, (_, k) => { const t = shown > 1 ? (k / (shown - 1)) * 2 - 1 : 0; return `<div class="ci" style="transform:translateY(${(-t * t * dip).toFixed(1)}px) rotate(${(-t * spread / 2).toFixed(2)}deg)"><div class="cback"></div></div>`; }).join('');
   const cmds = pl.z.command.map(x => `<div class="ci cmdr" data-prev="${esc(x.card.id)}" title="${esc(pl.name)}'s commander, waiting in the command zone">${faceHTML(x.card, false)}</div>`).join('');
-  return `<div class="oppHand" style="--ostep:${step.toFixed(1)}px" title="${esc(pl.name)} has ${n} card${n === 1 ? '' : 's'} in hand">${backs}${cmds}</div>` +
+  return `<div class="oppHand" style="--ostep:${step.toFixed(1)}px" title="${esc(pl.name)} has ${n} card${n === 1 ? '' : 's'} in hand">${cmds}${backs}</div>` +
     `<div class="oppLife ${i === G.active ? 'turn' : ''} ${pl.life <= 5 ? 'low' : ''}" data-p="${i}"><span class="on">${esc(pl.name)}${pl.bot ? ' 🤖' : ''}</span><span class="lv" data-life="${i}" title="${esc(pl.name)}'s life total${i === G.active ? ' · their turn' : ''}">${pl.lost ? 'OUT' : pl.life}</span>` +
     (pl.poison ? `<span class="mp" title="Poison counters">☠ ${pl.poison}</span>` : '') + cmdDmgHTML(pl) + `</div>`;
 }
@@ -5813,6 +5815,17 @@ function renderRulesUI() {
   if (!on) { $('#phaseHint').textContent = ''; $('#stackBox').innerHTML = ''; $('#stackBox').classList.remove('on'); return; }
   const nAtk = attackers().length;
   nb.textContent = { upkeep: 'Draw step ▶', draw: 'Main phase ▶', main1: 'Go to combat ▶', attack: nAtk ? `Attack with ${nAtk} ▶` : 'No attack ▶', block: 'Deal combat damage ▶', damage: 'Second main ▶', main2: 'End step ▶', end: 'Pass the turn ▶' }[ph];
+  // When the button is not yours to press it turns grey and says what is going on instead: whose step it is, or who has priority
+  const apN = G.players[G.active], myTurn = !!apN && !apN.bot && canControl(G.active);
+  const blockingBot = !!apN && apN.bot && ph === 'block' && attackers().some(a => { const d = G.players[a.x.atkP]; return d && !d.bot && !d.lost && canControl(a.x.atkP); });
+  const stkN = stackItems().length, prio = prioSeat();
+  const usable = (myTurn || blockingBot) && !stkN && !G.over;
+  nb.disabled = !usable; nb.classList.toggle('waiting', !usable);
+  if (!usable) {
+    const STEP = { upkeep: 'Upkeep', draw: 'Draw step', main1: 'Main phase', attack: 'Attacking', block: 'Blocking', damage: 'Combat damage', main2: 'Second main', end: 'End step' };
+    nb.textContent = G.over ? 'Game over' : stkN ? (prio >= 0 ? `${G.players[prio].name} has priority` : 'Resolving…') : `${apN ? apN.name : ''} · ${STEP[ph] || ph}`;
+    nb.title = G.over ? '' : stkN ? 'Something is on the stack: it has to resolve before the game moves on' : `It is ${apN ? apN.name : 'another player'}'s turn`;
+  } else nb.title = 'Go on to the next step';
   $('#phaseHint').textContent = {
     upkeep: 'Upkeep. Instants and abilities can be used here.', draw: 'Draw step.',
     main1: 'Double-click a card in hand to play it. Right-click a permanent for its abilities. Click lands for mana, or let casting tap them for you.',
