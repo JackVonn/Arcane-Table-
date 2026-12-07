@@ -216,6 +216,46 @@ MORE CARDS THE GAME NOW PLAYS BY ITSELF
 - Still by hand: Class levels, copying spells, changing targets, evoke,
   extort, dash, Bolas's Citadel paying life, sacrificing for mana (altars).
 
+TRIGGERS: WHAT THE GAME NOTICES, AND HOW THAT IS CHECKED
+Every Commander-legal card (about 32,650) was read and each "When…",
+"Whenever…" and "At the beginning…" ability checked against the game:
+- For about 86 in 100 triggers (93 in 100 on the 3,000 most-played cards)
+  the game notices the moment itself and puts the ability on the stack.
+- For about 38 in 100 (48 in 100 on the most-played cards) it then also
+  carries out the whole effect. For the rest it shows the ability on the
+  stack and says in the log what to do by hand.
+- The others are not noticed at all: you have to remember those yourself.
+  The commonest are "whenever you commit a crime", Class levels, "becomes
+  the target of a spell", "searches their library", the Ring, and "deals
+  noncombat damage".
+Moments the game notices since this check:
+- this permanent leaves the battlefield; a creature or token you control
+  leaves; "this or another creature dies" (Blood Artist); "when enchanted
+  creature dies"; an artifact is put into a graveyard from the battlefield;
+  "dies or is put into exile"; a token's own "when this dies"
+- a creature is dealt damage (this one, a Dinosaur you control, the
+  enchanted one); equipped creature deals combat damage (Umezawa's Jitte)
+- "whenever you attack", "…with two or more creatures", "one or more
+  Dragons you control attack", a creature attacks you or a planeswalker
+- this creature blocks or becomes blocked; the triggers resolve, then the
+  game goes on to combat damage by itself
+- you sacrifice a permanent, a Clue, a Food, a Treasure; you create a
+  token; an opponent plays a land; cards leave your graveyard; you cycle
+- +1/+1 counters are put on a creature
+- this becomes tapped (by attacking or by its own ability) or untapped
+- "when you cast this spell"; spells "with mana value 5 or greater",
+  "during your turn", "from anywhere other than your hand"
+- an opponent discards a land card or a creature card (Waste Not)
+- the end step, your second main phase, the upkeep of whoever controls
+  the enchanted creature, "enters untapped"
+- a land tapped by hand makes the extra mana from Wild Growth, Utopia
+  Sprawl, Mana Flare or Nirkana Revenant. When the game pays a cost for you
+  it does not count that extra mana: tap such a land yourself first.
+- a legend named by the start of its name ("When Loran enters") and two
+  triggers sharing one effect ("When this enters and whenever you cast…")
+To run the check again: in the tests folder, "bash trig-audit.sh". The
+first run downloads the card list from Scryfall (about 25 MB).
+
 THE TABLE
 - The table is split in two: your own board is always the whole bottom, and
   your opponents share the top. It looks the same whether you have one
