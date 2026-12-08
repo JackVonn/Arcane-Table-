@@ -35,7 +35,7 @@ jobs:
           chk "the game page does not load"        'curl -fs $U/ | grep -q "Arcane Table"'
           chk "the card finder does not load"      'curl -fs $U/card-finder.html > /dev/null'
           chk "a table picture does not load"      'curl -fs -o /dev/null $U/battlefields/square-4p.jpg'
-          ROOM=$(curl -s -X POST $U/room/new | sed 's/.*"id":"\([A-Z0-9]*\)".*/\1/')
+          ROOM=$(curl -s -X POST -d '' $U/room/new | sed 's/.*"id":"\([A-Z0-9]*\)".*/\1/')
           chk "a room could not be made ($ROOM)"   'echo "$ROOM" | grep -Eq "^[A-Z0-9]{6}$"'
           chk "a move could not be written"        'curl -s -X POST "$U/room/$ROOM?base=0" -d "{\"hello\":\"world\"}" | grep -q "\"v\":1"'
           chk "a move could not be read back"      'curl -s "$U/room/$ROOM?v=0" | grep -q "\"hello\":\"world\""'
