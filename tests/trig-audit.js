@@ -25,7 +25,9 @@ window.addEventListener('load', () => setTimeout(() => {
         const pm = line.match(PHRASE);
         if (pm && !/^(~|this )/i.test(pm[1]) && !phraseOK(pm[1]) && !phraseOK(pm[1].replace(/s you control$/, ' you control').replace(/s$/, ''))) { all = false; tally(badPhrase, line.split(/, /)[0].replace(/\d+/g, 'N').slice(0, 95), c); continue; }
         condOK++; if (top) topCond++;
-        const e2 = eff.includes(' •') ? eff.split(/\s*•\s*/).slice(1).join('\n') : eff.replace(/ unless that player pays \{\d+\}.*$/i, '');
+        if (/ (?:is tapped|taps? an? [a-z ]+) for mana, (?:(?:its controller|that player|you) adds?|add) /i.test(line)) { full++; if (top) topFull++; continue; }      // extra mana: added as the land is tapped, no effect to parse
+        // in a game "that much" / "that many" has been replaced by the real number before the effect is read
+        const e2 = (eff.includes(' •') ? eff.split(/\s*•\s*/).slice(1).join('\n') : eff.replace(/ unless that player pays \{\d+\}.*$/i, '')).replace(/\bthat (much|many)\b/gi, '2');
         let prog; try { prog = effectProgram(e2); } catch (e) { prog = { manual: ['(error) ' + e.message] }; }
         if (prog.manual.length) { all = false; prog.manual.forEach(s => tally(manual, s.replace(/\d+/g, 'N').slice(0, 95), c)); } else { full++; if (top) topFull++; }
       }

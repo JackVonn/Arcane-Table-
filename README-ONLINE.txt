@@ -219,16 +219,29 @@ MORE CARDS THE GAME NOW PLAYS BY ITSELF
 TRIGGERS: WHAT THE GAME NOTICES, AND HOW THAT IS CHECKED
 Every Commander-legal card (about 32,650) was read and each "When…",
 "Whenever…" and "At the beginning…" ability checked against the game:
-- For about 86 in 100 triggers (93 in 100 on the 3,000 most-played cards)
+- For about 87 in 100 triggers (95 in 100 on the 3,000 most-played cards)
   the game notices the moment itself and puts the ability on the stack.
-- For about 38 in 100 (48 in 100 on the most-played cards) it then also
+- For about 41 in 100 (55 in 100 on the most-played cards) it then also
   carries out the whole effect. For the rest it shows the ability on the
   stack and says in the log what to do by hand.
-- The others are not noticed at all: you have to remember those yourself.
-  The commonest are "whenever you commit a crime", Class levels, "becomes
-  the target of a spell", "searches their library", the Ring, and "deals
-  noncombat damage".
-Moments the game notices since this check:
+- The others the game cannot see (about 960 different wordings, nearly all
+  on one or two cards each: "whenever you fully unlock a Room", "whenever
+  an opponent activates an ability", "enchanted player is attacked"...).
+NO TRIGGER IS LOST, THOUGH:
+- When a permanent with such an ability arrives, the log says "Watch this
+  one yourself" with its text.
+- Right-click any permanent: every triggered ability it has is listed as
+  "Trigger now". Pressing it puts the ability on the stack, and the game
+  carries out as much of the effect as it understands. Use it for the
+  ones the game cannot see, or whenever you think it missed one.
+Also new: committing a crime, "becomes the target of a spell or ability",
+"searches their library", noncombat damage to an opponent, the monarch
+(crown by the life total, a card each end step, taken by combat damage),
+Class levels (one at a time), the Ring tempting you, energy and experience
+counters, bounce lands, "that player draws an additional card", and "look
+at the top five cards, you may take a creature card, the rest go to the
+bottom".
+Moments the game notices since the first check:
 - this permanent leaves the battlefield; a creature or token you control
   leaves; "this or another creature dies" (Blood Artist); "when enchanted
   creature dies"; an artifact is put into a graveyard from the battlefield;

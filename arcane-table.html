@@ -2252,7 +2252,7 @@ function splitRender(boardHTML) {
 function myLifeHTML(me) {
   const pl = G.players[me], floating = Object.values(pl.pool || {}).some(v => v > 0);
   return `<div id="myLife" data-p="${me}" class="${pl.life <= 5 ? 'low' : ''}" title="${esc(pl.name)}: your life total"><span class="lv" data-life="${me}">${pl.life}</span>` +
-    (pl.poison ? `<span class="mp" title="Poison counters: 10 and you lose">☠ ${pl.poison}</span>` : '') + (G.rules && floating ? poolHTML(pl) : '') + cmdDmgHTML(pl) + `</div>`;
+    (pl.poison ? `<span class="mp" title="Poison counters: 10 and you lose">☠ ${pl.poison}</span>` : '') + extrasHTML(pl, me) + (G.rules && floating ? poolHTML(pl) : '') + cmdDmgHTML(pl) + `</div>`;
 }
 // An opponent's hand (card backs in a curve, hanging in from the top) and life total, like your own turned around
 function oppTopHTML(i) {
@@ -2262,7 +2262,7 @@ function oppTopHTML(i) {
   const cmds = pl.z.command.map(x => `<div class="ci cmdr" data-prev="${esc(x.card.id)}" title="${esc(pl.name)}'s commander, waiting in the command zone">${faceHTML(x.card, false)}</div>`).join('');
   return `<div class="oppHand" style="--ostep:${step.toFixed(1)}px" title="${esc(pl.name)} has ${n} card${n === 1 ? '' : 's'} in hand">${cmds}${backs}</div>` +
     `<div class="oppLife ${i === G.active ? 'turn' : ''} ${pl.life <= 5 ? 'low' : ''}" data-p="${i}"><span class="on">${esc(pl.name)}${pl.bot ? ' 🤖' : ''}</span><span class="lv" data-life="${i}" title="${esc(pl.name)}'s life total${i === G.active ? ' · their turn' : ''}">${pl.lost ? 'OUT' : pl.life}</span>` +
-    (pl.poison ? `<span class="mp" title="Poison counters">☠ ${pl.poison}</span>` : '') + cmdDmgHTML(pl) + `</div>`;
+    (pl.poison ? `<span class="mp" title="Poison counters">☠ ${pl.poison}</span>` : '') + extrasHTML(pl, i) + cmdDmgHTML(pl) + `</div>`;
 }
 function splitApply() {
   const f = splitFocus();
@@ -2557,7 +2557,7 @@ function hitPlayer(x, p, target, n, k) {
   else { tp.life -= n; log(`${x.card.name} deals ${n} combat damage to ${tp.name} (life → ${tp.life})`, 't'); }
   if (k.has('toxic')) { const tx = +((x.card.text || '').match(/toxic (\d+)/i) || [])[1] || 1; tp.poison += tx; log(`Toxic: ${tp.name} gets ${tx} poison (→ ${tp.poison})`); }
   if (k.has('lifelink')) { G.players[p].life += n; log(`Lifelink: ${G.players[p].name} gains ${n} (life → ${G.players[p].life})`); lifelinkFx(x.uid, p); }
-  if (G.rules) { fire(x, p, 'hit', { hitP: target }); watchHit(x, p, target, n); }
+  if (G.rules) { fire(x, p, 'hit', { hitP: target }); watchHit(x, p, target, n); srcDamagePlayer(p, target, n, x, true); if (G.monarch === target && target !== p) becomeMonarch(p, `${x.card.name} dealt combat damage to the monarch`); }
   if (x.cmdr) {
     tp.cmdDmg = tp.cmdDmg || {};
     tp.cmdDmg[x.card.name] = (tp.cmdDmg[x.card.name] || 0) + n;
@@ -3112,6 +3112,7 @@ function enterBattlefield(x) {
   if (f && !(fire(x, f.p, 'etb') + keywordEtb(x, f.p)) && /(?:^|\n)(?:[A-Z][a-z' ]+ — )?(?:when|as) [^.\n]{0,60}\benters\b/i.test(t) && !(x.chosen || x.chosenMode || x.chosenCol)) log(`Trigger check: ${x.card.name} has an "enters" ability`, 't');
   if (f && !x.tapped) fire(x, f.p, 'etbUp');
   if (f) watchEnter(x, f.p);
+  if (f) unwatchedNote(x, f.p);
 }
 /* Keywords that are really "when this enters" abilities. Their effect is only written in the reminder text
    on the card, so they are spelled out here from the rules:
@@ -3456,9 +3457,12 @@ function blockTriggers() {
 function watchSac(x, p) {
   if (!G.rules || x.faceDown) return;
   eachLine((y, q, line) => {
-    const m = line.match(/^whenever (you sacrifice|a player sacrifices|an opponent sacrifices) (an?|another) (.+?), (.+)$/i);
+    const ct = line.match(/^whenever you create or sacrifice a token, (.+)$/i);                 // Mirkwood Bats
+    if (ct) { if (q === p && x.token) trig(y, q, ct[1]); return; }
+    const m = line.match(/^whenever (you sacrifice|a player sacrifices|an opponent sacrifices) (an?|another|one or more) (.+?), (.+)$/i);
     if (!m || !whoFits(m[1], q, p) || (y.uid === x.uid && /^another$/i.test(m[2]))) return;
-    if (fitsPhrase(m[2], m[3], x, p, y, q)) trig(y, q, m[4], { hitP: p });
+    const many = /^one/i.test(m[2]), art = many ? 'a' : m[2];
+    if ((fitsPhrase(art, m[3], x, p, y, q) || many && fitsPhrase(art, oneOf(m[3]), x, p, y, q)) && !(many && several(y, 'omSac'))) trig(y, q, m[4], { hitP: p });
   });
 }
 // A land or creature was tapped for mana by hand: Wild Growth, Utopia Sprawl, Mana Flare, Nirkana Revenant… Returns the extra mana.
@@ -3493,6 +3497,8 @@ function watchGyLeave(x, p) {
 function watchLandPlay(p) { eachLine((y, q, line) => { const m = line.match(/^whenever (you play|an opponent plays|a player plays) a land, (.+)$/i); if (m && whoFits(m[1], q, p)) trig(y, q, m[2], { hitP: p }); }); }
 function watchTokens(p, made) {
   eachLine((y, q, line) => {
+    const ct = line.match(/^whenever you create or sacrifice a token, (.+)$/i);
+    if (ct) { if (q === p) made.forEach(() => trig(y, q, ct[1])); return; }
     const m = line.match(/^whenever you create (a token|a creature token|one or more tokens|one or more creature tokens), (.+)$/i);
     if (!m || q !== p) return;
     const k = /creature/i.test(m[1]) ? made.filter(t => isCreature(t)).length : made.length; if (!k) return;
@@ -3511,6 +3517,91 @@ function hostUpkeep() {
     if (!m || y.att == null) return;
     const h = findInst(y.att); if (h && h.zone === 'battlefield' && h.p === G.active) trig(y, q, m[1], { ent: h.x.uid, hitP: h.p });
   });
+}
+/* ---------- No trigger gets lost ----------
+   The game watches for many moments, but not every one that 30,000 cards can name. For the rest it says so when the
+   permanent arrives, and every triggered ability can be put on the stack from the card's right-click menu. */
+let TRIG_ALL = null;
+// Does the game itself notice the moment this ability waits for? (Every pattern it watches for, read from its own code.)
+function trigWatched(line) {
+  if (!TRIG_ALL) {
+    TRIG_ALL = [...Object.values(TRIG), CAST_RE];
+    const src = [...document.scripts].map(s => s.textContent).join('\n');
+    for (const m of src.matchAll(/\/(\^(?:whenever|when|at the|at end)(?:\\.|[^\/\\\n])*)\/i/g)) { if (/casts\?\\b|^\^whenever you cast$/.test(m[1])) continue; try { TRIG_ALL.push(new RegExp(m[1], 'i')); } catch (e) { } }
+  }
+  return TRIG_ALL.some(re => re.test(line));
+}
+const isTrigLine = l => /^(when|whenever|at the beginning|at end) /i.test(l);
+// The effect half of a triggered ability's line ("Whenever X, effect" -> "effect")
+function trigEffectOf(line) {
+  trigWatched(line);
+  for (const re of TRIG_ALL) { const m = line.match(re); if (m && m.length > 1 && m[m.length - 1]) return m[m.length - 1]; }
+  const i = line.indexOf(', '); return i < 0 ? line : line.slice(i + 2);
+}
+function unwatchedNote(x, p) {
+  for (const line of linesOf(x)) if (isTrigLine(line) && !trigWatched(line)) log(`Watch this one yourself — ${x.card.name} (${G.players[p].name}): ${oneLine(nameIt(line, x.card), 170)} · when it happens, right-click the card → "Trigger now"`, 't');
+}
+// Targets were chosen for a spell or ability of player p: "becomes the target of…" and "commit a crime" (targeting an
+// opponent, or anything an opponent controls or has in their graveyard: rule 700.13)
+function targetsChosen(p, tg, isSpell) {
+  if (!G.rules || !Array.isArray(tg)) return;
+  let crime = false;
+  const kindOK = w => /^a spell or ability$/i.test(w) || (isSpell ? /^a spell$/i.test(w) : /^an ability$/i.test(w));
+  for (const t of tg) {
+    if (!t) continue;
+    if (t.k === 'player') { if (t.p !== p) crime = true; continue; }
+    const f = t.uid != null ? findInst(t.uid) : null; if (!f) continue;
+    if (f.p !== p) crime = true;
+    if (f.zone !== 'battlefield' || f.x.faceDown) continue;
+    for (const line of linesOf(f.x)) { const m = line.match(TRIG.targeted); if (m && kindOK(m[1]) && !(m[2] && f.p === p)) trig(f.x, f.p, m[3], { hitP: p }); }
+    eachLine((y, q, line) => {
+      const m = line.match(/^whenever (an?|another) (.+?) becomes the target of (a spell or ability|a spell|an ability)( an opponent controls)?, (.+)$/i);
+      if (!m || /^(~|this )/i.test(m[2]) || !kindOK(m[3]) || (m[4] && q === p) || (y.uid === f.x.uid && /^another$/i.test(m[1]))) return;
+      if (fitsPhrase(m[1], m[2], f.x, f.p, y, q)) trig(y, q, m[5], { ent: f.x.uid, hitP: p });
+    });
+  }
+  if (crime) eachLine((y, q, line) => { const m = line.match(/^whenever (you commit|an opponent commits|a player commits) a crime, (.+)$/i); if (m && whoFits(m[1], q, p)) trig(y, q, m[2], { hitP: p }); });
+}
+// A library was searched: "Whenever an opponent searches their library, …"
+function watchSearch(p) {
+  if (!G.rules) return;
+  eachLine((y, q, line) => { const m = line.match(/^whenever (you search|an opponent searches|a player searches) (?:your|their) library, (.+)$/i); if (m && whoFits(m[1], q, p)) trig(y, q, m[2], { hitP: p }); });
+}
+// A source controlled by p dealt damage to a player: "Whenever a source you control deals noncombat damage to an opponent, …",
+// "Whenever a creature deals damage to you, …"
+function srcDamagePlayer(p, target, n, src, combat) {
+  if (!G.rules || !(n > 0)) return;
+  const sub = e => e.replace(/\bthat (much|many)\b/gi, String(n));
+  eachLine((y, q, line) => {
+    let m = line.match(/^whenever a source you control( other than (?:~|this [a-z]+))? deals (noncombat )?damage to (an opponent|another player|a player), (.+)$/i);
+    if (m) { if (q !== p || (m[2] && combat) || (target === q && !/^a player$/i.test(m[3])) || (m[1] && src && src.uid === y.uid)) return; trig(y, q, sub(m[4]), { hitP: target }); return; }
+    m = line.match(/^whenever (an?|another) (.+?) deals damage to you, (.+)$/i);
+    if (m && target === q && src && src.uid != null && !/^(~|this )/i.test(m[2])) { const f = findInst(src.uid); if (f && f.zone === 'battlefield' && fitsPhrase(m[1], m[2], f.x, f.p, y, q)) trig(y, q, sub(m[3]), { ent: src.uid, hitP: p }); }
+  });
+}
+// The monarch (rule 724): draws a card at the beginning of their end step; a creature that deals combat damage to the
+// monarch makes its controller the monarch.
+function becomeMonarch(p, why) {
+  if (G.monarch === p) return;
+  G.monarch = p; log(`${G.players[p].name} becomes the monarch${why ? ' (' + why + ')' : ''}: they draw a card at the beginning of their end step`, 't');
+  eachLine((y, q, line) => { const m = line.match(/^whenever (you become|an opponent becomes|a player becomes) the monarch, (.+)$/i); if (m && whoFits(m[1], q, p)) trig(y, q, m[2], { hitP: p }); });
+}
+// The Ring tempts you (rule 701.52): one more of the Ring's abilities, and you choose a creature as your Ring-bearer.
+const RING_TEXT = ['Your Ring-bearer is legendary and can\'t be blocked by creatures with greater power.', 'Whenever your Ring-bearer attacks, draw a card, then discard a card.', 'Whenever your Ring-bearer becomes blocked by a creature, that creature\'s controller sacrifices it at end of combat.', 'Whenever your Ring-bearer deals combat damage to a player, each opponent loses 3 life.'];
+function ringTempts(p, why) {
+  const pl = G.players[p]; pl.ring = Math.min(4, (pl.ring || 0) + 1);
+  const cr = pl.z.battlefield.filter(x => isCreature(x) && !x.faceDown);
+  for (const x of pl.z.battlefield) delete x.ringBearer;
+  const best = cr.slice().sort((a, b) => pt(b, p)[0] - pt(a, p)[0])[0];
+  if (best) best.ringBearer = true;
+  log(`The Ring tempts ${pl.name}${why ? ' (' + why + ')' : ''}: the Ring now has ${pl.ring} of its 4 abilities. ${best ? best.card.name + ' is the Ring-bearer (change it by hand if you want another).' : 'No creature to bear it.'} Newest ability, played by hand: ${RING_TEXT[pl.ring - 1]}`, 't');
+  eachLine((y, q, line) => { const m = line.match(/^whenever the ring tempts you, (.+)$/i); if (m && q === p) trig(y, q, m[1], best ? { ent: best.uid } : {}); });
+}
+// Small markers next to a life total: monarch, energy, experience, the Ring
+function extrasHTML(pl, i) {
+  return (G.monarch === i ? '<span class="mp" title="The monarch: draws a card at the beginning of their end step">👑</span>' : '') +
+    (pl.energy ? `<span class="mp" title="Energy counters">⚡ ${pl.energy}</span>` : '') + (pl.exp ? `<span class="mp" title="Experience counters">✦ ${pl.exp}</span>` : '') +
+    (pl.ring ? `<span class="mp" title="The Ring has tempted this player ${pl.ring} time${pl.ring === 1 ? '' : 's'}">💍 ${pl.ring}</span>` : '');
 }
 function keywordEtb(x, p) {
   let n = 0;
@@ -3540,7 +3631,12 @@ function trigLines(card) {
     const out = [];
     for (const l of lines) { if (/^•/.test(l) && out.length && !/^choose\b/i.test(out[out.length - 1]) && /\bchoose (one|two|three|one or both|one or more|any number)\b/i.test(out[out.length - 1])) out[out.length - 1] += ' ' + l; else out.push(l); }
     // Two triggers sharing one effect ("When this enters and whenever you cast a spell with mana value 5 or greater, draw a card") are read as two abilities.
-    return out.flatMap(l => { const m = l.match(/^(When(?:ever)? [^,]+?) and (when(?:ever)? [^,]+|at the beginning of [^,]+), (.+)$/i); return m ? [m[1] + ', ' + m[3], m[2][0].toUpperCase() + m[2].slice(1) + ', ' + m[3]] : [l]; });
+    // "Whenever your commander enters or attacks" = "Whenever a commander you control enters" + "…attacks"; "Whenever this attacks or
+    // becomes the target of a spell" likewise: one subject, two moments, read as two abilities.
+    const VERB = 'enters|attacks|blocks|dies|leaves the battlefield|becomes blocked|becomes tapped|deals combat damage to a player|deals combat damage to an opponent|becomes the target of a spell or ability|becomes the target of a spell|is put into a graveyard from the battlefield';
+    const twoVerbs = new RegExp(`^(When(?:ever)? .+?) (${VERB}) or (${VERB}), (.+)$`, 'i');
+    const pre = out.map(l => l.replace(/^(When(?:ever)?) your commander /i, '$1 a commander you control ')).flatMap(l => { const m = l.match(twoVerbs); return m && !/ or another /i.test(m[1]) ? [`${m[1]} ${m[2]}, ${m[4]}`, `${m[1]} ${m[3]}, ${m[4]}`] : [l]; });
+    return pre.flatMap(l => { const m = l.match(/^(When(?:ever)? [^,]+?) and (when(?:ever)? [^,]+|at the beginning of [^,]+), (.+)$/i); return m? [m[1] + ', ' + m[3], m[2][0].toUpperCase() + m[2].slice(1) + ', ' + m[3]] : [l]; });
   });
 }
 const SELF = '(?:~|it|this (?!turn\\b|way\\b|ability\\b)[a-z]+)';
@@ -3562,13 +3658,15 @@ const TRIG = {
   tapped: new RegExp(`^whenever ${SELF} becomes tapped, (.+)$`, 'i'),
   untapped: new RegExp(`^whenever ${SELF} becomes untapped, (.+)$`, 'i'),
   castSelf: /^when you cast (?:this spell|~), (.+)$/i,
+  targeted: new RegExp(`^whenever ${SELF} becomes the target of (a spell or ability|a spell|an ability)( an opponent controls)?, (.+)$`, 'i'),
+  level: /^when this class becomes level (\d), (.+)$/i,
   cycleSelf: /^when you cycle (?:this card|~), (.+)$/i,
   upkeepMine: /^at the beginning of your upkeep, (.+)$/i, upkeepAny: /^at the beginning of each (?:player's |opponent's |other player's )?upkeep, (.+)$/i,
   endMine: /^at the beginning of your end step, (.+)$/i, endAny: /^at the beginning of (?:each (?:player's |opponent's |other player's )?|the )end step, (.+)$/i,
   combatMine: /^at the beginning of combat on your turn, (.+)$/i, combatAny: /^at the beginning of each combat, (.+)$/i,
   drawMine: /^at the beginning of your draw step, (.+)$/i, drawAny: /^at the beginning of each (?:player's |opponent's |other player's )?draw step, (.+)$/i,
-  mainMine: /^at the beginning of your (?:first|precombat) main phase, (.+)$/i, mainAny: /^at the beginning of each (?:player's |opponent's )?(?:first|precombat) main phase, (.+)$/i,
-  main2Mine: /^at the beginning of (?:each of )?your (?:second|postcombat) main phases?, (.+)$/i, main2Any: /^at the beginning of each (?:player's |opponent's )?(?:second|postcombat) main phase, (.+)$/i,
+  mainMine: /^at the beginning of (?:your (?:first|precombat) main phase|each of your main phases), (.+)$/i, mainAny: /^at the beginning of each (?:player's |opponent's )?(?:first|precombat) main phase, (.+)$/i,
+  main2Mine: /^at the beginning of (?:(?:each of )?your (?:second|postcombat) main phases?|each of your main phases), (.+)$/i, main2Any: /^at the beginning of each (?:player's |opponent's )?(?:second|postcombat) main phase, (.+)$/i,
 };
 const CAST_RE = /^whenever (an opponent|you|a player) casts? ((?:their|your) first |an? )?(.*?) ?spell( with (?:mana value|power|toughness) \d+ or (?:greater|less)| from anywhere other than your hand| from your hand| during (?:your|their own|an opponent's|each opponent's) turn| each turn)*, (.+)$/i;
 // Turns a simple effect into steps, or null when it is more than the engine understands
@@ -3581,7 +3679,7 @@ function fire(y, q, kind, ctx) {
   return n;
 }
 function stepTriggers(mine, anyones) {
-  G.players.forEach((pl, q) => pl.z.battlefield.slice().forEach(y => { if (q === G.active) fire(y, q, mine); fire(y, q, anyones); }));
+  G.players.forEach((pl, q) => pl.z.battlefield.slice().forEach(y => { if (q === G.active) fire(y, q, mine, { hitP: G.active }); fire(y, q, anyones, { hitP: G.active }); }));      // "that player" = whose step it is
   if (mine === 'upkeepMine') hostUpkeep();
 }
 const typeIs = (type, w) => new RegExp('\\b' + w + '\\b', 'i').test(type);
@@ -3615,6 +3713,7 @@ async function castTriggers(uid, p, fromZone) {
     if (pro.length) log(`Prowess: ${pro.map(y => y.card.name).join(', ')} get +1/+1 until end of turn`, 't');
   }
   const todo = [];
+  targetsChosen(p, f.x.tg, true);
   if (!/\b(Instant|Sorcery)\b/.test(type)) for (const line of trigLines(f.x.card)) { const m = line.match(TRIG.castSelf); if (m) pushAbility(f.x, p, m[1], { ctx: { caster: p }, kind: 'trig' }); }      // "When you cast this spell, …"
   const castQual = (head, q) => {                              // "…spell with mana value 5 or greater", "…during your turn", "…from anywhere other than your hand"
     let m = head.match(/ with (mana value|power|toughness) (\d+) or (greater|less)/i);
@@ -4494,6 +4593,19 @@ function searchFilter(what) {
   if (list.length > 1 && list.every(s => /^(forest|plains|island|swamp|mountain|creature|artifact|enchantment|instant|sorcery|planeswalker|land)$/.test(s))) return new RegExp('\\b(' + list.join('|') + ')\\b', 'i');
   return null;
 }
+// "a creature card", "a land card", "a permanent card", "an Elf card", "a Dragon creature card" from among cards looked at.
+// Returns a test for one card, or null when the words are not understood.
+function digFilter(what) {
+  const w = String(what).trim(), lw = w.toLowerCase(), front = c => (c.type || '').split(' // ')[0];
+  const re = searchFilter(lw); if (re && lw) return c => re.test(front(c));
+  if (lw === 'permanent') return c => !/\b(Instant|Sorcery)\b/.test(front(c));
+  if (lw === 'nonland') return c => !/\bLand\b/.test(front(c));
+  if (lw === 'noncreature') return c => !/\bCreature\b/.test(front(c));
+  if (lw === 'instant or sorcery' || lw === 'instant, sorcery') return c => /\b(Instant|Sorcery)\b/.test(front(c));
+  const m = w.match(/^(legendary )?([A-Z][a-z]+)?( ?creature| ?permanent)?$/);
+  if (m && (m[1] || m[2] || m[3])) return c => { const t = front(c); return (!m[1] || /\bLegendary\b/.test(t)) && (!m[2] || new RegExp('\\b' + m[2] + '\\b').test(t)) && (!/creature/.test(m[3] || '') || /\bCreature\b/.test(t)) && !(/permanent/.test(m[3] || '') && /\b(Instant|Sorcery)\b/.test(t)); };
+  return null;
+}
 // "the number of creatures you control", "spells you've cast this turn", "instant and sorcery cards in your graveyard"…
 // Returns null when the phrase is not understood. dry = only say whether it is understood (no game needed).
 function countPhrase(raw, p, src, dry) {
@@ -4686,11 +4798,25 @@ function parseSentence(s, T) {
   }
   if ((m = s.match(/^that creature also (gains? .+)$/i))) return parseSentence(`that creature ${m[1]}`, T);
   if ((m = s.match(/^goad (.+)$/i)) && (mass(m[1]) || refOK(m[1]))) return one({ op: 'goad', ...subj(m[1]) });
+  // more effects that triggers often have (from the all-cards audit)
+  if ((m = s.match(new RegExp(`^${WHO}draws? an additional card$`, 'i')))) return one({ op: 'draw', n: 'a', who: who(m[1]) });
+  if ((m = s.match(/^return (an?|another) (.+? you control) to its owner's hand$/i))) { const sp = parseSpec(m[2]); if (!sp.loose && !sp.bad) return one({ op: 'bounceOwn', spec: sp, other: /^another$/i.test(m[1]), what: m[2].replace(/ you control$/i, '') }); }
+  if (/^you become the monarch$/i.test(s)) return one({ op: 'monarch' });
+  if ((m = s.match(/^you get ((?:\{E\})+)$/i))) return one({ op: 'energy', n: String(m[1].length / 3) });
+  if (/^you get an experience counter$/i.test(s)) return one({ op: 'exp' });
+  if (/^the ring tempts you$/i.test(s)) return one({ op: 'ring' });
+  if ((m = s.match(/^level (\d)$/i))) return one({ op: 'level', n: m[1] });
+  if ((m = s.match(/^roll a d(\d+)$/i))) return one({ op: 'roll', n: m[1] });
+  if (/^you win the game$/i.test(s)) return one({ op: 'win' });
+  if ((m = s.match(/^exile (target player's|target opponent's|your) graveyard$/i))) return one({ op: 'exileGyOf', who: who(/^your/i.test(m[1]) ? 'you' : m[1].replace(/'s$/, '')) });
+  if ((m = s.match(/^(?:it|that token|that creature|they|those tokens) gains? (haste|flying|trample|vigilance|lifelink|menace|deathtouch|first strike|double strike|indestructible|reach)$/i))) return one({ op: 'kwIt', kw: m[1].toLowerCase() });
+  if (/^sacrifice (it|that creature|that token)$/i.test(s)) return one({ op: 'sacIt' });
   if (/^investigate$/i.test(s)) return one({ op: 'token', n: 'a', tapped: false, named: 'clue', who: { w: 'you' } });
   if ((m = s.match(new RegExp(`^sacrifice ${NW} (creature|artifact|enchantment|land|permanent|token)s?$`, 'i')))) return one({ op: 'edict', n: m[1], spec: parseSpec(m[2]), what: m[2], who: { w: 'you' } });
   if ((m = s.match(/^exile target card from a graveyard$/i))) return one({ op: 'gyExile' });
   if ((m = s.match(/^double (target .+?)'s power until end of turn$/i)) && refOK(m[1])) return one({ op: 'dblPow', ...ref(m[1]) });
   if ((m = s.match(/^§dig:(\w+)$/))) return one({ op: 'dig', n: m[1] });
+  if ((m = s.match(/^§digf:(\w+):(hand|bft|bf):(.+)$/))) return one({ op: 'digf', n: m[1], dest: m[2], what: decodeURIComponent(m[3]) });
   if ((m = s.match(/^§revealuntil:(\w+):(\w+)$/))) return one({ op: 'revealUntil', type: m[1], dest: m[2] });
   if ((m = s.match(/^create a token that's a copy of (target .+)$/i)) && refOK(m[1])) return one({ op: 'copytok', ...ref(m[1]) });
   if (/^(after this (main )?phase, )?there is an additional combat phase( followed by an additional main phase)?( after this (main )?phase)?$/i.test(s)) return one({ op: 'extraCombat' });
@@ -4760,6 +4886,9 @@ function effectProgram(text) {
       .replace(/defending player reveals the top card of their library\. if it's a land card, that player puts it into their hand\.?/ig, '§guide.')
       .replace(/look at the top card of your library\. if it's an? (\w+) creature card, you may reveal it and put it into your hand\.?/ig, '§looktop:$1')
       .replace(/look at the top (two|three|four|five|six|seven) cards of your library\. put one of them into your hand and the rest on the bottom of your library in (?:any|a random) order\.?/ig, '§dig:$1')
+      // "Look at the top five cards of your library. You may reveal a creature card from among them and put it into your hand. Put the rest on the bottom…"
+      .replace(/look at the top (two|three|four|five|six|seven|eight|nine|ten|x) cards of your library\. you may (?:reveal an? ([^.]+?) card from among them and put it (into your hand|onto the battlefield(?: tapped)?)|put an? ([^.]+?) card from among them (into your hand|onto the battlefield(?: tapped)?))\. put the rest on the bottom(?: of your library)? in (?:any|a random) order\.?/ig,
+        (s, n, w1, d1, w2, d2) => { const w = (w1 || w2).trim(), d = (d1 || d2).toLowerCase(); return digFilter(w) ? `§digf:${n}:${/hand/.test(d) ? 'hand' : /tapped/.test(d) ? 'bft' : 'bf'}:${encodeURIComponent(w)}.` : s; })
       .replace(/reveal cards from the top of your library until you reveal an? (\w+) card\. put that card (into your hand|onto the battlefield) and the rest on the bottom of your library in (?:any|a random) order\.?/ig, (s, t, d) => `§revealuntil:${t}:${/hand/i.test(d) ? 'hand' : 'bf'}`);
     for (const line of whole.split('\n')) {
       const sents = line.split(/(?<=\.)\s+/).map(s => s.trim()).filter(Boolean);
@@ -4841,6 +4970,7 @@ async function chooseDiscard(i, n, random, name) {
 }
 async function doSearch(p, s, name) {
   const pl = G.players[p], lib = pl.z.library, human = !pl.bot && canControl(p);
+  watchSearch(p);
   if (!pl.bot && !human) return log(`${name}: ${pl.name} searches their library, by hand`, 't');
   const got = [];
   for (let k = 0; k < s.max; k++) {
@@ -5112,6 +5242,19 @@ async function runProgram(prog, c) {
         moveInst(x.uid, c.p, 'hand'); toBottom(look.filter(o => o !== x));
         say(`${pl.name} looks at the top ${look.length} cards: one into their hand, ${look.length - 1} on the bottom`);
       } break;
+      case 'digf': {                                           // look at the top N, you may take one card of a kind, the rest go to the bottom
+        const look = pl.z.library.slice(0, n); if (!look.length) break;
+        if (!human && !pl.bot) { say(`${pl.name} looks at the top ${look.length} cards, by hand`); break; }
+        const fit = digFilter(s.what), opts = look.filter(o => fit(o.card));
+        let x = opts.slice().sort((a, b) => cmcOf(b) - cmcOf(a))[0] || null;
+        if (human) {
+          const i = await pickOption(`${c.name}: top ${look.length} card${look.length === 1 ? '' : 's'} — ${look.map(o => esc(o.card.name)).join(', ')}. Take which ${esc(s.what)} card?`, [...opts.map(o => `<span data-prev="${esc(o.card.id)}">${esc(o.card.name)}</span> <span class="dim">${esc(o.card.mana || '')}</span>`), '<span class="dim">None</span>']);
+          x = i == null || i >= opts.length ? null : opts[i];
+        }
+        if (x) { moveInst(x.uid, c.p, s.dest === 'hand' ? 'hand' : 'battlefield'); if (s.dest === 'bft') x.tapped = true; }
+        toBottom(look.filter(o => o !== x));
+        say(`${pl.name} looks at the top ${look.length} cards: ${x ? `${x.card.name} ${s.dest === 'hand' ? 'into their hand' : 'onto the battlefield'}` : 'takes none'}, the rest on the bottom`);
+      } break;
       case 'revealUntil': {
         const seen = []; let hit = null;
         for (const x of pl.z.library) { seen.push(x); if (typeIs((x.card.type || '').split(' // ')[0], s.type)) { hit = x; break; } }
@@ -5216,6 +5359,7 @@ async function runProgram(prog, c) {
           if (k.has('infect')) tp.poison += n; else tp.life -= n;
           say(`deals ${n} damage to ${tp.name} (${k.has('infect') ? 'poison → ' + tp.poison : 'life → ' + tp.life})`);
           if (k.has('lifelink')) { pl.life += n; if (c.src) lifelinkFx(c.src.uid, c.p); }
+          srcDamagePlayer(c.p, i, n, c.src, false);
         };
         const hitC = f => {
           const x = f.x, prot = c.src && !x.faceDown ? protectedFrom(x, f.p, c.src) : '';
@@ -5290,6 +5434,36 @@ async function runProgram(prog, c) {
         }
         for (const i of seats(s.who)) { const made = makeTok(i, card, n, s.tapped); if (made.length) last = { k: "perm", uid: made[made.length - 1].uid, p: i, pw: [0, 0] };      // "it" now means the new token
           say(`${G.players[i].name} creates ${n} ${s.named ? card.name : s.pt + ' ' + card.name} token${n > 1 ? 's' : ''}`); }
+      } break;
+      case 'bounceOwn': {                                      // Selesnya Sanctuary: "return a land you control to its owner's hand"
+        const opts = pl.z.battlefield.filter(x => specMatch(s.spec, x, c.p, c.p, s.other && c.src ? c.src.uid : -1));
+        if (!opts.length) { say(`${pl.name} has no ${s.what} to return`); break; }
+        let x = opts.slice().sort((a, b) => (b.tapped ? 1 : 0) - (a.tapped ? 1 : 0) || value(a) - value(b))[0];
+        if (human && opts.length > 1) { const j = await pickOption(`${c.name}: return which ${s.what} to your hand?`, opts.map(o => `<span data-prev="${esc(o.card.id)}">${esc(o.card.name)}${o.tapped ? ' <span class="dim">(tapped)</span>' : ''}</span>`)); if (j != null) x = opts[j]; }
+        say(`${pl.name} returns ${x.card.name} to its owner's hand`); moveInst(x.uid, x.owner, away(x) || 'hand');
+      } break;
+      case 'monarch': becomeMonarch(c.p, c.name); break;
+      case 'energy': pl.energy = (pl.energy || 0) + n; say(`${pl.name} gets ${n} energy (→ ${pl.energy})`); break;
+      case 'exp': pl.exp = (pl.exp || 0) + 1; say(`${pl.name} gets an experience counter (→ ${pl.exp})`); break;
+      case 'ring': ringTempts(c.p, c.name); break;
+      case 'level': {                                          // Class cards: levels are gained one at a time
+        const f = selfF(); if (!f) break; const lv = f.x.level || 1;
+        if (n !== lv + 1) { say(`${f.x.card.name} is level ${lv}: it can only become level ${lv + 1} next`); break; }
+        f.x.level = n; say(`${f.x.card.name} becomes level ${n}`);
+        for (const line of linesOf(f.x)) { const lm = line.match(TRIG.level); if (lm && +lm[1] === n) trig(f.x, f.p, lm[2]); }
+      } break;
+      case 'roll': { const r = 1 + Math.floor(Math.random() * n); say(`${pl.name} rolls a d${n}: ${r}`); } break;
+      case 'win': say(`${pl.name} wins the game`); opponentsOf(c.p).forEach(i => { const q = G.players[i]; if (!q.lost) { q.lost = true; log(`${q.name} loses the game`, 't'); leaveGame(i); } }); break;
+      case 'exileGyOf': for (const i of seats(s.who)) { const q = G.players[i], k = q.z.graveyard.length; q.z.graveyard.slice().forEach(x => moveInst(x.uid, i, 'exile')); say(`exiles ${q.name}'s graveyard (${k} card${k === 1 ? '' : 's'})`); } break;
+      case 'kwIt': {                                           // "It gains haste." after making a token or naming a creature
+        const f = last && last.k === 'perm' ? findInst(last.uid) : null;
+        if (!f || f.zone !== 'battlefield') { manual++; say(`do this part by hand: it gains ${s.kw}`); break; }
+        f.x.kwT = [...new Set([...(f.x.kwT || []), s.kw])]; if (s.kw === 'haste') delete f.x.sick; say(`${f.x.card.name} gains ${s.kw}`);
+      } break;
+      case 'sacIt': {
+        const f = last && last.k === 'perm' ? findInst(last.uid) : manual ? null : selfF();
+        if (!f || f.zone !== 'battlefield') { if (manual) { manual++; say('do this part by hand: sacrifice it'); } break; }
+        say(`${G.players[f.p].name} sacrifices ${f.x.card.name}`); watchSac(f.x, f.p); moveInst(f.x.uid, f.x.owner, away(f.x) || 'graveyard');
       } break;
       case 'search': await doSearch(c.p, s, c.name); break;
       case 'scry': await doScry(c.p, n, s.kind, c.name); break;
@@ -5409,6 +5583,7 @@ async function resolveAbility(f) {
     let tg = a.tg;
     if (!tg) {
       tg = prog.T.length ? await chooseTargets(prog, q, src || f.x, name) : [];
+      if (tg && tg.length) targetsChosen(q, tg, false);
       if (tg === null) { log(`${name} (${owner}): no target was chosen${prog.T.every(sp => !candidates(sp, q, src || f.x).length) ? ' because there is no legal one' : ''}, so it does nothing`, 't'); skip = true; }
     } else if (prog.T.length && tg.some(Boolean) && prog.T.every((sp, i) => !tg[i] || !tgAlive(tg[i], sp, q, src || f.x))) { log(`${name}: its targets are gone, so it does nothing (rule 608.2b)`, 't'); skip = true; }
     if (!skip) await runProgram(prog, { p: q, src, srcUid: a.src, name, x: a.x || 0, tg, it: a.ctx ? a.ctx.ent : null, hitP: a.ctx ? a.ctx.hitP : null });
@@ -5757,6 +5932,7 @@ async function activate(f0, ab) {
   log(`${pl.name} activates ${c.name}: ${nameIt(ab.label, c)}${tg.some(Boolean) ? ', targeting ' + tg.filter(Boolean).map(tgName).join(' and ') : ''}${paid ? ` (paid with ${paid})` : ''}`, 't');
   if (ab.kind === 'cycling') { const cx = findInst(uid); moveInst(uid, p, 'graveyard'); pushAbility(x0, p, ab.effect, { kind: 'act', tg, x: xv }); if (cx && G.rules) watchCycle(cx.x, p); }
   else pushAbility(x0, p, ab.effect, { kind: 'act', tg, x: xv });
+  targetsChosen(p, tg, false);
   if (co.sac) { watchSac(x0, p); moveInst(uid, x0.owner, x0.cmdr ? 'command' : 'graveyard'); }
   render();
   return true;
@@ -5771,6 +5947,8 @@ function ctxExtra(items, f) {
   if (zone === 'graveyard' && flashbackCost(c)) add.push([`Cast with flashback ${flashbackCost(c)}`, 'x:fb']);
   if (zone === 'graveyard' && /\bLand\b/.test(type) && G.rules && gyLands(p)) add.push(['▶ Play this land from your graveyard', 'x:play']);
   if (zone === 'exile' && G.rules && mayPlay(x, p)) add.push([`▶ Play this (allowed ${x.mp.next ? 'until the end of your next turn' : 'this turn'})`, 'x:play']);
+  // every triggered ability can be put on the stack by hand, for the moments the game does not notice itself
+  if (zone === 'battlefield' && G.rules) linesOf(x).forEach((l, i) => { if (isTrigLine(l)) add.push([`⏎ Trigger now${trigWatched(l) ? '' : ' (the game can\'t see this one)'}: ${oneLine(nameIt(l, c), 64)}`, 'x:tr:' + i]); });
   if (add.length) items.push(['-'], ...add);
 }
 async function ctxExtraAct(a, f) {
@@ -5778,6 +5956,7 @@ async function ctxExtraAct(a, f) {
   if (a.startsWith('x:ab:')) return activate(f, abilitiesOf(c)[+a.slice(5)]);
   if (a === 'x:fb') return playCard(f, { alt: flashbackCost(c), fb: true });
   if (a === 'x:play') return playCard(f);
+  if (a.startsWith('x:tr:')) { const l = linesOf(f.x)[+a.slice(5)]; if (l) { log(`${G.players[f.p].name} says ${c.name} triggers`, 't'); await runTrigger(f.x, f.p, trigEffectOf(l)); } return; }
   if (a === 'x:alt') {
     const v = await askText(`${c.name}: cast it for what cost instead? (for cost reductions, evoke, overload and the like). Use {2}{R} or 2R.`, c.mana || '');
     if (v === null) return;
@@ -5851,6 +6030,7 @@ function nextPhase() {
   else if (cur === 'main2') {
     G.phase = 'end'; log('End step', 't');
     stepTriggers('endMine', 'endAny');
+    if (G.monarch === G.active && !G.players[G.active].lost) { log(`${G.players[G.active].name} is the monarch and draws a card`, 't'); draw(G.active, 1); }
   } else return endTurn();
   render();
 }
