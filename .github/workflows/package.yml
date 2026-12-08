@@ -49,8 +49,11 @@ jobs:
       - name: Push the image to ghcr.io
         run: |
           IMAGE=ghcr.io/$(echo "${{ github.repository }}" | tr '[:upper:]' '[:lower:]' | sed 's/-*$//')
-          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
-          for TAG in "${{ github.ref_name }}" "${{ github.sha }}"; do docker tag arcane-table "$IMAGE:$TAG"; docker push "$IMAGE:$TAG"; done
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin || { echo "::error::could not sign in to ghcr.io"; exit 1; }
+          for TAG in "${{ github.ref_name }}" "${{ github.sha }}"; do
+            docker tag arcane-table "$IMAGE:$TAG"
+            docker push "$IMAGE:$TAG" > push.log 2>&1 || { echo "::error::pushing $IMAGE:$TAG failed: $(tail -3 push.log | tr '\n' ' ' | cut -c1-300)"; exit 1; }
+          done
           echo "Image: $IMAGE:${{ github.ref_name }}" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Make the Windows zip

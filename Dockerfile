@@ -4,6 +4,10 @@
 # See HOSTING.txt for putting it on the internet (AWS).
 FROM mcr.microsoft.com/powershell:latest
 
+# Ties the image to its GitHub repository, so the repository's own build may publish it there
+LABEL org.opencontainers.image.source="https://github.com/JackVonn/Arcane-Table-"
+LABEL org.opencontainers.image.description="Arcane Table: the game pages and the room server"
+
 WORKDIR /app
 COPY server.ps1 arcane-table.html card-finder.html magic-rules.html ./
 COPY battlefields ./battlefields
