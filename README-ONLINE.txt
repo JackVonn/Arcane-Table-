@@ -256,6 +256,26 @@ Moments the game notices since this check:
 To run the check again: in the tests folder, "bash trig-audit.sh". The
 first run downloads the card list from Scryfall (about 25 MB).
 
+EVERY CARD, REALLY PLAYED (THE BRUTE-FORCE TEST)
+"bash brute.sh" in the tests folder plays each of those cards in a small
+game of its own: it is cast (or played, if a land) and resolved, taken
+through every step of a turn, its mana and other abilities are used, things
+happen around it (cards drawn and discarded, life gained and lost, another
+spell, a land, a token, creatures dying, a sacrifice), it attacks, it
+blocks, two turns go by, it leaves the battlefield, and the table is drawn.
+The test lists every card that causes an error, never finishes, or leaves
+the game with a broken number. It takes a few minutes.
+- Last run: 32,652 cards, no errors, nothing stuck, no broken numbers.
+  About 175 instants and sorceries were not cast because the test table had
+  nothing they could target.
+- This shows that no card breaks the game. It does not show that each card
+  does what its text says: for that see the numbers above.
+- "bash brute.sh 0 500" does only cards 0-499. To look at a few cards
+  closely, with their text and the game log:
+  ONLY="Talon%20of%20Pain|Blood%20Artist" bash brute.sh 0 1
+  then read brute-res.txt in the temp folder (arcane-table-tests).
+
+
 THE TABLE
 - The table is split in two: your own board is always the whole bottom, and
   your opponents share the top. It looks the same whether you have one
