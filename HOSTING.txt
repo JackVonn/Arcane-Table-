@@ -1,0 +1,76 @@
+ARCANE TABLE - HOSTING IT ON THE INTERNET (FOR FRIENDS FAR AWAY)
+
+HOW PLAYING OVER THE INTERNET WORKS
+The game is a web page. Online rooms live on one small server; everyone who
+opens the page FROM THAT SERVER can make and join rooms on it. So only one
+server is needed for the whole group, and your friends need nothing
+installed: you send them a link and they open it in a browser. (If they
+also have the game folder, that is only for playing on their own.)
+
+There are three ways to get that one server. Pick one.
+
+1. THE QUICK WAY, NO ACCOUNT: THE INVITE LINK
+   Start the game on your PC, create a room, press "Get an invite link" and
+   send the link. It works anywhere in the world, but only while your PC and
+   the black window stay on, and the link changes every time.
+   (See README-ONLINE.txt, "THE INVITE LINK".)
+
+2. ALWAYS ON, WITH AWS: THE DOCKER IMAGE   <- the "asset in a repository"
+   Every time this branch is pushed to GitHub, GitHub builds the game and its
+   server into one Docker image, starts it, checks that pages load and that a
+   room can be made, written and read, and then stores it here:
+
+       ghcr.io/jackvonn/arcane-table:christian-version
+
+   (GitHub repository page > "Packages" on the right. The first time, open
+   the package > Package settings > Change visibility > Public, so AWS can
+   fetch it without a password.)
+
+   Easiest AWS service for this: Lightsail containers. It gives a permanent
+   https address, which voice chat needs.
+     a. Sign in at https://lightsail.aws.amazon.com > Containers >
+        "Create container service".
+     b. Pick a region near your group. Power: Nano. Scale: 1.
+     c. "Set up your first deployment" > "Specify a custom deployment":
+          Container name : arcane
+          Image          : ghcr.io/jackvonn/arcane-table:christian-version
+          Open ports     : 8787  HTTP
+        Public endpoint  : arcane, port 8787, health check path /info
+     d. Create. After a few minutes the page shows a public domain like
+        https://arcane.xxxxxxxx.us-east-1.cs.amazonlightsail.com
+        Open it, create a room, and send your friends the room link.
+   To update later: push to GitHub, wait for the green tick on the Actions
+   tab, then in Lightsail press "Modify your deployment" > "Save and deploy".
+
+   The other AWS way is a small EC2 machine with Docker on it:
+       docker run -d --restart unless-stopped -p 80:8787 \
+         ghcr.io/jackvonn/arcane-table:christian-version
+   and open port 80 in its security group. That gives http, not https, so
+   voice chat will not work there without more set-up.
+
+   If Mike wants the image in AWS's own registry (ECR) instead of GitHub's,
+   it is the same image: pull it, tag it with the ECR address, push it.
+
+3. THE ZIP FOR FRIENDS WHO WANT THEIR OWN COPY
+   The same GitHub run keeps "arcane-table-windows.zip" (Actions tab > latest
+   run > Artifacts). Pushing a tag such as v1.0 also puts that zip on the
+   repository's Releases page, where anyone can download it:
+       git tag v1.0
+       git push origin v1.0
+
+GOOD TO KNOW BEFORE YOU PUT IT ONLINE
+- AWS costs money. Check the price shown when you create the service, and
+  delete the service when you stop using it.
+- There is no password on the site. Anyone who learns the address can open
+  the game and make rooms. A room can only be joined with its 6-letter
+  code. Share the address only with your group.
+- Decks, profiles and custom cards stay in each player's own browser. They
+  are not on the server, so everyone builds or imports their decks once on
+  the new address (Decks tab > Export on the old one, Import on the new).
+- Rooms are kept on the server's disk. A new deployment starts with no
+  rooms: finish your game before you update.
+- The server handles one request at a time. That is plenty for a few
+  tables of friends; it is not built for hundreds of players.
+- Not tried by the author of this file: the AWS steps themselves. The
+  image is built and checked automatically on GitHub, but nobody has yet
+  clicked through Lightsail with it.

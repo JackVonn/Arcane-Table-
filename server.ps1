@@ -5,17 +5,21 @@
 #  - Hosts online rooms (/room/...) so friends can join from a link
 #  - -Internet: also opens a public link through a Cloudflare quick tunnel (needs cloudflared.exe)
 # No install needed: runs on the PowerShell that ships with Windows.
+# It also runs on Linux with PowerShell 7 (pwsh), which is how the Docker image for cloud hosting
+# starts it (see HOSTING.txt). There the port can be given with the PORT environment variable.
 
 param([int]$Port = 8787, [string]$Open = '', [switch]$Internet)
+if ($env:PORT -match '^\d+$' -and -not $PSBoundParameters.ContainsKey('Port')) { $Port = [int]$env:PORT }
 
 $ErrorActionPreference = 'Stop'
-[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-Add-Type -AssemblyName System.Net.Http
+try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 } catch {}
+try { Add-Type -AssemblyName System.Net.Http } catch {}
 
 $Root     = $PSScriptRoot
-$ImgCache = Join-Path $Root 'cache\img'
-$ApiCache = Join-Path $Root 'cache\api'
-$RoomDir  = Join-Path $Root 'cache\rooms'
+$CacheDir = Join-Path $Root 'cache'
+$ImgCache = Join-Path $CacheDir 'img'
+$ApiCache = Join-Path $CacheDir 'api'
+$RoomDir  = Join-Path $CacheDir 'rooms'
 New-Item -ItemType Directory -Force $ImgCache, $ApiCache, $RoomDir | Out-Null
 
 $http = New-Object System.Net.Http.HttpClient
@@ -254,7 +258,7 @@ function Get-Cloudflared {
 # Downloads Cloudflare's tunnel program from its official release page, and keeps it only if
 # Windows confirms the file is signed by Cloudflare.
 function Get-CloudflaredDownload {
-  $dest = Join-Path $Root 'cloudflared.exe'; $tmp = Join-Path $Root 'cache\cloudflared.download.exe'
+  $dest = Join-Path $Root 'cloudflared.exe'; $tmp = Join-Path $CacheDir 'cloudflared.download.exe'
   $dl = New-Object System.Net.Http.HttpClient
   $dl.Timeout = [TimeSpan]::FromMinutes(10)
   try {
@@ -272,7 +276,7 @@ function Start-Tunnel {
   if ($script:tunnel -and -not $script:tunnel.HasExited) { Stop-Process -Id $script:tunnel.Id -Force -ErrorAction SilentlyContinue }
   $cf = Get-Cloudflared
   if (-not $cf) { return $null }
-  $log = Join-Path $Root 'cache\tunnel.log'; Remove-Item $log -ErrorAction SilentlyContinue
+  $log = Join-Path $CacheDir 'tunnel.log'; Remove-Item $log -ErrorAction SilentlyContinue
   $script:tunnel = Start-Process $cf -ArgumentList @('tunnel', '--no-autoupdate', '--url', "http://localhost:$Port", '--http-host-header', "localhost:$Port") -RedirectStandardError $log -WindowStyle Hidden -PassThru
   for ($i = 0; $i -lt 50 -and -not $script:PublicUrl; $i++) {
     Start-Sleep -Milliseconds 500
@@ -299,7 +303,7 @@ function Invoke-Static($req, $res) {
   $rel = [Uri]::UnescapeDataString($req.Url.AbsolutePath).TrimStart('/')
   if (-not $rel) { $rel = 'arcane-table.html' }
   if ($rel -match '^battlefields/[\w-]+\.jpg$') {            # table backgrounds
-    $pic = Join-Path $Root ($rel -replace '/', '\')
+    $pic = Join-Path (Join-Path $Root 'battlefields') ($rel -replace '^battlefields/', '')
     if (Test-Path $pic -PathType Leaf) { Send-Bytes $res ([IO.File]::ReadAllBytes($pic)) $Mime['.jpg'] 200 'max-age=86400' }
     else { Send-Text $res 'Not found' -status 404 }
     return
@@ -330,7 +334,8 @@ Write-Host ""
 Write-Host "  Arcane Table is running." -ForegroundColor Yellow
 Write-Host "  Game        : http://localhost:$Port/arcane-table.html"
 Write-Host "  Card search : http://localhost:$Port/card-finder.html"
-if ($script:LanOk) { Get-LanIps | ForEach-Object { Write-Host "  Same Wi-Fi  : http://$($_):$Port/arcane-table.html" } }
+if ($IsLinux -or $IsMacOS) { Write-Host "  Listening on port $Port for everyone who can reach this machine." }
+elseif ($script:LanOk) { Get-LanIps | ForEach-Object { Write-Host "  Same Wi-Fi  : http://$($_):$Port/arcane-table.html" } }
 else { Write-Host "  Same Wi-Fi  : off (run 'Allow friends on my Wi-Fi.bat' once to turn it on)" -ForegroundColor DarkGray }
 if ($Internet) {
   if ($script:PublicUrl) { Write-Host "  Internet    : $($script:PublicUrl)/arcane-table.html" -ForegroundColor Green }

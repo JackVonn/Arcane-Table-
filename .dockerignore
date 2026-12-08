@@ -1,0 +1,7 @@
+.git
+.github
+cache
+tests
+*.bat
+*.backup-*.html
+cloudflared.exe

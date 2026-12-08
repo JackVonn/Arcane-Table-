@@ -1,0 +1,67 @@
+# Builds the two things you can host or hand out:
+#   1. a Docker image of the game and its server, pushed to this repository's container registry (ghcr.io)
+#   2. a zip of the game for Windows, kept with the run, and attached to a Release when you push a tag like v1.0
+# Before anything is published, the image is started and checked: pages load, a room can be made, written and read.
+name: Package
+
+on:
+  push:
+    branches: [christian-version]
+    tags: ['v*']
+
+permissions:
+  contents: write
+  packages: write
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build the image
+        run: docker build -t arcane-table .
+
+      - name: Start it and check that it works
+        run: |
+          docker run -d --name at -p 8787:8787 arcane-table
+          for i in $(seq 1 30); do curl -fs http://localhost:8787/info > /dev/null && break; sleep 1; done
+          docker logs at
+          set -x
+          curl -fs http://localhost:8787/info
+          curl -fs http://localhost:8787/ | grep -q "Arcane Table"
+          curl -fs http://localhost:8787/card-finder.html > /dev/null
+          curl -fs -o /dev/null http://localhost:8787/battlefields/square-4p.jpg
+          ROOM=$(curl -fs -X POST http://localhost:8787/room/new | sed 's/.*"id":"\([A-Z0-9]*\)".*/\1/')
+          test -n "$ROOM"
+          curl -fs -X POST "http://localhost:8787/room/$ROOM?base=0" -d '{"hello":"world"}' | grep -q '"v":1'
+          curl -fs "http://localhost:8787/room/$ROOM?v=0" | grep -q '"hello":"world"'
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST "http://localhost:8787/room/$ROOM?base=0" -d '{"old":"move"}')" = 409
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8787/server.ps1)" = 404
+          curl -fs "http://localhost:8787/api/cards/named?exact=Forest" | grep -q '"name":"Forest"'
+          docker rm -f at
+
+      - name: Push the image to ghcr.io
+        run: |
+          IMAGE=ghcr.io/$(echo "${{ github.repository }}" | tr '[:upper:]' '[:lower:]' | sed 's/-*$//')
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          for TAG in "${{ github.ref_name }}" "${{ github.sha }}"; do docker tag arcane-table "$IMAGE:$TAG"; docker push "$IMAGE:$TAG"; done
+          echo "Image: $IMAGE:${{ github.ref_name }}" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Make the Windows zip
+        run: |
+          mkdir arcane-table
+          cp arcane-table.html card-finder.html magic-rules.html server.ps1 README-ONLINE.txt HOSTING.txt *.bat arcane-table/
+          cp -r battlefields arcane-table/
+          zip -r arcane-table-windows.zip arcane-table
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: arcane-table-windows
+          path: arcane-table-windows.zip
+
+      - name: Attach the zip to a Release (only for a tag like v1.0)
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release create "${{ github.ref_name }}" arcane-table-windows.zip --title "Arcane Table ${{ github.ref_name }}" --notes "Unzip, then double-click Start Arcane Table.bat. To host it for friends far away, see HOSTING.txt." || gh release upload "${{ github.ref_name }}" arcane-table-windows.zip --clobber
