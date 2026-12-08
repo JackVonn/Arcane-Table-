@@ -26,20 +26,25 @@ jobs:
         run: |
           docker run -d --name at -p 8787:8787 arcane-table
           for i in $(seq 1 30); do curl -fs http://localhost:8787/info > /dev/null && break; sleep 1; done
-          docker logs at
-          set -x
-          curl -fs http://localhost:8787/info
-          curl -fs http://localhost:8787/ | grep -q "Arcane Table"
-          curl -fs http://localhost:8787/card-finder.html > /dev/null
-          curl -fs -o /dev/null http://localhost:8787/battlefields/square-4p.jpg
-          ROOM=$(curl -fs -X POST http://localhost:8787/room/new | sed 's/.*"id":"\([A-Z0-9]*\)".*/\1/')
-          test -n "$ROOM"
-          curl -fs -X POST "http://localhost:8787/room/$ROOM?base=0" -d '{"hello":"world"}' | grep -q '"v":1'
-          curl -fs "http://localhost:8787/room/$ROOM?v=0" | grep -q '"hello":"world"'
-          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST "http://localhost:8787/room/$ROOM?base=0" -d '{"old":"move"}')" = 409
-          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8787/server.ps1)" = 404
-          curl -fs "http://localhost:8787/api/cards/named?exact=Forest" | grep -q '"name":"Forest"'
-          docker rm -f at
+          docker logs at 2>&1 | tail -30
+          BAD=0
+          # each check that fails is shown on the run's page as an error with its name
+          chk() { if eval "$2"; then echo "ok: $1"; else echo "::error::$1"; BAD=1; fi; }
+          U=http://localhost:8787
+          chk "the server did not start: $(docker logs at 2>&1 | tail -4 | tr '\n' ' ' | cut -c1-300)" 'curl -fs $U/info > /dev/null'
+          chk "the game page does not load"        'curl -fs $U/ | grep -q "Arcane Table"'
+          chk "the card finder does not load"      'curl -fs $U/card-finder.html > /dev/null'
+          chk "a table picture does not load"      'curl -fs -o /dev/null $U/battlefields/square-4p.jpg'
+          ROOM=$(curl -s -X POST $U/room/new | sed 's/.*"id":"\([A-Z0-9]*\)".*/\1/')
+          chk "a room could not be made ($ROOM)"   'echo "$ROOM" | grep -Eq "^[A-Z0-9]{6}$"'
+          chk "a move could not be written"        'curl -s -X POST "$U/room/$ROOM?base=0" -d "{\"hello\":\"world\"}" | grep -q "\"v\":1"'
+          chk "a move could not be read back"      'curl -s "$U/room/$ROOM?v=0" | grep -q "\"hello\":\"world\""'
+          chk "an out-of-date move was not refused" 'test "$(curl -s -o /dev/null -w "%{http_code}" -X POST "$U/room/$ROOM?base=0" -d "{\"old\":\"move\"}")" = 409'
+          chk "the server script can be downloaded" 'test "$(curl -s -o /dev/null -w "%{http_code}" $U/server.ps1)" = 404'
+          # Scryfall may turn away GitHub's machines, so this one only warns
+          curl -s "$U/api/cards/named?exact=Forest" | grep -q '"name":"Forest"' && echo "ok: card data through the server" || echo "::warning::card data did not come through the server from here (Scryfall may refuse GitHub's machines)"
+          docker rm -f at > /dev/null
+          exit $BAD
 
       - name: Push the image to ghcr.io
         run: |

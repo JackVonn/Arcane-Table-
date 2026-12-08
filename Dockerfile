@@ -9,8 +9,9 @@ COPY server.ps1 arcane-table.html card-finder.html magic-rules.html ./
 COPY battlefields ./battlefields
 
 # Card data, card pictures and saved rooms are written here while people play.
-RUN mkdir -p /app/cache && useradd --system --no-create-home arcane && chown -R arcane /app/cache
+RUN mkdir -p /app/cache && useradd --system --create-home arcane && chown -R arcane /app/cache
 USER arcane
+ENV HOME=/home/arcane POWERSHELL_TELEMETRY_OPTOUT=1
 
 ENV PORT=8787
 EXPOSE 8787
