@@ -22,9 +22,8 @@ There are three ways to get that one server. Pick one.
 
        ghcr.io/jackvonn/arcane-table:christian-version
 
-   (GitHub repository page > "Packages" on the right. The first time, open
-   the package > Package settings > Change visibility > Public, so AWS can
-   fetch it without a password.)
+   (GitHub repository page > "Packages" on the right. It is public, so AWS
+   can fetch it without a password. Checked on 8 December 2026.)
 
    Easiest AWS service for this: Lightsail containers. It gives a permanent
    https address, which voice chat needs.
