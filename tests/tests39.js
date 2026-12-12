@@ -70,6 +70,53 @@ window.addEventListener('load', () => setTimeout(async () => {
     ok('choices that are not cards stay a plain list', !document.querySelector('#ovBox .cpc') && !!document.querySelector('#ovBox .pick button'));
     closeOverlay();
 
+    // ---- clicking the dark background must not answer for the player, nor hang the game ----
+    const ov = () => document.getElementById('overlay');
+    const clickAway = () => ov().dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+
+    // a question that has to be answered cannot be clicked away
+    let gotCards = 'waiting';
+    pickCards('Choose 1 card to discard', items, { need: 1 }).then(r => { gotCards = r; });
+    await until(() => ovOpen());
+    clickAway(); await wait(150);
+    ok('the discard question stays when the background is clicked', ovOpen() && gotCards === 'waiting');
+    ok('and it is marked as one that must be answered', ov().dataset.must === '1');
+    tiles()[0].click(); document.getElementById('cpOk').click();
+    ok('it still answers normally', await until(() => gotCards !== 'waiting') && Array.isArray(gotCards) && gotCards.length === 1, JSON.stringify(gotCards));
+
+    // the opening hand is the same: keep or mulligan, nothing else
+    G = buildGame([0, 1].map(i => ({ name: 'P' + i, bot: false, entries: [{ card: mountain, n: 40, cmdr: false }] })), 40, false);
+    gateFor = 0; mullBusy = false; openMulligans(G); render();
+    ok('the opening hand comes up', await until(() => ovOpen() && document.getElementById('mlKeep')), 'never opened');
+    clickAway(); await wait(150);
+    ok('the opening hand cannot be clicked away', ovOpen() && !!document.getElementById('mlKeep'));
+    ok('nobody has been made to keep or mulligan', mullPending());
+    document.getElementById('mlKeep').click();
+    ok('pressing Keep still works', await until(() => !ovOpen()), 'box stayed open');
+
+    // questions that do have a Cancel settle as a cancel instead of hanging for ever
+    let opt = 'waiting';
+    pickOption('Sacrifice which creature?', [bear, ogre].map(c => `<span data-prev="${c.id}">${c.name}</span>`)).then(r => { opt = r; });
+    await until(() => ovOpen());
+    ok('a cancellable question is not marked must-answer', ov().dataset.must !== '1');
+    clickAway();
+    ok('clicking it away counts as Cancel rather than hanging the game', await until(() => opt !== 'waiting') && opt === null, 'still ' + JSON.stringify(opt));
+    let many = 'waiting';
+    pickMany('Which counters?', ['a', 'b']).then(r => { many = r; });
+    await until(() => ovOpen());
+    clickAway();
+    ok('a tick-list clicked away comes back as none chosen', await until(() => many !== 'waiting') && Array.isArray(many) && many.length === 0, JSON.stringify(many));
+    let yn = 'waiting';
+    confirmBox('Are you sure?').then(r => { yn = r; });
+    await until(() => ovOpen());
+    clickAway();
+    ok('a yes/no clicked away comes back as no', await until(() => yn !== 'waiting') && yn === false, JSON.stringify(yn));
+    let txt = 'waiting';
+    askText('Name it', 'x').then(r => { txt = r; });
+    await until(() => ovOpen());
+    clickAway();
+    ok('a typed answer clicked away comes back as cancelled', await until(() => txt !== 'waiting') && txt === null, JSON.stringify(txt));
+
     // ---- the hover preview ----
     const pv = document.getElementById('preview');
     ok('the preview never takes the mouse, so cards under it can still be used',

@@ -730,13 +730,40 @@ function toast(msg, ms = 1800) {
   const t = $('#toast'); t.textContent = msg; t.style.display = 'block';
   clearTimeout(toast._t); toast._t = setTimeout(() => t.style.display = 'none', ms);
 }
-function overlay(html) { $('#ovBox').innerHTML = html; $('#overlay').style.display = 'flex'; }
-function closeOverlay() { $('#overlay').style.display = 'none'; $('#ovBox').innerHTML = ''; }
+/* Questions asked in the overlay box.
+   Two things used to go wrong when one was closed without being answered, which a click on the dark
+   background did: the box went away, and the promise behind it was never settled, so whatever was
+   waiting on the answer waited for ever. The mulligan was the worst of them — the game simply
+   stopped, because nothing else happens until every player has kept or mulliganed.
+   Now a question says what closing it means: onDismiss settles it the same way its Cancel would.
+   A question opened with { must: true } cannot be dismissed at all, because the only sensible answer
+   is the player's own: the opening hand, and choosing which cards to discard. */
+let ovDismiss = null;
+function overlay(html, opts = {}) {
+  const o = $('#overlay');
+  ovDismiss = null;                       // a new question: the last one's Cancel no longer applies
+  $('#ovBox').innerHTML = html;
+  o.dataset.must = opts.must ? '1' : '';
+  o.style.display = 'flex';
+}
+function closeOverlay() {
+  const dismissed = ovDismiss; ovDismiss = null;
+  const o = $('#overlay');
+  o.style.display = 'none'; o.dataset.must = ''; $('#ovBox').innerHTML = '';
+  if (dismissed) { try { dismissed(); } catch (e) { console.warn(e); } }
+}
+// What closing this question without answering means. Call it just after overlay().
+function onDismiss(fn) { ovDismiss = fn; }
+// Must the question on screen be answered? (The background click and anything else that closes
+// boxes asks this first.)
+const ovMust = () => $('#overlay').dataset.must === '1' && $('#overlay').style.display === 'flex';
 function askText(title, def = '', placeholder = '') {
   return new Promise(res => {
     overlay(`<b>${esc(title)}</b><input id="askIn" value="${esc(def)}" placeholder="${esc(placeholder)}"><div class="row"><button id="askNo">Cancel</button><button id="askOk" class="primary">OK</button></div>`);
     const inp = $('#askIn'); inp.focus(); inp.select();
-    const done = v => { closeOverlay(); res(v); };
+    let said = false;
+    const done = v => { if (said) return; said = true; closeOverlay(); res(v); };
+    onDismiss(() => done(null));            // clicked away: the same as Cancel, never a hang
     $('#askOk').onclick = () => done(inp.value.trim());
     $('#askNo').onclick = () => done(null);
     inp.onkeydown = e => { if (e.key === 'Enter') done(inp.value.trim()); if (e.key === 'Escape') done(null); };
@@ -745,8 +772,11 @@ function askText(title, def = '', placeholder = '') {
 function confirmBox(msg) {
   return new Promise(res => {
     overlay(`<div>${esc(msg)}</div><div class="row"><button id="cNo">Cancel</button><button id="cOk" class="primary">OK</button></div>`);
-    $('#cOk').onclick = () => { closeOverlay(); res(true); };
-    $('#cNo').onclick = () => { closeOverlay(); res(false); };
+    let said = false;
+    const say = v => { if (said) return; said = true; closeOverlay(); res(v); };
+    onDismiss(() => say(false));            // clicked away: the same as Cancel, never a hang
+    $('#cOk').onclick = () => say(true);
+    $('#cNo').onclick = () => say(false);
   });
 }
 function download(name, text) {
@@ -3084,8 +3114,11 @@ function pickOption(title, labels) {
     } else {
       overlay(`<b>${esc(title)}</b><div class="pick">${labels.map((l, i) => `<button data-i="${i}" style="text-align:left">${l}</button>`).join('')}</div><div class="row"><button id="poNo">Cancel</button></div>`);
     }
-    $$('#ovBox [data-i]').forEach(b => b.onclick = () => { closeOverlay(); res(+b.dataset.i); });
-    $('#poNo').onclick = () => { closeOverlay(); res(null); };
+    let said = false;
+    const say = v => { if (said) return; said = true; closeOverlay(); res(v); };
+    onDismiss(() => say(null));             // clicked away: the same as Cancel, never a hang
+    $$('#ovBox [data-i]').forEach(b => b.onclick = () => say(+b.dataset.i));
+    $('#poNo').onclick = () => say(null);
   });
 }
 const canUseTap = (x, p) => !x.tapped && !(isCreature(x) && x.sick && !kws(x, p).has('haste'));
@@ -4417,7 +4450,9 @@ document.addEventListener('contextmenu', e => {
 });
 
 $('#csize').oninput = e => document.documentElement.style.setProperty('--cw', e.target.value + 'px');
-$('#overlay').addEventListener('mousedown', e => { if (e.target.id === 'overlay') closeOverlay(); });
+// Clicking the dark background closes a box — unless it is a question that has to be answered,
+// such as the opening hand or choosing cards to discard. Those stay until the player chooses.
+$('#overlay').addEventListener('mousedown', e => { if (e.target.id === 'overlay' && !ovMust()) closeOverlay(); });
 
 /* ====================== Online rooms ======================
    The server keeps one shared document per room: { lobby, game }. Every player polls for
@@ -5197,7 +5232,11 @@ function pickCards(title, items, opts = {}) {
     overlay(`<b>${esc(title)}</b><div id="cpHint"></div>
       <div class="cardpick">${items.map((it, i) =>
         `<div class="ci cpc" data-i="${i}" data-prev="${esc(it.card.id)}" title="${esc(it.card.name)}">${faceHTML(it.card, false)}<span class="cpTick">✓</span>${it.note ? `<span class="cpNote">${esc(it.note)}</span>` : ''}</div>`).join('')}</div>
-      <div class="row"><button id="cpOk" class="primary">Confirm</button>${opts.cancel ? '<button id="cpNo">Cancel</button>' : ''}</div>`);
+      <div class="row"><button id="cpOk" class="primary">Confirm</button>${opts.cancel ? '<button id="cpNo">Cancel</button>' : ''}</div>`,
+      // Without a Cancel there is no answer but the player's, so it cannot be clicked away: a discard
+      // that vanished half-answered used to leave the turn unable to end.
+      { must: !opts.cancel });
+    if (opts.cancel) onDismiss(() => res(null));
     const ok = $('#cpOk'), hint = $('#cpHint');
     const sync = () => {
       const n = sel.size, short = need ? need - n : 0;
@@ -5219,8 +5258,10 @@ function pickCards(title, items, opts = {}) {
       }
       sync();
     });
-    ok.onclick = () => { if (ok.disabled) return; const got = [...sel].map(i => items[i].uid); closeOverlay(); res(got); };
-    if ($('#cpNo')) $('#cpNo').onclick = () => { closeOverlay(); res(null); };
+    let said = false;
+    const say = v => { if (said) return; said = true; closeOverlay(); res(v); };
+    ok.onclick = () => { if (ok.disabled) return; say([...sel].map(i => items[i].uid)); };
+    if ($('#cpNo')) $('#cpNo').onclick = () => say(null);
     sync();
   });
 }
@@ -5228,8 +5269,11 @@ function pickCards(title, items, opts = {}) {
 function pickMany(title, labels, checked) {
   return new Promise(res => {
     overlay(`<b>${esc(title)}</b><div class="pick">${labels.map((l, i) => `<label style="display:flex;gap:8px;align-items:center;padding:5px 2px;cursor:pointer"><input type="checkbox" data-i="${i}" ${checked && checked[i] ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div><div class="row"><button id="pmOk" class="primary">OK</button><button id="pmNo">None</button></div>`);
-    $('#pmOk').onclick = () => { const got = [...document.querySelectorAll('#ovBox input[data-i]')].filter(b => b.checked).map(b => +b.dataset.i); closeOverlay(); res(got); };
-    $('#pmNo').onclick = () => { closeOverlay(); res([]); };
+    let said = false;
+    const say = v => { if (said) return; said = true; closeOverlay(); res(v); };
+    onDismiss(() => say([]));               // clicked away: the same as "None", never a hang
+    $('#pmOk').onclick = () => say([...document.querySelectorAll('#ovBox input[data-i]')].filter(b => b.checked).map(b => +b.dataset.i));
+    $('#pmNo').onclick = () => say([]);
   });
 }
 // Proliferate (rule 701.34): choose any number of permanents and players that have counters; each gets one more of every kind it has
@@ -7241,10 +7285,13 @@ async function mullCheck() {
     const choice = taken >= 6 ? 'keep' : await new Promise(res => {
       overlay(`<b>${esc(pl.name)}: your opening hand</b><div class="dim">${hand.length} cards, ${lands} land${lands === 1 ? '' : 's'}${taken ? ` · mulligans taken: ${taken}` : ''}</div>
         <div class="mullhand fan">${hand.map(x => `<div class="ci" data-prev="${esc(x.card.id)}">${faceHTML(x.card, false)}</div>`).join('')}</div>
-        <div class="row" style="justify-content:center"><button class="primary" id="mlKeep" style="font-size:15px;padding:8px 22px">Keep</button><button id="mlMull" style="font-size:15px;padding:8px 22px">Mulligan${next ? ` (then put ${next} on the bottom)` : ' (free)'}</button></div>`);
+        <div class="row" style="justify-content:center"><button class="primary" id="mlKeep" style="font-size:15px;padding:8px 22px">Keep</button><button id="mlMull" style="font-size:15px;padding:8px 22px">Mulligan${next ? ` (then put ${next} on the bottom)` : ' (free)'}</button></div>`,
+        { must: true });                     // keep or mulligan: there is no third answer, so it cannot be clicked away
       fanRows();
-      $('#mlKeep').onclick = () => { closeOverlay(); res('keep'); };
-      $('#mlMull').onclick = () => { closeOverlay(); res('mull'); };
+      let said = false;
+      const say = v => { if (said) return; said = true; closeOverlay(); res(v); };
+      $('#mlKeep').onclick = () => say('keep');
+      $('#mlMull').onclick = () => say('mull');
     });
     if (!G || !G.mull || !G.players[seat]) return;
     if (choice === 'mull') {
