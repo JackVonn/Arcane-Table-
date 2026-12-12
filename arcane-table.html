@@ -3569,8 +3569,8 @@ function gainedLife(p, amount) {
 }
 /* ---------- More things abilities watch for ----------
    Found by tests/trig-audit.sh, which reads every Commander-legal card and lists the triggers nothing acts on. */
-// Runs fn(y, q, line) for every ability line of every face-up permanent on the table
-/* Rule 113.6: an ability does nothing from a zone other than the battlefield unless it says it does.
+/* Runs fn(y, q, line) for every ability line of every face-up card whose abilities are working.
+   Rule 113.6: an ability does nothing from a zone other than the battlefield unless it says it does.
    The ones that say so are the eminence abilities and their like — "as long as ~ is in the command zone
    or on the battlefield", "if ~ is in the command zone" — and they do their work while the commander
    waits in the command zone, which for The Ur-Dragon, Edgar Markov or Oloro is most of a game.
