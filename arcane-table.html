@@ -463,6 +463,15 @@ body.atkpick .opp,body.atkpick .opp .ci{cursor:crosshair}
 #rope .who{margin:8px auto 0;width:max-content;max-width:90vw;background:#1a1408e6;border:1px solid #ff8a1e;color:#ffd98a;font-size:13px;padding:3px 12px;border-radius:14px}
 #rope.mine .who{border-color:#ff4d3d;color:#fff;font-weight:700}
 @keyframes ropeSpark{from{transform:scale(.8)}to{transform:scale(1.25)}}
+/* The pass screen: several people sharing one screen. Opaque, and over everything, so the
+   person handing the screen on cannot see what the next person is about to be shown. */
+#passgate{position:fixed;inset:0;z-index:9990;display:none;flex-direction:column;align-items:center;justify-content:center;
+  gap:16px;text-align:center;padding:24px;background:radial-gradient(ellipse at 50% 38%,#1e2637 0,#10141f 58%,#090b10 100%)}
+#passgate .pgTo{font:600 14px Georgia,serif;letter-spacing:.16em;text-transform:uppercase;color:#8e97a8}
+#passgate .pgName{font:700 clamp(30px,7vw,62px)/1.1 Georgia,serif;color:var(--gold);word-break:break-word;max-width:90vw}
+#passgate .pgWhy{color:#aeb6c4;max-width:34em;line-height:1.5}
+#passgate .pgGo{font-size:17px;padding:12px 30px;margin-top:4px}
+#passgate .pgNote{color:#6b7280;font-size:12px;max-width:32em;line-height:1.5}
 </style>
 </head>
 <body>
@@ -581,6 +590,7 @@ body.atkpick .opp,body.atkpick .opp .ci{cursor:crosshair}
 <div id="viewer"><div class="vh"><b id="vTitle"></b><span id="vBtns" class="row"></span><button id="vClose">✕</button></div><div class="vb" id="vBody"></div></div>
 <div id="overlay"><div class="box" id="ovBox"></div></div>
 <div id="toast"></div>
+<div id="passgate"></div>
 
 <script>
 'use strict';
@@ -1777,6 +1787,37 @@ function moveInst(uid, toP, toZone, pos = 'top') {
   render();
 }
 
+/* ---------- The pass screen: several people playing on one screen ----------
+   With "Hide hands when the turn passes" ticked and more than one person at the keyboard, the screen
+   is covered whenever it changes hands. Nothing of the next player's is shown until they say they are
+   the one holding it. This also covers the opening hands, which otherwise walked past everybody in turn.
+   It is only for one shared screen: in an online room each player has their own, so there is nothing to pass. */
+let gateFor = -1, gateWait = null;             // gateFor: the seat that last said it is holding the screen
+const gateUp = () => $('#passgate').style.display === 'flex';
+const gateNeeded = seat => !!G && !G.online && G.hideHands && !G.over
+  && G.players.filter(pl => !pl.bot).length > 1
+  && !!G.players[seat] && !G.players[seat].bot && gateFor !== seat;
+function gateClose() {
+  const g = $('#passgate'); g.style.display = 'none'; g.innerHTML = '';
+  const res = gateWait; gateWait = null; if (res) res();
+}
+// Covers the screen, and resolves once the named player has said they are the one in front of it.
+function passGate(seat, why) {
+  const pl = G.players[seat], first = gateFor < 0, g = $('#passgate');
+  hidePreview(); hideCtx(); closeViewer();
+  g.innerHTML = `<div class="pgTo">${first ? 'First to play' : 'Pass the screen to'}</div>
+    <div class="pgName">${esc(pl.name)}</div>
+    <div class="pgWhy">${esc(why || `It is ${pl.name}'s turn.`)}</div>
+    <button class="primary pgGo" id="pgGo">I'm ${esc(pl.name)} — show my hand</button>
+    <div class="pgNote">Everyone else: look away until this screen has gone. Turn ${G.turn}. The game waits here, so take as long as you like handing it over.</div>`;
+  g.style.display = 'flex';
+  return new Promise(res => {
+    gateWait = res;
+    $('#pgGo').onclick = () => { gateFor = seat; if (G) { G.viewHand = seat; G.revealed = true; } gateClose(); render(); };
+    $('#pgGo').focus();
+  });
+}
+
 /* ---------- Setup ---------- */
 // A deck as card objects + counts (what an online seat sends to the room)
 const deckEntries = d => d.cards.map(e => ({ card: Cards.byId.get(e.id), n: e.n, cmdr: !!e.cmdr })).filter(x => x.card);
@@ -1813,6 +1854,7 @@ function buildGame(seats, life, hideHands) {
   const humans = g.players.map((pl, i) => pl.bot ? -1 : i).filter(i => i >= 0);
   g.viewHand = humans.length ? humans[0] : 0;
   g.revealed = !hideHands || humans.length === 1;      // one person at the screen: nothing to hide from
+  gateFor = -1;                                        // a new game: nobody has claimed the screen yet
   return g;
 }
 
@@ -2089,7 +2131,7 @@ function bfRootEl() {
   q('#bfMapSvg').addEventListener('mouseover', e => { const k = e.target.dataset && e.target.dataset.k; if (k != null) { BFV.tgt.s = +k; BFV.edge = 0; } });
   q('#bfMapSvg').addEventListener('click', e => { const k = e.target.dataset && e.target.dataset.k; if (k != null) { BFV.tgt.s = +k; BFV.over = false; } });
   document.addEventListener('keydown', e => {
-    if (!r.isConnected || !G || $('#overlay').style.display === 'flex' || /^(INPUT|SELECT|TEXTAREA|BUTTON)$/.test(e.target.tagName)) return;
+    if (!r.isConnected || !G || gateUp() || $('#overlay').style.display === 'flex' || /^(INPUT|SELECT|TEXTAREA|BUTTON)$/.test(e.target.tagName)) return;
     if (e.key === 'ArrowLeft') BFV.tgt.s = Math.round(BFV.tgt.s) + 1;
     else if (e.key === 'ArrowRight') BFV.tgt.s = Math.round(BFV.tgt.s) - 1;
     else if (e.key === ' ') { BFV.over = !BFV.over; e.preventDefault(); }
@@ -5625,7 +5667,7 @@ async function resolveTop(counter) {
 // of the stack once everyone has passed, and walks through upkeep and draw when nothing is happening.
 let tickBusy = false;
 async function priorityTick() {
-  if (!G || !G.rules || G.over || tickBusy || resolving || mullPending()) return;
+  if (!G || !G.rules || G.over || tickBusy || resolving || mullPending() || gateUp()) return;
   if (G.online && (!NET || NET.busy || NET.dirty)) return;
   if ($('#overlay').style.display === 'flex') return;               // someone is answering a question
   const stk = stackItems();
@@ -5646,7 +5688,7 @@ async function priorityTick() {
 }
 setInterval(priorityTick, 450);
 // Skipping steps with nothing to do is checked more often than the rest, so it feels immediate
-setInterval(() => { try { if (!G || !G.rules || G.over || tickBusy || resolving || mullPending() || (G.online && (!NET || NET.busy || NET.dirty)) || $('#overlay').style.display === 'flex' || stackItems().length) return; autoStepTick(); } catch (e) { console.warn(e); } }, 110);
+setInterval(() => { try { if (!G || !G.rules || G.over || tickBusy || resolving || mullPending() || gateUp() || (G.online && (!NET || NET.busy || NET.dirty)) || $('#overlay').style.display === 'flex' || stackItems().length) return; autoStepTick(); } catch (e) { console.warn(e); } }, 110);
 async function doAct2(act) {
   if (act === 'pass') { const s = prioSeat(); if (s < 0 || !canControl(s)) return false; log(`${G.players[s].name} passes priority`); passPriority(s); return true; }
   if (act === 'yield') { const s = prioSeat(); if (s < 0 || !canControl(s)) return false; G.yield = { ...(G.yield || {}), [s]: turnKey() }; log(`${G.players[s].name} passes until the end of the turn`); passPriority(s); return true; }
@@ -6082,6 +6124,8 @@ function endTurn() {
   }
   const humans = G.players.filter(pl => !pl.bot).length;
   if (!ap.bot || !humans) { G.viewHand = G.active; G.revealed = !G.hideHands || humans === 1; }
+  // On one shared screen, cover it before anything of the new player's is drawn underneath
+  if (gateNeeded(G.active)) passGate(G.active, `${ap.name}'s turn begins.`);
   closeViewer();
   render();
 }
@@ -6326,7 +6370,7 @@ function canDoSomething(p) {
 }
 const AS = { key: '', at: 0 };
 function autoStepTick() {
-  if (!$('#autoStep') || !$('#autoStep').checked || !G || G.over || mullPending() || atkSel != null || stackItems().length) return;
+  if (!$('#autoStep') || !$('#autoStep').checked || !G || G.over || mullPending() || gateUp() || atkSel != null || stackItems().length) return;
   const p = G.active, pl = G.players[p], ph = phase(); if (!pl || pl.lost) return;
   let idle = false;
   if (pl.bot) {                                               // a bot is attacking people who have nothing to block with
@@ -6457,7 +6501,7 @@ async function botStep(p, pl, key) {
   nextPhase();
 }
 function botTick() {
-  if (!G || !G.rules || G.over || !botDriver() || botBusy || resolving || mullPending()) return;
+  if (!G || !G.rules || G.over || !botDriver() || botBusy || resolving || mullPending() || gateUp()) return;
   if (G.online && (!NET || NET.busy || NET.dirty)) return;
   const p = G.active, pl = G.players[p];
   if (!pl || !pl.bot) return;
@@ -6679,7 +6723,12 @@ function renderSetup() {
   $$('.seat select.deck', s).forEach(sel => sel.onchange = setLife);
   $('#np').onchange = e => { s.dataset.n = e.target.value; renderSetup(); };
   $('#startGame').onclick = startGame;
-  if ($('#resume')) $('#resume').onclick = () => { G = savedGame; U = 1 + Math.max(0, ...G.players.flatMap(pl => Object.values(pl.z).flat().map(x => x.uid))); render(); };
+  if ($('#resume')) $('#resume').onclick = () => {
+    G = savedGame; U = 1 + Math.max(0, ...G.players.flatMap(pl => Object.values(pl.z).flat().map(x => x.uid)));
+    gateFor = -1;                                      // picking the game back up: hand the screen over again
+    if (gateNeeded(G.active)) passGate(G.active, `${G.players[G.active].name}'s turn.`);
+    render();
+  };
 }
 
 /* ---------- Rooms: create, invite link, join ---------- */
@@ -6992,11 +7041,14 @@ function openMulligans(g) {
 }
 let mullBusy = false;
 async function mullCheck() {
-  if (!G || !G.mull || mullBusy || $('#overlay').style.display === 'flex' || !$('#play').classList.contains('on')) return;
+  if (!G || !G.mull || mullBusy || gateUp() || $('#overlay').style.display === 'flex' || !$('#play').classList.contains('on')) return;
   const seat = G.online ? (NET ? NET.me : -1) : G.players.findIndex((pl, i) => G.mull[i] === 'ask' && !pl.bot);
   if (seat < 0 || G.mull[seat] !== 'ask') return;
   mullBusy = true;
   try {
+    // One shared screen: hand it over before this player's opening hand is put on it
+    if (gateNeeded(seat)) await passGate(seat, 'Your opening hand is next — keep it, or take a mulligan.');
+    if (!G || !G.mull || G.mull[seat] !== 'ask' || !G.players[seat]) return;
     const pl = G.players[seat], hand = pl.z.hand, lands = hand.filter(x => /\bLand\b/.test(x.card.type || '')).length, taken = pl.mulls || 0;
     const next = Math.max(0, taken + 1 - (G.players.length > 2 ? 1 : 0));
     const choice = taken >= 6 ? 'keep' : await new Promise(res => {

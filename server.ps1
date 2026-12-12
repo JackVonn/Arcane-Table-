@@ -8,36 +8,96 @@
 # It also runs on Linux with PowerShell 7 (pwsh), which is how the Docker image for cloud hosting
 # starts it (see HOSTING.txt). There the port can be given with the PORT environment variable.
 
-param([int]$Port = 8787, [string]$Open = '', [switch]$Internet)
+#  - Card lookups, pictures and Gatherer pages are fetched on a few worker threads, so one slow
+#    download cannot hold up everybody else's game (see "Workers" near the bottom).
+# -DefsOnly is used internally: it loads the definitions without starting the server, which is how
+# each worker thread gets them.
+
+param([int]$Port = 8787, [string]$Open = '', [switch]$Internet, [switch]$DefsOnly, [int]$Workers = 6)
 if ($env:PORT -match '^\d+$' -and -not $PSBoundParameters.ContainsKey('Port')) { $Port = [int]$env:PORT }
+if ($env:WORKERS -match '^\d+$' -and -not $PSBoundParameters.ContainsKey('Workers')) { $Workers = [int]$env:WORKERS }
 
 $ErrorActionPreference = 'Stop'
 try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 } catch {}
 try { Add-Type -AssemblyName System.Net.Http } catch {}
 
 $Root     = $PSScriptRoot
-$CacheDir = Join-Path $Root 'cache'
+# Saved cards, pictures and rooms. CACHE_DIR can put them somewhere else: in the cloud that means a
+# disk that outlives the container, so a new deployment does not throw away a game in progress.
+$CacheDir = if ($env:CACHE_DIR) { $env:CACHE_DIR } else { Join-Path $Root 'cache' }
 $ImgCache = Join-Path $CacheDir 'img'
 $ApiCache = Join-Path $CacheDir 'api'
 $RoomDir  = Join-Path $CacheDir 'rooms'
 New-Item -ItemType Directory -Force $ImgCache, $ApiCache, $RoomDir | Out-Null
+
+# How long a saved Scryfall answer is used before asking again. A day is plenty: card text and
+# pictures almost never change, and new sets are not needed mid-game. CARD_TTL (seconds) can change
+# it; 0 means always ask Scryfall, as the server used to.
+$ApiTtl = 86400
+if ($env:CARD_TTL -match '^\d+$') { $ApiTtl = [int]$env:CARD_TTL }
 
 $http = New-Object System.Net.Http.HttpClient
 $http.Timeout = [TimeSpan]::FromSeconds(30)
 $http.DefaultRequestHeaders.UserAgent.ParseAdd('ArcaneTable/0.3 (personal fan project)')
 $http.DefaultRequestHeaders.Accept.ParseAdd('application/json;q=0.9,*/*;q=0.8')
 
-$script:lastCall = [DateTime]::MinValue
+# Scryfall asks for 50-100 ms between requests. Several worker threads ask for cards at once, so the
+# time of the last call is kept where every thread can see it (one place for the whole process) and
+# only one thread at a time may look at it. That keeps the whole server inside Scryfall's limit,
+# however many workers there are. Card pictures come from a plain file server (cards.scryfall.io),
+# which has no such limit, so Invoke-Img does not come through here and stays fully parallel.
+$script:RateMutex = New-Object System.Threading.Mutex($false, 'Local\ArcaneTableScryfallRate')
 function Wait-RateLimit {
-  # Scryfall asks for 50-100 ms between requests
-  $gap = ([DateTime]::UtcNow - $script:lastCall).TotalMilliseconds
-  if ($gap -lt 100) { Start-Sleep -Milliseconds ([int](100 - $gap)) }
-  $script:lastCall = [DateTime]::UtcNow
+  $held = $false
+  try { $held = $script:RateMutex.WaitOne(5000) } catch { $held = $false }
+  try {
+    $last = [AppDomain]::CurrentDomain.GetData('at-rate-last')
+    if ($last -is [DateTime]) {
+      $gap = ([DateTime]::UtcNow - $last).TotalMilliseconds
+      if ($gap -lt 100) { Start-Sleep -Milliseconds ([int](100 - $gap)) }
+    }
+    [AppDomain]::CurrentDomain.SetData('at-rate-last', [DateTime]::UtcNow)
+  } finally { if ($held) { try { $script:RateMutex.ReleaseMutex() } catch {} } }
 }
 
 function Get-Hash([string]$s) {
   $sha = [Security.Cryptography.SHA1]::Create()
   ($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($s)) | ForEach-Object { $_.ToString('x2') }) -join ''
+}
+
+# Writes a cache file so that two workers fetching the same card at the same moment cannot leave a
+# half-written one behind: each writes its own temporary file and then puts it in place. If that
+# fails (the other worker got there first) the cache is simply not updated, which costs nothing.
+function Save-CacheFile([string]$file, [byte[]]$bytes) {
+  $tmp = "$file.$PID." + [guid]::NewGuid().ToString('N').Substring(0, 8) + '.tmp'
+  try {
+    [IO.File]::WriteAllBytes($tmp, $bytes)
+    if (Test-Path $file) { try { [IO.File]::Delete($file) } catch {} }
+    [IO.File]::Move($tmp, $file)
+  } catch { try { if (Test-Path $tmp) { [IO.File]::Delete($tmp) } } catch {} }
+}
+# Reads a cache file, or returns $null if it is missing or being replaced at this moment
+function Read-CacheFile([string]$file) {
+  try { if (Test-Path $file) { return [IO.File]::ReadAllBytes($file) } } catch {}
+  return $null
+}
+# How many seconds ago a cache file was written, or $null if it isn't there
+function Get-CacheAge([string]$file) {
+  try { if (Test-Path $file) { return ([DateTime]::UtcNow - [IO.File]::GetLastWriteTimeUtc($file)).TotalSeconds } } catch {}
+  return $null
+}
+# Scryfall answers 429 when it has had enough, and warns that carrying on earns a network block.
+# When that happens every worker stops asking until the time it named has passed. The waiting time
+# is kept in one place for the whole process, so one worker's 429 quiets all of them.
+function Get-CoolOff {
+  $u = [AppDomain]::CurrentDomain.GetData('at-api-cooloff')
+  if ($u -is [DateTime] -and [DateTime]::UtcNow -lt $u) { return $u }
+  return $null
+}
+function Set-CoolOff([int]$seconds) {
+  if ($seconds -lt 1) { $seconds = 60 }
+  if ($seconds -gt 600) { $seconds = 600 }
+  [AppDomain]::CurrentDomain.SetData('at-api-cooloff', [DateTime]::UtcNow.AddSeconds($seconds))
 }
 
 function Send-Bytes($res, [byte[]]$bytes, [string]$type, [int]$status = 200, [string]$cache = 'no-cache') {
@@ -62,9 +122,29 @@ function Invoke-Api($req, $res) {
   $body = $null
   if (-not $isGet) { $body = Read-Body $req }
 
-  # Offline fallback cache for JSON (GET and collection POSTs)
+  # Saved answers for JSON (GET and collection POSTs): both a copy to fall back on when Scryfall
+  # cannot be reached, and the answer itself while it is still fresh.
   $key  = Get-Hash ($req.HttpMethod + ' ' + $path + ' ' + $body)
   $file = Join-Path $ApiCache "$key.json"
+
+  # A card's text and pictures hardly ever change, so a saved answer from today is used as it stands.
+  # That keeps a table of players from asking Scryfall the same things over and over, which is how a
+  # shared server gets itself rate-limited. Add &fresh=1 to a request to insist on asking Scryfall.
+  $age = Get-CacheAge $file
+  if ($age -ne $null -and $age -lt $ApiTtl -and $req.QueryString['fresh'] -ne '1') {
+    $saved = Read-CacheFile $file
+    if ($saved) { Send-Bytes $res $saved 'application/json' 200; return }
+  }
+
+  # Scryfall has asked us to wait: answer from the saved copy, and do not add to the pile
+  $cool = Get-CoolOff
+  if ($cool) {
+    $saved = Read-CacheFile $file
+    if ($saved) { Send-Bytes $res $saved 'application/json' 200; return }
+    $wait = [int]([Math]::Ceiling(($cool - [DateTime]::UtcNow).TotalSeconds))
+    Send-Text $res ('{"object":"error","status":503,"details":"Scryfall has asked this server to wait about ' + $wait + ' more seconds before asking again. Cards already looked up still work."}') 'application/json' 503
+    return
+  }
 
   try {
     Wait-RateLimit
@@ -73,17 +153,26 @@ function Invoke-Api($req, $res) {
       else { $http.PostAsync($url, (New-Object System.Net.Http.StringContent($body, [Text.Encoding]::UTF8, 'application/json'))).Result }
     }
     $r = & $send
-    if ([int]$r.StatusCode -eq 429) { Start-Sleep -Milliseconds 1000; Wait-RateLimit; $r = & $send }
+    if ([int]$r.StatusCode -eq 429) {
+      # Honour the wait Scryfall names, and quieten every worker for that long
+      $after = 0
+      try { if ($r.Headers.RetryAfter -and $r.Headers.RetryAfter.Delta) { $after = [int]$r.Headers.RetryAfter.Delta.TotalSeconds } } catch {}
+      Set-CoolOff $after
+      $saved = Read-CacheFile $file
+      if ($saved) { Send-Bytes $res $saved 'application/json' 200; return }
+      Send-Text $res ('{"object":"error","status":503,"details":"Scryfall has asked this server to wait before asking for more cards. Try again in a minute."}') 'application/json' 503
+      return
+    }
     $bytes = $r.Content.ReadAsByteArrayAsync().Result
     $type  = if ($r.Content.Headers.ContentType) { $r.Content.Headers.ContentType.ToString() } else { 'application/json' }
 
     # /cards/named?format=image redirects to an image; send it back as-is
     if ($type -like 'image/*') { Send-Bytes $res $bytes $type 200 'max-age=86400'; return }
 
-    if ($r.IsSuccessStatusCode) { [IO.File]::WriteAllBytes($file, $bytes) }
+    if ($r.IsSuccessStatusCode) { Save-CacheFile $file $bytes }
     Send-Bytes $res $bytes $type ([int]$r.StatusCode)
   } catch {
-    if (Test-Path $file) { Send-Bytes $res ([IO.File]::ReadAllBytes($file)) 'application/json' 200; return }
+    $saved = Read-CacheFile $file; if ($saved) { Send-Bytes $res $saved 'application/json' 200; return }
     Send-Text $res ('{"object":"error","status":502,"details":"Local server could not reach Scryfall and has no saved copy."}') 'application/json' 502
   }
 }
@@ -94,14 +183,16 @@ function Invoke-Img($req, $res) {
   if (-not $u -or $u -notmatch '^https://(cards|svgs)\.scryfall\.io/') { Send-Text $res 'bad image url' -status 400; return }
   $ext  = if ($u -match '\.png(\?|$)') { '.png' } elseif ($u -match '\.svg(\?|$)') { '.svg' } else { '.jpg' }
   $file = Join-Path $ImgCache ((Get-Hash ($u -replace '\?.*$', '')) + $ext)
-  if (-not (Test-Path $file)) {
+  $pic = Read-CacheFile $file
+  if (-not $pic) {
     try {
       $r = $http.GetAsync($u).Result
       if (-not $r.IsSuccessStatusCode) { Send-Text $res 'image not found' -status ([int]$r.StatusCode); return }
-      [IO.File]::WriteAllBytes($file, $r.Content.ReadAsByteArrayAsync().Result)
+      $pic = $r.Content.ReadAsByteArrayAsync().Result
+      Save-CacheFile $file $pic
     } catch { Send-Text $res 'offline and image not cached' -status 504; return }
   }
-  Send-Bytes $res ([IO.File]::ReadAllBytes($file)) $Mime[$ext] 200 'max-age=31536000, immutable'
+  Send-Bytes $res $pic $Mime[$ext] 200 'max-age=31536000, immutable'
 }
 
 # ---------------- /gatherer?mvid=123 -> Oracle text + rulings read from gatherer.wizards.com
@@ -153,7 +244,8 @@ function Invoke-Gatherer($req, $res) {
   $id = $req.QueryString['mvid']
   if ($id -notmatch '^\d{1,9}$') { Send-Text $res '{"error":"bad multiverse id"}' 'application/json' 400; return }
   $file = Join-Path $ApiCache "gatherer-$id.json"
-  if (Test-Path $file) { Send-Bytes $res ([IO.File]::ReadAllBytes($file)) 'application/json; charset=utf-8' 200; return }
+  $saved = Read-CacheFile $file
+  if ($saved) { Send-Bytes $res $saved 'application/json; charset=utf-8' 200; return }
   try {
     $url = "https://gatherer.wizards.com/Pages/Card/Details.aspx?multiverseid=$id"
     for ($hop = 0; $hop -lt 6; $hop++) {
@@ -174,7 +266,7 @@ function Invoke-Gatherer($req, $res) {
     $json = Convert-GathererPage $html $r.RequestMessage.RequestUri.AbsoluteUri
     if (-not $json) { Send-Text $res '{"error":"Could not read the Gatherer page"}' 'application/json' 502; return }
     $bytes = [Text.Encoding]::UTF8.GetBytes($json)
-    [IO.File]::WriteAllBytes($file, $bytes)
+    Save-CacheFile $file $bytes
     Send-Bytes $res $bytes 'application/json; charset=utf-8' 200
   } catch { Send-Text $res '{"error":"Could not reach Gatherer"}' 'application/json' 502 }
 }
@@ -242,7 +334,9 @@ function Invoke-Info($req, $res) {
   if ($script:PublicUrl -and $script:tunnel -and $script:tunnel.HasExited) { $script:PublicUrl = $null }      # the tunnel stopped
   $json = '{"lan":[' + (($lan | ForEach-Object { & $q $_ }) -join ',') + '],"lanOk":' + ([bool]$script:LanOk).ToString().ToLower() +
           ',"public":' + $(if ($script:PublicUrl) { & $q $script:PublicUrl } else { 'null' }) + ',"internetAsked":' + ([bool]$Internet).ToString().ToLower() +
-          ',"isHost":' + ([bool](Test-HostRequest $req)).ToString().ToLower() + ',"hasTunnelProgram":' + ([bool](Get-Cloudflared)).ToString().ToLower() + '}'
+          ',"isHost":' + ([bool](Test-HostRequest $req)).ToString().ToLower() + ',"hasTunnelProgram":' + ([bool](Get-Cloudflared)).ToString().ToLower() +
+          ',"workers":' + [string]$script:WorkerCount + ',"cardTtl":' + [string]$ApiTtl +
+          ',"waiting":' + $(if (Get-CoolOff) { 'true' } else { 'false' }) + '}'
   Send-Text $res $json 'application/json'
 }
 
@@ -314,6 +408,61 @@ function Invoke-Static($req, $res) {
   Send-Bytes $res ([IO.File]::ReadAllBytes($full)) $Mime['.html']
 }
 
+# ---------------- Workers: the slow jobs, kept off everybody else's path
+# Fetching a card, a card picture or a Gatherer page means waiting on another website, which can take
+# a second or more. The server used to answer one request at a time, so while one player's deck art
+# came down, every other player's game sat still waiting its turn: with a hundred cards to fetch that
+# is a minute of everyone staring at a frozen table. Those three jobs now go on a queue that a few
+# worker threads take from, so the game's own traffic (rooms, pages) is never behind a download.
+# Each worker loads this same file with -DefsOnly to get the functions, then answers whatever it is
+# handed. A worker owns the response it takes and closes it itself.
+if ($DefsOnly) { return }
+
+$SlowPath = { param($p) $p.StartsWith('/api/') -or $p -eq '/img' -or $p -eq '/gatherer' }
+$Queue = New-Object System.Collections.Concurrent.BlockingCollection[object]
+$WorkerBody = {
+  param($queue, $script)
+  . $script -DefsOnly
+  foreach ($ctx in $queue.GetConsumingEnumerable()) {
+    $req = $ctx.Request; $res = $ctx.Response
+    try {
+      $p = $req.Url.AbsolutePath
+      if ($p.StartsWith('/api/'))  { Invoke-Api $req $res }
+      elseif ($p -eq '/img')       { Invoke-Img $req $res }
+      elseif ($p -eq '/gatherer')  { Invoke-Gatherer $req $res }
+      else                         { Send-Text $res 'Not found' -status 404 }
+    } catch {
+      try { Send-Text $res ("Server error: " + $_.Exception.Message) -status 500 } catch {}
+    } finally {
+      try { $res.OutputStream.Close() } catch {}
+    }
+  }
+}
+$Me = $PSCommandPath
+if (-not $Me) { $Me = Join-Path $Root 'server.ps1' }
+$Pool = @()
+if ($Workers -gt 0) {
+  foreach ($i in 1..$Workers) {
+    try {
+      $rs = [runspacefactory]::CreateRunspace(); $rs.Open()
+      $ps = [powershell]::Create(); $ps.Runspace = $rs
+      [void]$ps.AddScript($WorkerBody.ToString()).AddArgument($Queue).AddArgument($Me)
+      $Pool += @{ ps = $ps; handle = $ps.BeginInvoke() }
+    } catch { }        # a worker that will not start is no disaster: see Invoke-Slow below
+  }
+}
+$script:WorkerCount = $Pool.Count     # /info reports this, so a cloud deployment can be checked
+# Hands a request to a worker. With no workers running it is answered here instead, as it used to be,
+# so the server still works even if threads cannot be started.
+function Invoke-Slow($ctx, $req, $res) {
+  if ($Pool.Count) { $Queue.Add($ctx); return $true }
+  $p = $req.Url.AbsolutePath
+  if ($p.StartsWith('/api/'))  { Invoke-Api $req $res }
+  elseif ($p -eq '/img')       { Invoke-Img $req $res }
+  else                         { Invoke-Gatherer $req $res }
+  return $false
+}
+
 # ---------------- start listening
 # Listening on all addresses lets friends on your Wi-Fi connect. Windows only allows that after
 # "Allow friends on my Wi-Fi.bat" has been run once (or when running as administrator).
@@ -349,22 +498,24 @@ try {
   while ($listener.IsListening) {
     $ctx = $listener.GetContext()
     $req = $ctx.Request; $res = $ctx.Response
+    $handedOver = $false                       # a worker has it, and will close it when it is done
     try {
       $p = $req.Url.AbsolutePath
-      if ($p.StartsWith('/api/'))      { Invoke-Api $req $res }
-      elseif ($p -eq '/img')           { Invoke-Img $req $res }
-      elseif ($p -eq '/gatherer')      { Invoke-Gatherer $req $res }
-      elseif ($p.StartsWith('/room/')) { Invoke-Room $req $res }
-      elseif ($p -eq '/info')          { Invoke-Info $req $res }
-      elseif ($p -eq '/tunnel/start')  { Invoke-Tunnel $req $res }
-      else                             { Invoke-Static $req $res }
+      if (& $SlowPath $p)                 { $handedOver = Invoke-Slow $ctx $req $res }
+      elseif ($p.StartsWith('/room/'))    { Invoke-Room $req $res }
+      elseif ($p -eq '/info')             { Invoke-Info $req $res }
+      elseif ($p -eq '/tunnel/start')     { Invoke-Tunnel $req $res }
+      else                                { Invoke-Static $req $res }
     } catch {
+      $handedOver = $false
       try { Send-Text $res ("Server error: " + $_.Exception.Message) -status 500 } catch {}
     } finally {
-      try { $res.OutputStream.Close() } catch {}
+      if (-not $handedOver) { try { $res.OutputStream.Close() } catch {} }
     }
   }
 } finally {
   $listener.Stop()
+  try { $Queue.CompleteAdding() } catch {}                 # lets the workers finish and stop
+  foreach ($w in $Pool) { try { $w.ps.Dispose() } catch {} }
   if ($script:tunnel -and -not $script:tunnel.HasExited) { Stop-Process -Id $script:tunnel.Id -Force -ErrorAction SilentlyContinue }
 }

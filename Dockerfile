@@ -12,11 +12,16 @@ WORKDIR /app
 COPY server.ps1 arcane-table.html card-finder.html magic-rules.html ./
 COPY battlefields ./battlefields
 
-# Card data, card pictures and saved rooms are written here while people play.
+# Card data, card pictures and saved rooms are written here while people play. Mount something that
+# outlives the container on /app/cache (CACHE_DIR points elsewhere) and games survive a new deployment.
 RUN mkdir -p /app/cache && useradd --system --create-home arcane && chown -R arcane /app/cache
 USER arcane
 ENV HOME=/home/arcane POWERSHELL_TELEMETRY_OPTOUT=1
+VOLUME /app/cache
 
-ENV PORT=8787
+# PORT: the port to listen on. WORKERS: threads for card lookups and pictures, so one slow download
+# does not hold up everyone's game. CARD_TTL: seconds a saved Scryfall answer is used before asking
+# again (a day by default), which keeps a shared server well inside Scryfall's rate limit.
+ENV PORT=8787 WORKERS=6 CARD_TTL=86400
 EXPOSE 8787
 CMD ["pwsh", "-NoLogo", "-NoProfile", "-File", "/app/server.ps1"]

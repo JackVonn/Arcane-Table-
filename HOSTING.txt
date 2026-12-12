@@ -41,6 +41,23 @@ There are three ways to get that one server. Pick one.
    To update later: push to GitHub, wait for the green tick on the Actions
    tab, then in Lightsail press "Modify your deployment" > "Save and deploy".
 
+   SETTINGS YOU CAN GIVE IT (all optional; "Environment variables" in the
+   same deployment screen)
+     PORT       8787    the port to listen on.
+     WORKERS    6       threads for card lookups and card pictures. The game's
+                        own traffic never queues behind a download: with this
+                        at 0 the server answers one request at a time, which
+                        froze everyone else's table while one player's deck
+                        art came down (measured: a room poll went from 114 ms
+                        to 8 seconds; with workers it stays at about 20 ms).
+     CARD_TTL   86400   seconds a saved Scryfall answer is used before asking
+                        Scryfall again. A day is plenty, and it is what keeps
+                        a server with several players on it well inside
+                        Scryfall's rate limit. 0 asks every time (don't).
+     CACHE_DIR  /app/cache   where saved cards, pictures and rooms are kept.
+   Open https://your-address/info to see these back (it also tells you how
+   many workers started), and it is the health-check path Lightsail uses.
+
    The other AWS way is a small EC2 machine with Docker on it:
        docker run -d --restart unless-stopped -p 80:8787 \
          ghcr.io/jackvonn/arcane-table:christian-version
@@ -62,14 +79,26 @@ GOOD TO KNOW BEFORE YOU PUT IT ONLINE
   delete the service when you stop using it.
 - There is no password on the site. Anyone who learns the address can open
   the game and make rooms. A room can only be joined with its 6-letter
-  code. Share the address only with your group.
+  code. Share the address only with your group. Two reasons to keep it
+  close: strangers would be playing on your AWS bill, and their card
+  searches go to Scryfall with your server's name on them, which is how a
+  server gets rate-limited (the game now saves answers for a day and backs
+  off when Scryfall asks it to, so your own group will not cause that).
 - Decks, profiles and custom cards stay in each player's own browser. They
   are not on the server, so everyone builds or imports their decks once on
   the new address (Decks tab > Export on the old one, Import on the new).
-- Rooms are kept on the server's disk. A new deployment starts with no
-  rooms: finish your game before you update.
-- The server handles one request at a time. That is plenty for a few
-  tables of friends; it is not built for hundreds of players.
+- Rooms are kept on the server's disk, under CACHE_DIR. A new deployment
+  starts with a fresh container, so unless you have pointed CACHE_DIR at a
+  disk that outlives it, a new deployment throws away rooms: finish your
+  game before you update.
+- Card lookups and pictures run on a few worker threads (WORKERS), so one
+  slow download no longer holds up everybody's table. Rooms and pages are
+  still answered one at a time, which is plenty for a few tables of
+  friends; it is not built for hundreds of players.
+- The first time anyone loads a deck's art, every picture is fetched from
+  Scryfall and kept. After that it comes off the server's own disk, so the
+  second game is much quicker. Point CACHE_DIR at a lasting disk and you
+  keep that head start across deployments.
 - Not tried by the author of this file: the AWS steps themselves. The
   image is built and checked automatically on GitHub, but nobody has yet
   clicked through Lightsail with it.
