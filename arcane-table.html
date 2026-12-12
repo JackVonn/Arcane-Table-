@@ -185,6 +185,8 @@ label{color:var(--dim)}
 .ci.mayplay{border-radius:6%;box-shadow:0 0 0 2px #ffb52e,0 0 12px 4px #ff8a1ecc;margin-left:10px}
 .ci.mayplay.lookonly{box-shadow:0 0 0 2px #8aa0b8,0 0 8px 2px #8aa0b888;opacity:.9}
 .ci.mayplay::before{content:attr(data-mp);position:absolute;top:-9px;left:50%;transform:translateX(-50%);background:#b9610a;color:#fff;font-size:10px;padding:0 6px;border-radius:8px;white-space:nowrap;z-index:2}
+/* What a card costs now, when that is less than what is printed on it (like Arena) */
+.ci.cheaper[data-cost]::before{content:attr(data-cost);position:absolute;top:-9px;left:50%;transform:translateX(-50%);background:#1d7a44;color:#fff;font-size:10px;font-weight:600;padding:0 6px;border-radius:8px;white-space:nowrap;z-index:2;box-shadow:0 0 0 1px #0006}
 .ci.cmdr[data-tax]::before{content:"tax " attr(data-tax);position:absolute;top:-9px;left:50%;transform:translateX(-50%);background:#5b4bd6;color:#fff;font-size:10px;padding:0 6px;border-radius:8px;white-space:nowrap;z-index:2}
 @keyframes cmdrGlow{50%{box-shadow:0 0 0 2px #b3a6ff,0 0 22px 9px #7f9bffee}}
 .ci.atking{box-shadow:0 0 0 2px var(--red);border-radius:5%}
@@ -2002,7 +2004,12 @@ function handHTML(pl, p) {
   // the top card of the library, when a permanent lets its owner look at it or play it (Courser of Kruphix, Future Sight)
   const tc = G.rules ? topCard(p) : null;
   const top = tc ? ciHTML(tc.x).replace('<div class="ci ', `<div title="The top card of your library. ${tc.play ? 'You may play it from there: double-click it.' : 'You may look at it.'}" data-mp="${tc.play ? 'top of library' : 'top of library · look only'}" class="ci mayplay ${tc.play ? '' : 'lookonly'} `) : '';
-  return pl.z.hand.map(x => ciHTML(x)).join('') + ex + top + cmd;      // the commander waits at the right end of the hand
+  // a card whose cost has come down wears what it costs now, as Arena does
+  const hand = pl.z.hand.map(x => {
+    const cs = costShown(x.card, p);
+    return cs ? ciHTML(x).replace('<div class="ci ', `<div data-cost="${esc(cs.now)}" title="${esc(x.card.name)} costs ${cs.now} to cast instead of ${cs.was} — ${cs.cut} less." class="ci cheaper `) : ciHTML(x);
+  }).join('');
+  return hand + ex + top + cmd;      // the commander waits at the right end of the hand
 }
 function pileHTML(pl, zone) {
   const z = pl.z[zone];
@@ -2828,12 +2835,17 @@ $('#play').addEventListener('click', async e => {
             x.tapped = false; delete x.mt; log(`${G.players[f.p].name} untaps ${x.card.name} again (the mana was not spent)`); return render();
           }
         }
+        // Arena-like: a click on your own permanent uses its ability. After mana, so clicking a land
+        // still taps it, and before the dead ends below, so a tapped permanent whose ability needs no
+        // {T} (sacrifice it, pay mana, remove a counter) can still be used by clicking it.
+        if (usableNow(x, f.p)) return useAbility(f);
         if (x.tapped) return toast(`${x.card.name} untaps at the start of your turn.`, 3000);
       }
       // With the rules on, a click never just taps something: permanents tap by attacking, for mana, or to pay for an ability
       if (G.rules) return toast(x.faceDown ? 'A face-down card does nothing when clicked.'
-        : isCreature(x) ? `${x.card.name} taps by attacking (in your attack step)${abilitiesOf(x.card).some(a => a.zone === 'battlefield') ? ' or by using its ability: right-click it' : ''}.`
-        : `${x.card.name} has nothing to tap for. Right-click it for its abilities${abilitiesOf(x.card).some(a => a.zone === 'battlefield') ? '' : ' (it has none the game can use)'}.`, 4200);
+        // Getting here means no ability of its own can be used at this moment, so say which it is
+        : isCreature(x) ? `${x.card.name} taps by attacking (in your attack step)${abilitiesOf(x.card).some(a => a.zone === 'battlefield') ? ". Its ability can't be used right now — right-click to see why" : ''}.`
+        : `${x.card.name} has nothing to tap for.${abilitiesOf(x.card).some(a => a.zone === 'battlefield') ? " Its ability can't be used right now — right-click to see it." : ' It has no ability the game can use.'}`, 4200);
       x.tapped = !x.tapped; log(`${G.players[f.p].name} ${x.tapped ? 'taps' : 'untaps'} ${cname(x, 'battlefield')}`); render();
     }
   }
@@ -3282,6 +3294,25 @@ function costCut(card, p, tg, quiet) {
   return { cut, why: why.join(', ') };
 }
 // Called by moveInst: a permanent just arrived on the battlefield
+// A parsed cost written back out as mana symbols, in the order a card prints them: {X} then generic then colours
+function costText(cost) {
+  const col = cost.colored.map(cols => `{${cols.join('/')}}`).join('');
+  return '{X}'.repeat(cost.xs || 0) + (cost.generic || (!col && !cost.xs) ? `{${cost.generic || 0}}` : '') + col;
+}
+/* Arena shows what a card costs now, not only what is printed on it, so a discount can be seen at a
+   glance instead of worked out. This gives the badge text for a card in hand whose cost has come down
+   — The Ur-Dragon's eminence, an affinity or a "costs {1} less for each…" — and nothing when it has
+   not. Only the generic part of a cost can be reduced (rule 601.2f), so a card with no generic mana in
+   its cost ({R}{R}) shows nothing however many reductions are about. */
+function costShown(c, p) {
+  if (!G || !G.rules) return null;
+  const base = parseCost(c.mana);
+  if (!base.generic) return null;
+  let cut = 0;
+  try { cut = Math.min(base.generic, costCut(c, p, [], true).cut || 0); } catch (e) { return null; }
+  if (cut <= 0) return null;
+  return { now: costText({ ...base, generic: base.generic - cut }), was: costText(base), cut };
+}
 function enterBattlefield(x) {
   if (x.faceDown) return;
   const t = faceText(x.card, false).replace(/\([^)]*\)/g, '');
@@ -3539,7 +3570,26 @@ function gainedLife(p, amount) {
 /* ---------- More things abilities watch for ----------
    Found by tests/trig-audit.sh, which reads every Commander-legal card and lists the triggers nothing acts on. */
 // Runs fn(y, q, line) for every ability line of every face-up permanent on the table
-function eachLine(fn) { G.players.forEach((pl, q) => { if (pl.lost) return; pl.z.battlefield.slice().forEach(y => { if (y.faceDown) return; for (const line of linesOf(y)) fn(y, q, line); }); }); }
+/* Rule 113.6: an ability does nothing from a zone other than the battlefield unless it says it does.
+   The ones that say so are the eminence abilities and their like — "as long as ~ is in the command zone
+   or on the battlefield", "if ~ is in the command zone" — and they do their work while the commander
+   waits in the command zone, which for The Ur-Dragon, Edgar Markov or Oloro is most of a game.
+   workingCards gives every card of a player's whose abilities are live, each with the test a line has
+   to pass to count: null on the battlefield, where every line counts, and a pattern anywhere else. */
+const FROM_COMMAND = /\bin the command zone\b/i;
+const lineWorks = (line, only) => !only || only.test(line);
+function workingCards(pl) {
+  const out = [];
+  for (const y of pl.z.battlefield.slice()) if (!y.faceDown) out.push([y, null]);
+  for (const y of pl.z.command.slice()) if (!y.faceDown) out.push([y, FROM_COMMAND]);
+  return out;
+}
+function eachLine(fn) {
+  G.players.forEach((pl, q) => {
+    if (pl.lost) return;
+    for (const [y, only] of workingCards(pl)) for (const line of linesOf(y)) if (lineWorks(line, only)) fn(y, q, line);
+  });
+}
 const trig = (y, q, effect, ctx = {}) => pushAbility(y, q, effect.trim(), { ctx, kind: 'trig' });
 const whoFits = (w, q, p) => { w = w.toLowerCase(); return /^you\b/.test(w) ? q === p : /^an opponent/.test(w) ? q !== p : true; };
 const oneOf = ph => ph.replace(/s you control\b/, ' you control').replace(/s$/, '');
@@ -3856,18 +3906,23 @@ const TRIG = {
   mainMine: /^at the beginning of (?:your (?:first|precombat) main phase|each of your main phases), (.+)$/i, mainAny: /^at the beginning of each (?:player's |opponent's )?(?:first|precombat) main phase, (.+)$/i,
   main2Mine: /^at the beginning of (?:(?:each of )?your (?:second|postcombat) main phases?|each of your main phases), (.+)$/i, main2Any: /^at the beginning of each (?:player's |opponent's )?(?:second|postcombat) main phase, (.+)$/i,
 };
-const CAST_RE = /^whenever (an opponent|you|a player) casts? ((?:their|your) first |an? )?(.*?) ?spell( with (?:mana value|power|toughness) \d+ or (?:greater|less)| from anywhere other than your hand| from your hand| during (?:your|their own|an opponent's|each opponent's) turn| each turn)*, (.+)$/i;
+// "another Vampire spell" (Edgar Markov) counts as well as "a Vampire spell": the spell being cast is
+// never the permanent whose ability this is, so "another" is already true. Without it the whole trigger
+// was read as a spell type called "another Vampire" and quietly dropped.
+const CAST_RE = /^whenever (an opponent|you|a player) casts? ((?:their|your) first |an? |another )?(.*?) ?spell( with (?:mana value|power|toughness) \d+ or (?:greater|less)| from anywhere other than your hand| from your hand| during (?:your|their own|an opponent's|each opponent's) turn| each turn)*, (.+)$/i;
 // Turns a simple effect into steps, or null when it is more than the engine understands
 // One triggered ability of permanent y (controlled by q). ctx.caster = who cast the spell, for "unless that player pays"
 // Fires every ability of that kind printed on y. Returns how many there were.
-function fire(y, q, kind, ctx) {
+function fire(y, q, kind, ctx, only) {
   let n = 0;
   if (y.faceDown) return 0;
-  for (const line of linesOf(y)) { const m = line.match(TRIG[kind]); if (!m) continue; if (kind === 'attack' && /for the first time each turn,/i.test(line)) { if (y.atk1 === turnKey()) continue; y.atk1 = turnKey(); } n++; runTrigger(y, q, m[1], ctx); }
+  for (const line of linesOf(y)) { if (!lineWorks(line, only)) continue; const m = line.match(TRIG[kind]); if (!m) continue; if (kind === 'attack' && /for the first time each turn,/i.test(line)) { if (y.atk1 === turnKey()) continue; y.atk1 = turnKey(); } n++; runTrigger(y, q, m[1], ctx); }
   return n;
 }
 function stepTriggers(mine, anyones) {
-  G.players.forEach((pl, q) => pl.z.battlefield.slice().forEach(y => { if (q === G.active) fire(y, q, mine, { hitP: G.active }); fire(y, q, anyones, { hitP: G.active }); }));      // "that player" = whose step it is
+  // "that player" = whose step it is. Command-zone abilities that say they work from there join in
+  // (Oloro's "at the beginning of your upkeep, if ~ is in the command zone, you gain 2 life").
+  G.players.forEach((pl, q) => { for (const [y, only] of workingCards(pl)) { if (q === G.active) fire(y, q, mine, { hitP: G.active }, only); fire(y, q, anyones, { hitP: G.active }, only); } });
   if (mine === 'upkeepMine') hostUpkeep();
 }
 const typeIs = (type, w) => new RegExp('\\b' + w + '\\b', 'i').test(type);
@@ -3911,9 +3966,10 @@ async function castTriggers(uid, p, fromZone) {
     if ((m = head.match(/ during (your|their own|an opponent's|each opponent's) turn/i))) { const w = m[1].toLowerCase(); if (w === 'your' ? G.active !== q : w === 'their own' ? G.active !== p : G.active === q) return false; }
     return true;
   };
-  G.players.forEach((pl, q) => pl.z.battlefield.forEach(y => {
+  G.players.forEach((pl, q) => workingCards(pl).forEach(([y, only]) => {
     if (y.faceDown) return;
     for (const line of linesOf(y)) {
+      if (!lineWorks(line, only)) continue;        // eminence: "whenever you cast another Vampire spell, if ~ is in the command zone…"
       const nth = line.match(/^whenever (you cast your|an opponent casts their|a player casts their) (second|third) spell each turn, (.+)$/i);
       if (nth) {                                             // "Whenever you cast your second spell each turn, draw a card."
         const w = nth[1].toLowerCase(), fits = w.startsWith('you') ? q === p : w.startsWith('an opp') ? q !== p : true;
@@ -3931,7 +3987,8 @@ async function castTriggers(uid, p, fromZone) {
     }
   }));
   for (const t of todo) {
-    const cur = findInst(t.y.uid); if (!cur || cur.zone !== 'battlefield') continue;
+    // still where its ability works from: the battlefield, or the command zone for an eminence ability
+    const cur = findInst(t.y.uid); if (!cur || (cur.zone !== 'battlefield' && cur.zone !== 'command')) continue;
     if (t.raw) log(`Trigger check — ${t.y.card.name} (${G.players[t.q].name}): ${oneLine(t.raw, 220)}`, 't');
     else await runTrigger(cur.x, cur.p, t.effect, { caster: p });
   }
@@ -4156,6 +4213,15 @@ $('#rulesOn').onchange = e => {
    further down), and equip their equipment. They never respond on other players' turns.
    In an online room the host's browser moves the bots. */
 const humansDefending = () => attackers().some(a => { const d = G.players[a.x.atkP]; return d && !d.bot && !d.lost; });
+// Could a player at this screen actually block? Not just "do they have a creature", but is there a
+// creature of theirs that is allowed to block one of the attackers — untapped, not already blocking,
+// and not shut out by flying, menace, protection and the rest. When the answer is no, the block step
+// has nothing to ask anybody, so auto-pass walks through it as Arena does.
+const blocksPossible = () => attackers().some(a => {
+  const d = G.players[a.x.atkP];
+  return d && !d.bot && !d.lost && d.z.battlefield.some(y =>
+    isCreature(y) && !y.faceDown && !y.tapped && y.blk == null && !cantBlock(y, a.x.atkP, a.x, a.p));
+});
 const botDriver = () => !G.online || !!(NET && NET.data && NET.data.lobby && NET.data.lobby.host === NET.cid);
 // Who dies if attacker a (controlled by ap) is blocked by b (controlled by bp)
 function fight(a, ap, b, bp) {
@@ -4840,6 +4906,15 @@ function countClause(s) {
 // "if you control six or more lands", "if that player controls more lands than you"… true / false, or null when not understood
 function condCheck(raw, p, src, last, dry) {
   const t = String(raw).toLowerCase().trim(); let m;
+  // "if ~ is in the command zone", "as long as ~ is in the command zone or on the battlefield": the
+  // condition an eminence ability hangs on (The Ur-Dragon, Edgar Markov, Oloro). Without this the
+  // ability was thrown away as something the game could not read.
+  if ((m = t.match(/^(?:~|it|this \w+) is (?:still )?(?:in|on) the (command zone|battlefield)(?: or (?:in|on) the (command zone|battlefield))?$/))) {
+    if (dry) return true;
+    const where = [m[1], m[2]].filter(Boolean).map(w => w === 'command zone' ? 'command' : 'battlefield');
+    const f = src ? findInst(src.uid) : null;
+    return !!f && where.includes(f.zone);
+  }
   const seatOf = w => w === 'you' ? [p] : w === 'that player' ? (last ? [last.p] : []) : opponentsOf(p).filter(i => !G.players[i].lost);
   const countFor = (q, phrase) => { const sp = parseSpec(phrase); return !sp.bad && !sp.loose ? G.players[q].z.battlefield.filter(x => specMatch({ ...sp, ctrl: '' }, x, q, q, src ? src.uid : -1)).length : countControlled(q, phrase, src); };
   const okPhrase = phrase => { const sp = parseSpec(phrase); return (!sp.bad && !sp.loose) || /^(other )?(basic )?[a-z]+$/.test(phrase.trim()); };
@@ -5780,7 +5855,9 @@ async function runTrigger(y, q, effect, ctx = {}) {
 }
 async function resolveAbility(f) {
   const a = f.x.abil, q = f.p, owner = G.players[q].name, name = a.srcName;
-  const sf = findInst(a.src), src = sf && sf.zone === 'battlefield' ? sf.x : null;
+  // The source is still around if it is on the battlefield, or in the command zone for an ability that
+  // works from there — otherwise "if ~ is in the command zone" could never be true of a commander.
+  const sf = findInst(a.src), src = sf && (sf.zone === 'battlefield' || sf.zone === 'command') ? sf.x : null;
   if (a.kediss) { await kedissResolve(a, q, src); removeFromStack(f.x.uid); return; }
   if (a.cascade != null) { await cascadeResolve(a, q); removeFromStack(f.x.uid); return; }
   let e = a.text.trim().replace(/\.$/, ''), skip = false;
@@ -6595,12 +6672,12 @@ function autoStepTick() {
   let idle = false;
   if (pl.bot) {                                               // a bot is attacking people who have nothing to block with
     if (!botDriver() || ph !== 'block' || !humansDefending()) return;
-    idle = !attackers().some(a => { const d = G.players[a.x.atkP]; return d && !d.bot && !d.lost && d.z.battlefield.some(y => isCreature(y) && !y.tapped && !y.faceDown); });
+    idle = !blocksPossible();
   } else {
     if (!canControl(p)) return;
     if (ph === 'main1' || ph === 'main2') idle = !canDoSomething(p);
     else if (ph === 'attack') idle = !attackers().length && !pl.z.battlefield.some(x => canAttackNow(x, p));
-    else if (ph === 'block') idle = !humansDefending() && !assigning;
+    else if (ph === 'block') idle = !blocksPossible() && !assigning;      // nobody who could block: nothing to stop for
     else if (ph === 'damage') idle = true;
     else if (ph === 'end') idle = pl.z.hand.length <= 7 || pl.z.battlefield.some(x => hasText(x, /no maximum hand size/i));
   }
@@ -7173,14 +7250,34 @@ function playableNow(x, p, zone) {
   cost.generic = Math.max(0, cost.generic - costCut(c, p, [], true).cut);
   return !!planPayment(p, cost);
 }
-function usableNow(x, p) {
-  if (x.faceDown) return false;
+// Can this one ability be used right now — the timing right, and every part of its cost payable
+// (rule 602.2)? Asked of a single ability so that a click can offer exactly the ones that would work.
+function abUsable(x, p, ab) {
   const pl = G.players[p], myMain = p === G.active && /^main/.test(phase()) && !stackItems().length;
-  return abilitiesOf(x.card).some(ab => ab.zone === 'battlefield' && (ab.sorcery ? myMain : hasPrio(p)) && !ab.cost.other.length
+  return ab.zone === 'battlefield' && (ab.sorcery ? myMain : hasPrio(p)) && !ab.cost.other.length
     && (!ab.cost.tap || canUseTap(x, p)) && (!ab.cost.untap || x.tapped) && (!ab.cost.life || pl.life >= ab.cost.life)
     && (ab.cost.loyalty == null || (x.loyT !== turnKey() && (x.counters.loyalty || 0) + ab.cost.loyalty >= 0))
     && (!ab.cost.ctr || (x.counters[ab.cost.ctr.kind] || 0) >= ab.cost.ctr.n) && (!ab.cost.discard || pl.z.hand.length)
-    && (ab.kind !== 'equip' || pl.z.battlefield.some(isCreature)) && !parseCost(ab.cost.mana).xs && !!planPayment(p, parseCost(ab.cost.mana)));
+    && (ab.kind !== 'equip' || pl.z.battlefield.some(isCreature)) && !parseCost(ab.cost.mana).xs && !!planPayment(p, parseCost(ab.cost.mana));
+}
+function usableNow(x, p) {
+  if (x.faceDown) return false;
+  return abilitiesOf(x.card).some(ab => abUsable(x, p, ab));
+}
+// Which of a permanent's abilities a click would offer, in printed order
+const usableAbilities = (x, p) => x.faceDown ? [] : abilitiesOf(x.card).filter(ab => abUsable(x, p, ab));
+/* Using an ability the way Arena does: click the permanent. One ability that can be used goes off at
+   once; with more than one, it asks which. (Before this, a click said "right-click it" and the
+   abilities were only in the right-click menu, which is still there and still lists every one of
+   them, including those that cannot be paid for right now.) */
+async function useAbility(f) {
+  const { x, p } = f, c = x.card, abs = usableAbilities(x, p);
+  if (!abs.length) return false;
+  if (abs.length === 1) return activate(f, abs[0]);
+  const i = await pickOption(`${c.name}: which ability?`, abs.map(ab => nameIt(ab.label, c)));
+  const still = findInst(x.uid);                      // it may have gone while the question was up
+  if (i == null || !still || still.zone !== 'battlefield') return false;
+  return activate(still, abs[i]);
 }
 function hintPlayable() {
   const seat = mySeat();
