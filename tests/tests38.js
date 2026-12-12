@@ -85,19 +85,66 @@ window.addEventListener('load', () => setTimeout(async () => {
     G = buildGame(seats([{ name: 'Mike' }, { name: 'Christian' }]), 40, true); render();
     openMulligans(G);
     mullCheck();
+    // Mike goes first, so Christian is asked for his hand first and Mike last: that leaves Mike
+    // holding the screen when his turn begins, instead of stranding it with whoever was asked last.
     ok('the first opening hand is gated too', await until(() => up()), 'gate never came up');
     ok('and the hand is not on screen yet', document.getElementById('overlay').style.display !== 'flex');
-    ok('it names the player whose hand it is', /Mike/.test(gtext()));
+    ok('the player who does not go first is asked first', /Christian/.test(gtext()) && !/Mike/.test(gtext()), gtext().slice(0, 80));
     document.getElementById('pgGo').click();
     ok('after confirming, their opening hand is shown', await until(() => document.getElementById('overlay').style.display === 'flex'), 'mulligan box never opened');
-    ok('it is the right hand', /Mike: your opening hand/.test(document.getElementById('ovBox').textContent));
+    ok('it is the right hand', /Christian: your opening hand/.test(document.getElementById('ovBox').textContent));
     document.getElementById('mlKeep').click();
     ok('then the screen is passed before the next opening hand', await until(() => up()), 'second gate never came up');
-    ok('and that one names the second player', /Christian/.test(gtext()) && !/Mike/.test(gtext()));
+    ok('and that one names the player who goes first', /Mike/.test(gtext()) && !/Christian/.test(gtext()));
     document.getElementById('pgGo').click();
-    ok('the second opening hand follows', await until(() => /Christian: your opening hand/.test(document.getElementById('ovBox').textContent)), 'second hand never shown');
+    ok('the second opening hand follows', await until(() => /Mike: your opening hand/.test(document.getElementById('ovBox').textContent)), 'second hand never shown');
     document.getElementById('mlKeep').click(); await wait(200);
     ok('with everyone kept, no screen is left up', !up());
+
+    // ---- the screen must end up with whoever's turn it is (the bug this fixes) ----
+    // Before: the opening hands were asked for in seat order, so the screen was left with the last
+    // player asked while it was the first player's turn, and there was no way to hand it back.
+    const ovOpen = () => document.getElementById('overlay').style.display === 'flex';
+    const startGameOf = async list => {
+      gateFor = -1; mullBusy = false; try { closeOverlay(); } catch { } try { gateClose(); } catch { }
+      G = buildGame(seats(list), 40, true); openMulligans(G); render();
+      const order = [];
+      for (let i = 0; i < 40; i++) {
+        mullCheck(); await wait(120);
+        if (up()) { order.push('pass:' + gate().querySelector('.pgName').textContent); document.getElementById('pgGo').click(); await wait(100); continue; }
+        if (ovOpen() && document.getElementById('mlKeep')) { document.getElementById('mlKeep').click(); await wait(100); continue; }
+        if (!mullPending()) break;
+      }
+      return order;
+    };
+
+    let order = await startGameOf([{ name: 'Mike' }, { name: 'Christian' }, { name: 'Jack' }]);
+    ok('three people: once the opening hands are done the screen is the starting player\'s',
+      G.viewHand === G.active && G.active === 0, `shows ${G.viewHand} (${G.players[G.viewHand].name}), turn ${G.active}`);
+    ok('and that player can see their hand', G.revealed === true && gateFor === 0);
+    ok('the one who goes first is asked for their hand last, so they still hold the screen',
+      order.length === 3 && order[2] === 'pass:Mike', order.join(' -> '));
+    ok('nobody is left pressing "Show hand"', !document.querySelector('#handbar [data-act="reveal"]'));
+    ok('no pass screen is left up', !up());
+
+    // the view keeps following whoever's turn it is, round after round
+    const seen = [];
+    for (let t = 0; t < 4; t++) {
+      trim(G.active); endTurn(); await wait(100);
+      if (up()) { document.getElementById('pgGo').click(); await wait(100); }
+      seen.push(`${G.players[G.active].name}=>${G.players[G.viewHand].name}`);
+    }
+    ok('every turn is shown from the view of the player whose turn it is',
+      seen.every(s => s.split('=>')[0] === s.split('=>')[1]), seen.join(', '));
+
+    // a bot going first has no hand to show, so a person's view is kept until it is a person's turn
+    order = await startGameOf([{ name: 'Botty', bot: true }, { name: 'Mike' }, { name: 'Christian' }]);
+    ok('with a bot first, nobody is asked to take the screen for the bot', !G.players[G.viewHand].bot);
+    ok('and the first person asked is not the bot', order.length === 2 && !order.includes('pass:Botty'), order.join(' -> '));
+    trim(G.active); endTurn(); await wait(100);
+    ok('when the turn reaches a person, the screen is passed to them', up() && /Mike/.test(gtext()), 'active=' + G.active);
+    document.getElementById('pgGo').click(); await wait(100);
+    ok('and it is their own view they get', G.viewHand === G.active && G.revealed === true);
 
     // ---- an online room has nothing to pass ----
     G = buildGame(seats([{ name: 'Mike' }, { name: 'Christian' }]), 40, true); G.online = true; render();

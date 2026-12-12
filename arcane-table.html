@@ -1852,7 +1852,9 @@ function buildGame(seats, life, hideHands) {
   if (g.players.length === 2) log(`${g.players[0].name} goes first and skips the first draw (rule 103.8a)`);
   else draw(0, 1);
   const humans = g.players.map((pl, i) => pl.bot ? -1 : i).filter(i => i >= 0);
-  g.viewHand = humans.length ? humans[0] : 0;
+  // The screen starts with the player whose turn it is, if that is a person at this screen; when a bot
+  // goes first there is no hand of theirs to show, so it starts with the first person instead.
+  g.viewHand = !g.players[g.active].bot ? g.active : (humans.length ? humans[0] : 0);
   g.revealed = !hideHands || humans.length === 1;      // one person at the screen: nothing to hide from
   gateFor = -1;                                        // a new game: nobody has claimed the screen yet
   return g;
@@ -1953,9 +1955,17 @@ function render() {
       ? `<div data-p="${me}"><b>Your hand (${hp.z.hand.length})</b><br><span class="dim" style="font-size:12px">Room ${esc(NET.room)} · ${G.active === me ? '<span style="color:var(--gold)">your turn</span>' : esc(G.players[G.active].name) + '\'s turn'}</span><br><span class="dim" style="font-size:11px">${netStatus()}</span></div>`
       : `<b>Watching room ${esc(NET ? NET.room : '')}</b><br><span class="dim" style="font-size:11px">${netStatus()} · hands are hidden</span>`;
   } else {
+    // While the screen still has to be handed over, the pass screen asks for that and there is no
+    // "Show hand" button to press: it covers everything until the right person says they have it.
+    // The button below it is only a way back if the pass screen is somehow not up, and is hidden
+    // behind it the rest of the time. Once a player is holding the screen, "Show hand" works as
+    // before, so hiding your own hand by hand stays undoable.
+    const toPass = gateNeeded(G.viewHand);
     setHand(G.revealed
       ? `<div class="hand fan arc drop" data-zone="hand" data-p="${G.viewHand}">${handHTML(hp, G.viewHand)}</div>`
-      : `<div class="hand" data-p="${G.viewHand}" style="align-items:center;justify-content:center"><button class="primary" data-act="reveal">Show ${esc(hp.name)}'s hand</button><span class="dim" style="margin-left:10px">(${esc(hp.name)} only — others look away)</span></div>`);
+      : toPass
+        ? `<div class="hand" data-p="${G.viewHand}" style="align-items:center;justify-content:center"><button class="primary" data-act="passnow">Pass the screen to ${esc(hp.name)}</button></div>`
+        : `<div class="hand" data-p="${G.viewHand}" style="align-items:center;justify-content:center"><button class="primary" data-act="reveal">Show ${esc(hp.name)}'s hand</button><span class="dim" style="margin-left:10px">(${esc(hp.name)} only — others look away)</span></div>`);
     const others = G.players.map((p, i) => i === G.viewHand ? '' : `<button data-act="viewhand" data-i="${i}">${esc(p.name)}</button>`).join('');
     $('#handTools').innerHTML = `<div data-p="${G.viewHand}"><b>${esc(hp.name)}'s hand (${hp.z.hand.length})</b> ${G.revealed ? '<button data-act="hide">Hide hand</button>' : ''}${others ? `<div class="row" style="margin-top:4px"><span class="dim" style="font-size:12px">Show the hand of</span>${others}</div>` : ''}</div>`;
   }
@@ -2403,6 +2413,8 @@ async function doAct(act, p, el, ev) {
     case 'viewhand': G.viewHand = +el.dataset.i; G.revealed = !G.hideHands; break;
     case 'reveal': G.revealed = true; break;
     case 'hide': G.revealed = false; break;
+    // Puts the pass screen back up for the person it belongs to, if it is not up already
+    case 'passnow': { const s = G.players[G.active] && !G.players[G.active].bot ? G.active : G.viewHand; if (!gateUp()) passGate(s, `${G.players[s].name}'s turn.`); break; }
     case 'players': await playersEffect(actor(), `${G.players[actor()].name}'s effect`); break;
     case 'endcombat': endCombat(); break;
     case 'focus': { const cur = focusP == null ? (bfOn() ? -1 : G.viewHand) : focusP; focusP = cur === p ? -1 : p; break; }   // table view: open or close a player's full board
@@ -7042,7 +7054,18 @@ function openMulligans(g) {
 let mullBusy = false;
 async function mullCheck() {
   if (!G || !G.mull || mullBusy || gateUp() || $('#overlay').style.display === 'flex' || !$('#play').classList.contains('on')) return;
-  const seat = G.online ? (NET ? NET.me : -1) : G.players.findIndex((pl, i) => G.mull[i] === 'ask' && !pl.bot);
+  // On one shared screen the opening hands are asked for in turn order starting after the player who
+  // goes first, so that player is asked last and is still holding the screen when their turn begins.
+  // (Asking in seat order left the screen with whoever was asked last, and nothing handed it back.)
+  let seat = -1;
+  if (G.online) seat = NET ? NET.me : -1;
+  else {
+    const n = G.players.length;
+    for (let k = 1; k <= n; k++) {
+      const s = (G.active + k) % n;
+      if (G.mull[s] === 'ask' && !G.players[s].bot) { seat = s; break; }
+    }
+  }
   if (seat < 0 || G.mull[seat] !== 'ask') return;
   mullBusy = true;
   try {
@@ -7069,6 +7092,10 @@ async function mullCheck() {
       }
     } else { G.mull = { ...G.mull, [seat]: 'keep' }; log(`${G.players[seat].name} keeps their hand`, 't'); if (!mullPending()) log('Everyone has kept: the game begins', 't'); }
   } finally { mullBusy = false; }
+  // Everyone has their opening hand: the screen goes to whoever's turn it is. Normally they were the
+  // last one asked and already have it; this catches the rest (a hand kept without being asked, a
+  // game picked back up) so the screen can never be left with somebody whose turn it is not.
+  if (G && !mullPending() && gateNeeded(G.active)) passGate(G.active, `${G.players[G.active].name} goes first.`);
   render();
 }
 
