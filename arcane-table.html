@@ -369,6 +369,18 @@ label{color:var(--dim)}
 .cmddmg{color:#e8a060;font-size:12px}
 .pick{display:flex;flex-direction:column;gap:4px;max-height:220px;overflow:auto}
 .pick label{color:var(--text)}
+/* Choosing cards (discard, sacrifice, and the rest): the cards themselves, clicked to pick, the way
+   Arena does it. Nothing has to be dragged anywhere. */
+.cardpick{--cw:132px;display:flex;flex-wrap:wrap;gap:10px;justify-content:center;max-height:62vh;overflow:auto;padding:4px 2px 8px;width:min(1000px,90vw);box-sizing:border-box}
+.cardpick .cpc{position:relative;cursor:pointer;border-radius:5%;transition:transform .12s,box-shadow .12s}
+.cardpick .cpc:hover{transform:translateY(-6px)}
+.cardpick .cpc.on{transform:translateY(-10px);box-shadow:0 0 0 3px var(--gold),0 10px 26px #000b}
+.cardpick .cpc.on .cpTick{display:flex}
+.cardpick .cpTick{display:none;position:absolute;top:-8px;right:-8px;width:26px;height:26px;border-radius:50%;background:var(--gold);color:#17120a;
+  align-items:center;justify-content:center;font-weight:700;font-size:15px;box-shadow:0 2px 8px #000a}
+.cardpick .cpNote{position:absolute;bottom:4px;left:50%;transform:translateX(-50%);background:#000c;color:#ddd;font-size:10px;padding:0 5px;border-radius:5px;white-space:nowrap}
+#cpHint{color:var(--dim,#9299a6);font-size:13px}
+#cpHint.short{color:var(--gold)}
 .ctr{background:#000d;border:1px solid var(--gold);color:var(--gold);font-size:10px;font-weight:700;padding:0 4px;border-radius:7px}
 /* A fanned row of cards (your hand, the opening hand): they overlap to fit, and the cards after the one
    under the mouse slide aside so that card shows in full. --step is set by fanRows() to fit the row. */
@@ -440,6 +452,10 @@ body.atkpick .opp,body.atkpick .opp .ci{cursor:crosshair}
 /* ---------- Floating UI ---------- */
 #preview{position:fixed;right:14px;bottom:14px;width:300px;pointer-events:none;z-index:90;display:none;filter:drop-shadow(0 10px 30px #000)}
 #preview img,#preview .frame{width:100%;border-radius:4.75%;display:block}
+/* The preview used to jump to the left half whenever the mouse was on the right, which moved it out
+   from under the eye and over the very cards being looked at. It now stays bottom right, always, and
+   takes no clicks (pointer-events above), so cards under it can still be hovered and clicked.
+   Nothing sets .left any more; the rule stays only so an older saved page cannot strand the card. */
 #preview.left{right:auto;left:14px}
 #ctx{position:fixed;z-index:60;background:#12151d;border:1px solid var(--gold);border-radius:8px;padding:4px;display:none;min-width:190px;box-shadow:0 10px 30px #000c;max-height:80vh;overflow:auto}
 #ctx div,#ctx a{display:block;padding:5px 10px;border-radius:5px;cursor:pointer;color:var(--text);text-decoration:none;font-size:13px}
@@ -740,18 +756,62 @@ function download(name, text) {
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
 }
 
-/* Hover preview */
-document.addEventListener('mouseover', e => {
-  const el = e.target.closest && e.target.closest('[data-prev]');
+/* Hover preview: the big card under the mouse, always in the same place (bottom right) so the eye
+   knows where to look. It never takes the mouse (pointer-events: none in the style above), so cards
+   underneath it can still be hovered and clicked straight through it.
+   The last place the mouse was is remembered, because the table is redrawn under a still mouse all
+   the time (every step, every move). A redraw replaces the card the mouse was over with a new
+   element, and no mouseover fires for it, which used to leave the preview stale or blank until the
+   mouse was moved. previewAt() is called again after a redraw to put that right. */
+let pvAt = { x: -1, y: -1 };
+function previewFor(el, big = true) {
   const pv = $('#preview');
   if (!el) { pv.style.display = 'none'; return; }
   const c = Cards.byId.get(el.dataset.prev) || (G && findCardObj(el.dataset.prev));
-  if (!c) return;
-  pv.innerHTML = faceHTML(c, true, el.dataset.pb === '1');
-  pv.classList.toggle('left', e.clientX > innerWidth * 0.6);
+  if (!c) { pv.style.display = 'none'; return; }      // an unknown card used to leave the last one showing
+  pv.innerHTML = faceHTML(c, big, el.dataset.pb === '1');
   pv.style.display = 'block';
+}
+// What is under the mouse now? Asked of the page rather than of an event, so it is right after a redraw.
+function previewAt() {
+  if (pvAt.x < 0 || $('#overlay').style.display === 'flex') return;
+  const under = document.elementFromPoint(pvAt.x, pvAt.y);
+  previewFor(under && under.closest && under.closest('[data-prev]'));
+}
+document.addEventListener('mouseover', e => {
+  pvAt = { x: e.clientX, y: e.clientY };
+  previewFor(e.target.closest && e.target.closest('[data-prev]'));
 });
+document.addEventListener('mousemove', e => { pvAt = { x: e.clientX, y: e.clientY }; });
 function hidePreview() { $('#preview').style.display = 'none'; }
+
+/* A card picture that will not load used to leave a blank card: the drawn frame is only used when a
+   card has no picture at all, not when its picture fails on the way. A picture can fail for reasons
+   that have nothing to do with the card: the server's saved copy was being replaced at that moment,
+   the network dropped it, or cards.scryfall.io is blocked here while scryfall.com is not.
+   So: ask the server once more, then go straight to Scryfall in case it is the server that is the
+   problem, and failing that draw the card from its text, which is always readable.
+   Image errors do not bubble, so this listens in the capture phase. */
+document.addEventListener('error', e => {
+  const im = e.target;
+  if (!(im instanceof HTMLImageElement) || !im.getAttribute('src')) return;
+  const holder = im.closest('[data-prev]');
+  const step = im.dataset.retry || '';
+  const raw = im.dataset.raw || im.getAttribute('src');
+  if (!step && /^\/img\?u=/.test(im.getAttribute('src'))) {       // through our server: try it once more
+    im.dataset.retry = 'again'; im.dataset.raw = raw;
+    im.src = raw + (raw.includes('&t=') ? '' : '&t=' + Date.now());
+    return;
+  }
+  if (step !== 'direct' && /^\/img\?u=/.test(raw)) {              // now try Scryfall itself
+    im.dataset.retry = 'direct';
+    try { im.src = decodeURIComponent(raw.replace(/^\/img\?u=/, '').replace(/&t=\d+$/, '')); return; } catch (err) { }
+  }
+  // Out of ideas: draw the card from its text so it can still be read and played
+  const c = holder && (Cards.byId.get(holder.dataset.prev) || (G && findCardObj(holder.dataset.prev)));
+  if (c) { im.insertAdjacentHTML('afterend', frameHTML(c)); im.remove(); }
+  else im.style.visibility = 'hidden';
+}, true);
 
 /* Tabs */
 $$('nav button').forEach(b => b.onclick = () => showTab(b.dataset.tab));
@@ -1977,6 +2037,9 @@ function render() {
   $('#log').scrollTop = 1e9;
   if (G.view) renderViewer();
   if (G.online) netChanged(); else saveGame();
+  // (The cards under the mouse are new elements after a redraw, so no mouseover fires for them and
+  // the big preview would go stale. previewAt() sorts that out, and runs with the other after-redraw
+  // jobs at the bottom of this file, once the rows have been fitted and the cards are where they end up.)
 }
 // Fits every fanned row of cards to its width: the fewer the cards, the less they overlap (none at all when they fit).
 // One card's width is kept free so the card under the mouse can show in full.
@@ -2982,7 +3045,20 @@ function manaAbilities(card) {
 }
 function pickOption(title, labels) {
   return new Promise(res => {
-    overlay(`<b>${esc(title)}</b><div class="pick">${labels.map((l, i) => `<button data-i="${i}" style="text-align:left">${l}</button>`).join('')}</div><div class="row"><button id="poNo">Cancel</button></div>`);
+    // When every choice is a card, show the cards themselves and pick one by clicking it, the way
+    // Arena does. The wording of each choice stays underneath, so nothing is lost. Choices that are
+    // not cards (scry: top or bottom, and so on) stay as the plain list they were.
+    const ids = labels.map(l => (String(l).match(/data-prev="([^"]+)"/) || [])[1] || null);
+    const cards = ids.map(id => id ? (Cards.byId.get(id) || (G && findCardObj(id))) : null);
+    const text = l => String(l).replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim();
+    const asCards = labels.length > 1 && cards.every(Boolean);
+    if (asCards) {
+      overlay(`<b>${esc(title)}</b><div class="cardpick">${labels.map((l, i) =>
+        `<div class="ci cpc" data-i="${i}" data-prev="${esc(ids[i])}" title="${esc(text(l))}">${faceHTML(cards[i], false)}<span class="cpNote">${esc(text(l))}</span></div>`).join('')}</div>
+        <div class="row"><button id="poNo">Cancel</button></div>`);
+    } else {
+      overlay(`<b>${esc(title)}</b><div class="pick">${labels.map((l, i) => `<button data-i="${i}" style="text-align:left">${l}</button>`).join('')}</div><div class="row"><button id="poNo">Cancel</button></div>`);
+    }
     $$('#ovBox [data-i]').forEach(b => b.onclick = () => { closeOverlay(); res(+b.dataset.i); });
     $('#poNo').onclick = () => { closeOverlay(); res(null); };
   });
@@ -5083,6 +5159,47 @@ async function doScry(p, n, kind, name) {
   log(`${name}: ${pl.name} ${verb} ${n} — ${keep.length} kept on top, ${away.length} ${sv ? 'into the graveyard' : 'on the bottom'}`, 't');
 }
 // Tick boxes: returns the list of chosen positions (empty when nothing is ticked)
+/* Choosing cards by clicking them, then confirming: discarding down to seven, sacrificing, and
+   anything else that asks for cards. The cards are shown as cards, big enough to read, and picking
+   one is a click on it; nothing is dragged anywhere. Resolves to the uids chosen, or null if the
+   player backed out (where backing out is allowed).
+   items: [{ uid, card, note }]   need: how many must be chosen (0 = any number up to max) */
+function pickCards(title, items, opts = {}) {
+  const need = opts.need || 0;
+  const max = opts.max != null ? opts.max : (need || items.length);
+  return new Promise(res => {
+    const sel = new Set();
+    overlay(`<b>${esc(title)}</b><div id="cpHint"></div>
+      <div class="cardpick">${items.map((it, i) =>
+        `<div class="ci cpc" data-i="${i}" data-prev="${esc(it.card.id)}" title="${esc(it.card.name)}">${faceHTML(it.card, false)}<span class="cpTick">✓</span>${it.note ? `<span class="cpNote">${esc(it.note)}</span>` : ''}</div>`).join('')}</div>
+      <div class="row"><button id="cpOk" class="primary">Confirm</button>${opts.cancel ? '<button id="cpNo">Cancel</button>' : ''}</div>`);
+    const ok = $('#cpOk'), hint = $('#cpHint');
+    const sync = () => {
+      const n = sel.size, short = need ? need - n : 0;
+      hint.classList.toggle('short', !!short);
+      hint.textContent = need
+        ? (short > 0 ? `Pick ${short} more (${n} of ${need} chosen).` : `${n} chosen. Press Confirm.`)
+        : `${n} chosen${max < items.length ? ` (up to ${max})` : ''}. Press Confirm.`;
+      ok.disabled = need ? n !== need : n > max;
+      $$('#ovBox .cpc').forEach(el => el.classList.toggle('on', sel.has(+el.dataset.i)));
+    };
+    $$('#ovBox .cpc').forEach(el => el.onclick = () => {
+      const i = +el.dataset.i;
+      if (sel.has(i)) sel.delete(i);
+      else {
+        // with one card to choose, clicking another simply moves the choice
+        if (max === 1) sel.clear();
+        else if (sel.size >= max) return toast(`You can only choose ${max}.`, 1800);
+        sel.add(i);
+      }
+      sync();
+    });
+    ok.onclick = () => { if (ok.disabled) return; const got = [...sel].map(i => items[i].uid); closeOverlay(); res(got); };
+    if ($('#cpNo')) $('#cpNo').onclick = () => { closeOverlay(); res(null); };
+    sync();
+  });
+}
+
 function pickMany(title, labels, checked) {
   return new Promise(res => {
     overlay(`<b>${esc(title)}</b><div class="pick">${labels.map((l, i) => `<label style="display:flex;gap:8px;align-items:center;padding:5px 2px;cursor:pointer"><input type="checkbox" data-i="${i}" ${checked && checked[i] ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div><div class="row"><button id="pmOk" class="primary">OK</button><button id="pmNo">None</button></div>`);
@@ -6088,13 +6205,35 @@ function nextPhase() {
   } else return endTurn();
   render();
 }
+// Ending the turn with more than seven cards: the player clicks which ones go, then Confirm, and the
+// turn ends by itself. (It used to say "drag them from your hand to your graveyard".)
+let discardBusy = false;
+async function askDiscard(p, n) {
+  if (discardBusy) return;
+  discardBusy = true;
+  try {
+    const pl = G.players[p];
+    const items = pl.z.hand.map(x => ({ uid: x.uid, card: x.card }));
+    const uids = await pickCards(`${pl.name}: choose ${n} card${n > 1 ? 's' : ''} to discard — seven is the most you may keep (rule 514.1)`,
+      items, { need: Math.min(n, items.length) });
+    if (!uids || !uids.length) return;
+    for (const uid of uids) {
+      const f = findInst(uid); if (!f) continue;
+      log(`${pl.name} discards ${f.x.card.name} (hand size, rule 514.1)`);
+      moveInst(uid, p, 'graveyard');
+    }
+    render();
+  } finally { discardBusy = false; }
+  if (G && !G.over) endTurn();                 // now there is room, the turn can end
+}
+
 function endTurn() {
   if (G.rules) {
     if (stackItems().length) { if (!G.players[G.active].bot) toast('The stack has to empty before the turn can end', 3000); return; }
     // Cleanup step (rule 514.1): the active player discards down to their maximum hand size before the turn can end
     const cur = G.players[G.active], hs = cur.z.hand.length;
     if (hs > 7 && !cur.lost && !cur.z.battlefield.some(x => hasText(x, /no maximum hand size/i))) {
-      if (!cur.bot && canControl(G.active)) return toast(`${cur.name}: discard ${hs - 7} card${hs - 7 > 1 ? 's' : ''} before ending the turn. The maximum hand size is 7 (rule 514.1). Drag them from your hand to your graveyard.`, 5200);
+      if (!cur.bot && canControl(G.active)) { askDiscard(G.active, hs - 7); return; }      // click the cards, then Confirm
       while (cur.z.hand.length > 7) {                     // a bot, or a player who is away: discard at random
         const x = cur.z.hand[Math.floor(Math.random() * cur.z.hand.length)];
         log(`${cur.name} discards ${x.card.name} (hand size, rule 514.1)`); moveInst(x.uid, G.active, 'graveyard');
@@ -7394,7 +7533,7 @@ const renderPlain = withBonusCache(render);
 botAttack = withBonusCache(botAttack); botBlocks = withBonusCache(botBlocks);
 render = function () {
   const r = renderPlain.apply(this, arguments);
-  for (const fn of [matchTabs, fanRows, atkMark, fxPlay, chatRender, chatBubbles, hintPlayable, drawArrows, endCard, turnNudge]) { try { fn(); } catch (e) { console.warn(e); } }
+  for (const fn of [matchTabs, fanRows, atkMark, fxPlay, chatRender, chatBubbles, hintPlayable, drawArrows, endCard, turnNudge, previewAt]) { try { fn(); } catch (e) { console.warn(e); } }
   if (G && G.mull && mullPending()) Promise.resolve().then(mullCheck).catch(e => console.warn(e));
   return r;
 };
