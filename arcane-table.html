@@ -1339,6 +1339,79 @@ Deck
 1 Selesnya Sanctuary
 10 Forest
 15 Plains` },
+  // Mike's Hylda deck, as he wrote it down. Tapping things is the whole plan: Hylda turns each
+  // creature you tap on someone else's turn into a reward, so the deck is full of tappers, freezers
+  // and "all your creatures stay tapped" effects. Names put right against Scryfall (Burnished Hart,
+  // Tranquil Cove, Glimpse the Sun God, High Sentinels of Arashin, Ornithopter of Paradise, Junk
+  // Winder). Every card is inside Hylda's white and blue. It is 95 cards: five short of a Commander
+  // deck, and the Decks tab says so, so the last five are Mike's to choose.
+  { key: 'mike-hylda', name: 'Hylda of the Icy Crown', format: 'commander', cmdrs: ['Hylda of the Icy Crown'], list: `Commander
+1 Hylda of the Icy Crown
+
+Deck
+1 Akroan Jailer
+1 Akroan Mastiff
+1 Abzan Battle Priest
+1 Abzan Falconer
+1 Court Street Denizen
+1 Elite Arrester
+1 Githzerai Monk
+1 High Sentinels of Arashin
+1 Junk Winder
+1 Midnight Guard
+1 Niblis of Frost
+1 Ornithopter of Paradise
+1 Shackle Slinger
+1 Skaab Wrangler
+1 Star Pupil
+1 Tenth District Veteran
+1 Thousand Moons Infantry
+1 Burnished Hart
+1 Scaretiller
+1 Amazing Acrobatics
+1 Blustersquall
+1 Borrowing 100,000 Arrows
+1 Cone of Cold
+1 Downpour
+1 Feeling of Dread
+1 Frost Breath
+1 Gigadrowse
+1 Glimpse the Sun God
+1 Icy Blast
+1 Seized from Slumber
+1 Sleep
+1 Swift Response
+1 Take Up the Shield
+1 Cleansing Nova
+1 Hour of Reckoning
+1 Stall Out
+1 Banishing Light
+1 Curse of Chains
+1 Intangible Virtue
+1 Narcolepsy
+1 Opposition
+1 Palliation Accord
+1 Quiet Contemplation
+1 Time of Ice
+1 Verity Circle
+1 Commander's Sphere
+1 Coveted Jewel
+1 Empowered Autogenerator
+1 Hylda's Crown of Winter
+1 Idol of Oblivion
+1 Library of Leng
+1 Moonsnare Prototype
+1 Sky Diamond
+1 Sol Ring
+1 Abandoned Campground
+1 Azorius Guildgate
+1 Command Tower
+1 Emergence Zone
+1 Karn's Bastion
+1 Myriad Landscape
+1 Tranquil Cove
+21 Plains
+12 Island` },
 ];
 const startersPending = () => STARTERS.some(s => { const d = decks.find(x => x.starter === s.key); return !d || (s.v && (d.starterV || 1) < s.v); });
 async function installStarters(force) {
