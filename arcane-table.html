@@ -1861,6 +1861,25 @@ function gateClose() {
   const g = $('#passgate'); g.style.display = 'none'; g.innerHTML = '';
   const res = gateWait; gateWait = null; if (res) res();
 }
+// Shows a player's hand, asking for the screen first if it is not already theirs. Nothing else should
+// set viewHand and revealed by hand: going through here is what stops the hand being left blank.
+function passHandTo(seat) {
+  if (!G || !G.players[seat]) return;
+  G.viewHand = seat;
+  if (gateNeeded(seat)) { G.revealed = false; passGate(seat, `${G.players[seat].name}'s hand.`); }
+  else G.revealed = true;
+}
+// The screen must never sit there with no cards and nothing to press. If a handover is still owed and
+// the pass screen is not up, put it up. Runs after every redraw, so whatever route the game took to
+// get there, the screen either shows the cards or asks for the right person. (The old way of hiding a
+// hand — blank it and wait for a "Show hand" button — could leave a player with neither.)
+function gateWatch() {
+  if (!G || G.over || gateUp() || $('#overlay').style.display === 'flex') return;
+  if (mullPending()) return;        // the opening hands are still going round: mullCheck hands the screen over,
+                                    // in its own order (everyone else first, the starting player last)
+  if (!G.mull && gateFor < 0) return;   // a game that has not been dealt yet: its first handover is not ours
+  if (gateNeeded(G.viewHand)) passGate(G.viewHand, `${G.players[G.viewHand].name}'s turn.`);
+}
 // Covers the screen, and resolves once the named player has said they are the one in front of it.
 function passGate(seat, why) {
   const pl = G.players[seat], first = gateFor < 0, g = $('#passgate');
@@ -2020,11 +2039,15 @@ function render() {
     // The button below it is only a way back if the pass screen is somehow not up, and is hidden
     // behind it the rest of the time. Once a player is holding the screen, "Show hand" works as
     // before, so hiding your own hand by hand stays undoable.
+    // Only one thing keeps a hand off the screen now: a handover still owed, which the pass screen
+    // asks for (and gateWatch puts up if some other path left it off). Whenever the screen belongs to
+    // the player being shown, their cards are shown. "Hide hand" from the menu is the one exception,
+    // so a player can cover their own hand for a moment and bring it back.
     const toPass = gateNeeded(G.viewHand);
-    setHand(G.revealed
-      ? `<div class="hand fan arc drop" data-zone="hand" data-p="${G.viewHand}">${handHTML(hp, G.viewHand)}</div>`
-      : toPass
-        ? `<div class="hand" data-p="${G.viewHand}" style="align-items:center;justify-content:center"><button class="primary" data-act="passnow">Pass the screen to ${esc(hp.name)}</button></div>`
+    setHand(toPass
+      ? `<div class="hand" data-p="${G.viewHand}" style="align-items:center;justify-content:center"><button class="primary" data-act="passnow">Pass the screen to ${esc(hp.name)}</button></div>`
+      : G.revealed
+        ? `<div class="hand fan arc drop" data-zone="hand" data-p="${G.viewHand}">${handHTML(hp, G.viewHand)}</div>`
         : `<div class="hand" data-p="${G.viewHand}" style="align-items:center;justify-content:center"><button class="primary" data-act="reveal">Show ${esc(hp.name)}'s hand</button><span class="dim" style="margin-left:10px">(${esc(hp.name)} only — others look away)</span></div>`);
     const others = G.players.map((p, i) => i === G.viewHand ? '' : `<button data-act="viewhand" data-i="${i}">${esc(p.name)}</button>`).join('');
     $('#handTools').innerHTML = `<div data-p="${G.viewHand}"><b>${esc(hp.name)}'s hand (${hp.z.hand.length})</b> ${G.revealed ? '<button data-act="hide">Hide hand</button>' : ''}${others ? `<div class="row" style="margin-top:4px"><span class="dim" style="font-size:12px">Show the hand of</span>${others}</div>` : ''}</div>`;
@@ -2472,8 +2495,10 @@ async function doAct(act, p, el, ev) {
     case 'viewlib': log(`${pl.name} searches their library`); openViewer(p, 'library'); break;
     case 'look': { const n = parseInt(await askText('Look at how many cards from the top?', '3'), 10); if (n > 0) { log(`${pl.name} looks at the top ${n}`); openViewer(p, 'library', n); } break; }
     case 'view': { const z = el.dataset.zone; if (z === 'library') { draw(p, 1); } else openViewer(p, z); break; }
-    case 'seehand': G.viewHand = p; G.revealed = !G.hideHands; break;
-    case 'viewhand': G.viewHand = +el.dataset.i; G.revealed = !G.hideHands; break;
+    // Looking at another player's hand on a shared screen is a handover like any other: the pass
+    // screen asks for it. These used to just blank the hand and wait for a "Show hand" button.
+    case 'seehand': passHandTo(p); break;
+    case 'viewhand': passHandTo(+el.dataset.i); break;
     case 'reveal': G.revealed = true; break;
     case 'hide': G.revealed = false; break;
     // Puts the pass screen back up for the person it belongs to, if it is not up already
@@ -7533,7 +7558,7 @@ const renderPlain = withBonusCache(render);
 botAttack = withBonusCache(botAttack); botBlocks = withBonusCache(botBlocks);
 render = function () {
   const r = renderPlain.apply(this, arguments);
-  for (const fn of [matchTabs, fanRows, atkMark, fxPlay, chatRender, chatBubbles, hintPlayable, drawArrows, endCard, turnNudge, previewAt]) { try { fn(); } catch (e) { console.warn(e); } }
+  for (const fn of [matchTabs, fanRows, atkMark, fxPlay, chatRender, chatBubbles, hintPlayable, drawArrows, endCard, turnNudge, previewAt, gateWatch]) { try { fn(); } catch (e) { console.warn(e); } }
   if (G && G.mull && mullPending()) Promise.resolve().then(mullCheck).catch(e => console.warn(e));
   return r;
 };

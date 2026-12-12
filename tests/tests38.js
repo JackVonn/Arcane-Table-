@@ -146,6 +146,50 @@ window.addEventListener('load', () => setTimeout(async () => {
     document.getElementById('pgGo').click(); await wait(100);
     ok('and it is their own view they get', G.viewHand === G.active && G.revealed === true);
 
+    // ---- the hand must never be blank with nothing to press (the old "Show hand" leftovers) ----
+    // Hiding a hand used to mean blanking it and waiting for a "Show hand" button. Two routes still
+    // did that after the pass screen arrived, and left a player looking at no cards at all: the very
+    // start of a game, and "Show the hand of <name>" in the game menu.
+    const blank = () => {
+      const bar = document.getElementById('handbar');
+      return bar.querySelectorAll('.hand .ci').length === 0 && !up();
+    };
+    const cardsShown = () => document.getElementById('handbar').querySelectorAll('.hand .ci').length;
+
+    gateFor = -1; mullBusy = false; try { closeOverlay(); } catch { } try { gateClose(); } catch { }
+    G = buildGame(seats([{ name: 'Mike' }, { name: 'Christian' }, { name: 'Helda' }]), 40, true);
+    openMulligans(G); render(); await wait(120);
+    ok('at the very start the screen is never blank: the pass screen is up', !blank(), `gate=${up()} cards=${cardsShown()}`);
+
+    // play the opening hands out so somebody is holding the screen
+    for (let i = 0; i < 40; i++) {
+      mullCheck(); await wait(110);
+      if (up()) { document.getElementById('pgGo').click(); await wait(90); continue; }
+      if (ovOpen() && document.getElementById('mlKeep')) { document.getElementById('mlKeep').click(); await wait(90); continue; }
+      if (!mullPending()) break;
+    }
+    ok('the player holding the screen sees their cards, not a button', cardsShown() > 0 && !up(), `cards=${cardsShown()}`);
+    ok('and no "Show hand" button is in the way', !document.querySelector('#handbar [data-act="reveal"]'));
+
+    // the game menu's "Show the hand of <name>"
+    const them = G.players.findIndex((pl, i) => !pl.bot && i !== G.viewHand);
+    passHandTo(them); render(); await wait(120);
+    ok('asking to see another player\'s hand puts the pass screen up, not a blank hand', !blank() && up(), `gate=${up()} cards=${cardsShown()}`);
+    ok('and it names that player', new RegExp(G.players[them].name).test(gtext()), gtext().slice(0, 60));
+    document.getElementById('pgGo').click(); await wait(100);
+    ok('once they take it, their cards are shown', G.viewHand === them && cardsShown() > 0, `cards=${cardsShown()}`);
+
+    // asking for the hand of whoever already holds the screen shows it straight away
+    passHandTo(them); render(); await wait(100);
+    ok('the player already holding the screen is not asked again', !up() && cardsShown() > 0);
+
+    // hiding your own hand on purpose still works, and comes back
+    const act = el => { const h = document.createElement('div'); h.dataset.act = el; return h; };
+    G.revealed = false; render(); await wait(80);
+    ok('"Hide hand" still covers your own hand', cardsShown() === 0 && !!document.querySelector('#handbar [data-act="reveal"]'));
+    document.querySelector('#handbar [data-act="reveal"]').click(); await wait(100);
+    ok('and pressing "Show hand" brings it back', cardsShown() > 0, `cards=${cardsShown()}`);
+
     // ---- an online room has nothing to pass ----
     G = buildGame(seats([{ name: 'Mike' }, { name: 'Christian' }]), 40, true); G.online = true; render();
     ok('in a room each player has their own screen, so no pass', !gateNeeded(0) && !gateNeeded(1) && !up());
