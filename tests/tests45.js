@@ -23,7 +23,7 @@ window.addEventListener('load', () => setTimeout(async () => {
     const anthem = mk('Glorious Anthem', 'Enchantment', '{1}{W}{W}', 'Creatures you control get +1/+1.', '', 3);
     const arbiter = mk('Silent Arbiter', 'Artifact Creature — Construct', '{4}', 'No more than one creature can attack each combat.\nNo more than one creature can block each combat.', '1/5', 4);
     const partner = mk('Test Partner', 'Legendary Creature — Human', '{1}', 'Partner (You can have two commanders if both have partner.)', '1/1', 1);
-    const trick = mk('Sudden Shock', 'Instant', '', "Split second (As long as this spell is on the stack, players can't cast spells or activate abilities that aren't mana abilities.)\nSudden Shock deals 2 damage to any target.");
+    const trick = mk('Sudden Shock', 'Instant', '', "Ripple 4 (When you cast this spell, you may reveal the top four cards of your library. You may cast spells with the same name as this spell from among those cards without paying their mana costs. Put the rest on the bottom of your library.)\nSudden Shock deals 2 damage to any target.");
     // --- costs ---
     const altar = mk("Ashnod's Altar", 'Artifact', '{3}', 'Sacrifice a creature: Add {C}{C}.', '', 3);
     const seer = mk('Viscera Seer', 'Creature — Vampire Wizard', '{B}', 'Sacrifice a creature: Scry 1. (Look at the top card of your library. You may put that card on the bottom.)', '1/1', 1);
@@ -83,7 +83,7 @@ window.addEventListener('load', () => setTimeout(async () => {
     await cast(partner);
     ok('deck-building words are not announced (partner)', !said(/Not done by the game — Test Partner/));
     await cast(trick, 0, { p: 1 });
-    ok('a spell says so as it is cast (split second)', said(/Not done by the game — Sudden Shock.*split second/i) && P(1).life === 38, P(1).life);
+    ok('a spell says so as it is cast (ripple)', said(/Not done by the game — Sudden Shock.*ripple/i) && P(1).life === 38, P(1).life);
     ok('the note is not repeated for the lines the game does read', !said(/Not done by the game — Sudden Shock.*deals 2 damage/i));
 
     // ---- Sacrifice a creature: Add {C}{C} (a mana ability: no stack) ----
