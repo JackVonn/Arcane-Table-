@@ -29,6 +29,8 @@ window.addEventListener('load', () => setTimeout(async () => {
     showTab('decks');
     ok('the button says "Add the built-in decks"', /Add the built-in decks/.test($('#reStarters').textContent));
     $('#reStarters').click(); await wait(400);
+    ok('and it offers the five built-in decks as well', $('#overlay').style.display === 'flex' && /five built-in decks/.test($('#ovBox').textContent) && /Bruvac/.test($('#ovBox').textContent) && /Myrel/.test($('#ovBox').textContent), $('#ovBox').textContent.slice(0, 80));
+    $('#cNo').click(); await wait(200);
     ok('pressing it brings them back as they were', decks.length === 3 && decks.find(d => d.name === 'Freedom Fire').cards.length === 2 && ((await DB.get('decksArchived')) || []).length === 0, decks.map(d => d.name).join());
     await retireStarterDecks();
     ok('the clean-up only ever runs once: decks added back stay', decks.length === 3);

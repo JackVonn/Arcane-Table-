@@ -60,10 +60,17 @@ DECKS
     repeat) and a card count that isn't 100, but those don't stop you
     playing.
   - Decks set to another format (casual, modern...) are not checked.
-- "+ Add the built-in decks" on the Decks tab adds Freedom Fire, The
-  Ur-Dragon and Soverpain if you want them. Nothing is added unless you
-  press it. If an earlier version had put them in your list, they were taken
-  off once and set aside; that button brings them back exactly as they were.
+- "+ Add the built-in decks" on the Decks tab adds five Commander decks, one
+  for each colour, if you want them. Nothing is added unless you press it.
+    Blue   Bruvac the Grandiloquent  (mill, with The Mindskinner)
+    Red    Imodane, the Pyrohammer   (burn)
+    Green  Fynn, the Fangbearer      (deathtouch and poison)
+    Black  Shirei, Shizo's Caretaker (small creatures that come back, with
+                                      both Massacre Girls)
+    White  Myrel, Shield of Argive   (Soldiers)
+  If an earlier version had put Freedom Fire, The Ur-Dragon or Soverpain in
+  your list, they were taken off once and set aside; the same button brings
+  those back exactly as they were, and then offers the five.
 
 PROFILES, SIGN IN AND SIGN OUT
 - Your profile is at the top right of the page: a name, a picture, an

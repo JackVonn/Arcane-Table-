@@ -557,7 +557,7 @@ body.atkpick .opp,body.atkpick .opp .ci{cursor:crosshair}
     <h3>Decks</h3>
     <div id="deckList" style="display:flex;flex-direction:column;gap:5px"></div>
     <button id="newDeck">+ New deck</button>
-    <button id="reStarters" title="The game starts with no decks. This adds Freedom Fire, The Ur-Dragon and Soverpain to your list.">＋ Add the built-in decks</button>
+    <button id="reStarters" title="The game starts with no decks. This adds five Commander decks, one for each colour, to your list.">＋ Add the built-in decks</button>
   </div>
   <div id="deckMain"></div>
 </section>
@@ -1211,175 +1211,399 @@ async function importInto(d, replace, text) {
 
 /* ====================== Built-in decks ====================== */
 const STARTERS = [
-  // v + was + cmdrs: decks already installed under the old name get renamed and their commanders marked, without touching the card list
-  { key: 'mike-1', name: 'Freedom Fire', v: 2, was: ["Mike's Deck"], cmdrs: ['Kediss, Emberclaw Familiar', 'Ishai, Ojutai Dragonspeaker'], format: 'commander', list: `Kediss, Emberclaw Familiar *CMDR* · Ishai, Ojutai Dragonspeaker *CMDR* · Bastion Protector · Kid Loki · Sally Pride · Slash, Reptile Rampager · Dragon Turtle · Lightning Runner · Pym Particles · Zetalpa, Primal Dawn · Patriot Shield Wielder · Feather, the Redeemed · Thancred Waters · Terror of the Peaks · Leonin Shikari · Tempered Veteran · Kykar, Wind's Fury · Balmor, Battlemage Captain · Avatar of Fury · Thundering Raiju · Dragonlord Ojutai · Sigarda's Summons · Sokka, Tenacious Tactician · Esper Sentinel · Jeska, Thrice Reborn · Cait Sith, Fortune Teller · Sol Ring · Arcane Signet · Talisman of Creativity · Talisman of Progress · Commander's Sphere · Mind Stone · Fellwar Stone · Thought Vessel · Lightning Greaves · Swiftfoot Boots · Colossus Hammer · Super Speed · Aetheric Amplifier · Wizard's Staff · Sunforger · Blade of Selves · Mirror Gallery · Champion's Helm · Bloodforged Battle-Axe · Captain America's Shield · Lizard Blades · Reyav, Master Smith · Pennon Blade · Dancer's Chakrams · Cathars' Crusade · Ghostly Prison · True Conviction · Paladin Class · Commander's Insignia · Aggravated Assault · Fiery Emancipation · Propaganda · Sphere of Safety · Aetherflux Reservoir · Ajani's Anguish · Slash the Ranks · Chaos Warp · Swords to Plowshares · Path to Exile · Reforge the Soul · Rite of Replication · Chandra's Ignition · Waves of Aggression · Boros Charm · Temur Battle Rage · Deflecting Palm · Generous Gift · Flaming Fist · Obelisk of Urd · Whirlwind of Thought · Inexorable Tide · Tandem Lookout · Gisela, Blade of Goldnight · Balefire Dragon · Seachrome Coast · Dragon-Cursed Halls · Command Tower · Path of Ancestry · Mystic Monastery · Sulfur Falls · Exotic Orchard · Skycloud Expanse · Prairie Stream · Clifftop Retreat · Spirebluff Canal · Shivan Reef · Battlefield Forge · Deserted Beach · Cascade Bluffs · Vivid Creek · Vivid Crag` },
-  { key: 'c17-ur-dragon', name: 'The Ur-Dragon (Draconic Domination)', format: 'commander', list: `Commander
-1 The Ur-Dragon
+  // One deck for each colour, each built around its commander. Every card was checked against the full
+  // Commander-legal list for its name, its colour identity and for being the only copy.
+  { key: 'mono-u-bruvac', name: "Bruvac: Mind Over Library (mono-blue mill)", format: 'commander', list: `Commander
+1 Bruvac the Grandiloquent
 Deck
-1 O-Kagachi, Vengeful Kami
-1 Ramos, Dragon Engine
-1 Scalelord Reckoner
-1 Boneyard Scourge
-1 Territorial Hellkite
-1 Taigam, Ojutai Master
-1 Wasitora, Nekoru Queen
-1 Ryusei, the Falling Star
-1 Scourge of Valkas
-1 Utvara Hellkite
-1 Sunscorch Regent
-1 Deathbringer Regent
-1 Hellkite Charger
-1 Tyrant's Familiar
-1 Atarka, World Render
-1 Bladewing the Risen
-1 Broodmate Dragon
-1 Crosis, the Purger
-1 Dromoka, the Eternal
-1 Intet, the Dreamer
-1 Kolaghan, the Storm's Fury
-1 Niv-Mizzet, Dracogenius
-1 Ojutai, Soul of Winter
-1 Scion of the Ur-Dragon
-1 Silumgar, the Drifting Death
-1 Spellbound Dragon
-1 Teneb, the Harvester
-1 Steel Hellkite
-1 Orator of Ojutai
-1 Dragonlord's Servant
-1 Dragonspeaker Shaman
-1 Savage Ventmaw
-1 Fortunate Few
-1 Fractured Identity
-1 Crux of Fate
-1 Painful Truths
-1 Earthquake
-1 Cultivate
-1 Farseek
-1 Kodama's Reach
-1 Rain of Thorns
-1 Fist of Suns
-1 Herald's Horn
-1 Mirror of the Forebears
-1 Armillary Sphere
-1 Commander's Sphere
-1 Darksteel Ingot
-1 Dreamstone Hedron
-1 Lightning Greaves
-1 Nihil Spellbomb
+1 The Mindskinner
+1 Hedron Crab
+1 Ruin Crab
+1 Zellix, Sanity Flayer
+1 Fleet Swallower
+1 Dreamborn Muse
+1 Persistent Petitioners
+1 Overwhelmed Apprentice
+1 Terisian Mindbreaker
+1 Sphinx's Tutelage
+1 Teferi's Tutelage
+1 Psychic Corrosion
+1 Memory Erosion
+1 Fraying Sanity
+1 Drowned Secrets
+1 Court of Cunning
+1 Jace's Erasure
+1 Maddening Cacophony
+1 Tasha's Hideous Laughter
+1 Fractured Sanity
+1 Traumatize
+1 Cut Your Losses
+1 Archive Trap
+1 Brain Freeze
+1 Increasing Confusion
+1 Sanity Grinding
+1 Mesmeric Orb
+1 Altar of the Brood
+1 Keening Stone
+1 Mindcrank
+1 Grindstone
+1 Sword of Body and Mind
+1 Jace, Memory Adept
+1 Jace, the Perfected Mind
+1 Counterspell
+1 Swan Song
+1 Arcane Denial
+1 An Offer You Can't Refuse
+1 Didn't Say Please
+1 Thought Collapse
+1 Fierce Guardianship
+1 Pongify
+1 Rapid Hybridization
+1 Reality Shift
+1 Cyclonic Rift
+1 Aetherize
+1 Propaganda
+1 Rhystic Study
+1 Mystic Remora
+1 Visions of Beyond
+1 Into the Story
+1 Fact or Fiction
+1 Brainstorm
+1 Ponder
+1 Preordain
 1 Sol Ring
+1 Arcane Signet
+1 Mind Stone
+1 Thought Vessel
+1 Sky Diamond
+1 Sapphire Medallion
 1 Wayfarer's Bauble
-1 Kindred Discovery
-1 Monastery Siege
-1 Palace Siege
-1 Crucible of Fire
-1 Dragon Tempest
-1 Frontier Siege
-1 Curse of Verbosity
-1 Curse of Opulence
-1 Curse of Bounty
-1 Elemental Bond
-1 Crucible of the Spirit Dragon
-1 Haven of the Spirit Dragon
-6 Mountain
-3 Swamp
-3 Forest
-3 Plains
-3 Island
-1 Path of Ancestry
-1 Arcane Sanctum
-1 Command Tower
-1 Crumbling Necropolis
-1 Frontier Bivouac
-1 Jungle Shrine
-1 Mystic Monastery
-1 Nomad Outpost
-1 Opulent Palace
-1 Sandsteppe Citadel
-1 Savage Lands
-1 Seaside Citadel
-1 Vivid Crag
-1 Vivid Creek
-1 Vivid Grove
-1 Vivid Marsh
-1 Vivid Meadow` },
-  { key: 'soverpain', name: 'Soverpain', format: 'commander', list: `Commander
-1 Sovereign Okinec Ahau
-Companion
-1 Kaheera, the Orphanguard
+1 Lightning Greaves
+1 Swiftfoot Boots
+1 Reliquary Tower
+1 Mystic Sanctuary
+1 Myriad Landscape
+1 Shelldock Isle
+1 Halimar Depths
+1 Castle Vantress
+1 Otawara, Soaring City
+1 War Room
+1 Lonely Sandbar
+1 Remote Isle
+25 Island` },
+  { key: 'mono-r-imodane', name: "Imodane: Burn the Messenger (mono-red burn)", format: 'commander', list: `Commander
+1 Imodane, the Pyrohammer
 Deck
-1 Path to Exile
-1 Adorned Pouncer
-1 Cubwarden
-1 Blossoming Sands
-1 Back to Nature
-1 Condemn
-1 Feline Sovereign
-1 King Harald's Revenge
-1 Curse of Bounty
-1 Loam Lion
-1 Enlarge
-1 Wild Nacatl
-1 Ajani, Nacatl Pariah
-1 Qasali Pridemage
-1 Duelist's Heritage
-1 Behemoth Sledge
-1 Metallic Mimic
-1 Sacred Cat
-1 King of the Pride
-1 Banner of Kinship
-1 Mirri, Weatherlight Duelist
-1 Steppe Lynx
-1 You Cannot Pass!
-1 Glittering Lynx
-1 Kodama's Reach
-1 Authority of the Consuls
-1 Raksha Golden Cub
-1 Prideful Parent
+1 Stuffy Doll
+1 Brash Taunter
+1 Mogg Maniac
+1 Solphim, Mayhem Dominus
+1 Torbran, Thane of Red Fell
+1 Neheb, the Eternal
+1 Guttersnipe
+1 Firebrand Archer
+1 Thermo-Alchemist
+1 Electrostatic Field
+1 Young Pyromancer
+1 Storm-Kiln Artist
+1 Runaway Steam-Kin
+1 Dualcaster Mage
+1 Bonecrusher Giant
+1 Fiery Emancipation
+1 City on Fire
+1 Dictate of the Twin Gods
+1 Pyromancer's Goggles
+1 Lightning Bolt
+1 Chain Lightning
+1 Burst Lightning
+1 Lightning Strike
+1 Incinerate
+1 Flame Slash
+1 Roast
+1 Lightning Axe
+1 Magma Jet
+1 Stoke the Flames
+1 Exquisite Firecraft
+1 Fireblast
+1 Soul's Fire
+1 Fling
+1 Fireball
+1 Banefire
+1 Red Sun's Zenith
+1 Devil's Play
+1 Fork
+1 Reverberate
+1 Increasing Vengeance
+1 Blasphemous Act
+1 Chaos Warp
+1 Vandalblast
+1 Abrade
+1 Deflecting Swat
+1 Faithless Looting
+1 Thrill of Possibility
+1 Big Score
+1 Unexpected Windfall
+1 Light Up the Stage
+1 Jeska's Will
+1 Wheel of Misfortune
+1 Reforge the Soul
+1 Past in Flames
+1 Mizzix's Mastery
+1 Sol Ring
+1 Arcane Signet
+1 Ruby Medallion
+1 Mind Stone
+1 Fire Diamond
+1 Thought Vessel
+1 Wayfarer's Bauble
+1 Lightning Greaves
+1 Swiftfoot Boots
+1 Valakut, the Molten Pinnacle
+1 Castle Embereth
+1 Sokenzan, Crucible of Defiance
+1 Ramunap Ruins
+1 Myriad Landscape
+1 War Room
+1 Forgotten Cave
+1 Spinerock Knoll
+27 Mountain` },
+  { key: 'mono-g-fynn', name: "Fynn: Two Fangs (mono-green deathtouch poison)", format: 'commander', list: `Commander
+1 Fynn, the Fangbearer
+Deck
+1 Narnam Renegade
+1 Sedge Scorpion
+1 Deadly Recluse
+1 Moss Viper
+1 Ambush Viper
+1 Gnarlwood Dryad
+1 Fang of Shigeki
+1 Wren's Run Vanquisher
+1 Hornet Nest
+1 Hornet Queen
+1 Poison Dart Frog
+1 Nightshade Peddler
+1 Mirkwood Spider
+1 Ohran Frostfang
+1 Saryth, the Viper's Fang
+1 Rhonas the Indomitable
+1 Toski, Bearer of Secrets
+1 Vorinclex, Monstrous Raider
+1 Bloated Contaminator
+1 Tyrranax Rex
+1 Evolution Sage
+1 Venerated Rotpriest
+1 Champion of Lambholt
+1 Eternal Witness
+1 Reclamation Sage
+1 Beast Whisperer
+1 Llanowar Elves
+1 Elvish Mystic
+1 Sakura-Tribe Elder
+1 Wood Elves
+1 Bow of Nylea
+1 Basilisk Collar
+1 Whispersilk Cloak
+1 Trailblazer's Boots
+1 Nemesis Mask
+1 Contagion Clasp
+1 Sword of Truth and Justice
+1 Triumph of the Hordes
+1 Overwhelming Stampede
+1 Nylea, God of the Hunt
+1 Infectious Bite
+1 Ram Through
+1 Rabid Bite
+1 Beast Within
+1 Kenrith's Transformation
+1 Nature's Claim
+1 Heroic Intervention
+1 Snakeskin Veil
+1 Tamiyo's Safekeeping
+1 Unnatural Restoration
+1 Expand the Sphere
+1 Harmonize
+1 Return of the Wildspeaker
+1 Guardian Project
+1 Sylvan Library
 1 Cultivate
-1 Jazal Goldmane
-1 Shelter
-1 Gods Willing
-1 Leonin Warleader
-1 Taj-Nar Swordsmith
-1 Kemba, Kha Enduring
-1 Hydra's Growth
-1 Trained Caracal
-1 Gold Pan
-1 Coordinated Clobbering
-1 Ajani, Valiant Protector
-1 White Sun's Zenith
-1 Commander's Sphere
-1 Brace for Impact
-1 Baseball Bat
-1 Ajani, Caller of the Pride
-1 Kemba, Kha Regent
-1 Garruk's Uprising
-1 Phantom Nishoba
-1 Seized from Slumber
-1 Skyknight Squire
-1 Kutzil, Malamet Exemplar
-1 Bronzehide Lion
-1 Hungry Lynx
-1 Pride Sovereign
-1 Arahbo, the First Fang
-1 Setessan Training
-1 Requisition Raid
-1 Arahbo, Roar of the World
-1 Alpha Status
-1 Cobbled Wings
-1 Key to the City
-1 Short Sword
-1 Gaelicat
-1 Fractal Harness
-1 Oran-Rief, the Vastwood
-1 Regal Caracal
-1 Solidarity of Heroes
-1 Oreskos Explorer
-1 Traverse the Outlands
-1 Primal Might
-1 Selesnya Sanctuary
-10 Forest
-15 Plains` },
+1 Kodama's Reach
+1 Rampant Growth
+1 Nature's Lore
+1 Three Visits
+1 Sol Ring
+1 Arcane Signet
+1 Emerald Medallion
+1 Lightning Greaves
+1 Swiftfoot Boots
+1 Rogue's Passage
+1 Karn's Bastion
+1 Inkmoth Nexus
+1 Pendelhaven
+1 Boseiju, Who Endures
+1 Castle Garenbrig
+1 Myriad Landscape
+1 War Room
+1 Tranquil Thicket
+1 Slippery Karst
+24 Forest` },
+  { key: 'mono-b-shirei', name: "Shirei: The Small Hours (mono-black recursion)", format: 'commander', list: `Commander
+1 Shirei, Shizo's Caretaker
+Deck
+1 Massacre Girl
+1 Massacre Girl, Known Killer
+1 Viscera Seer
+1 Carrion Feeder
+1 Yawgmoth, Thran Physician
+1 Priest of Forgotten Gods
+1 Blood Artist
+1 Zulaport Cutthroat
+1 Pitiless Plunderer
+1 Morbid Opportunist
+1 Syr Konrad, the Grim
+1 Crypt Rats
+1 Bone Shredder
+1 Big Game Hunter
+1 Plagued Rusalka
+1 Typhoid Rats
+1 Reassembling Skeleton
+1 Stitcher's Supplier
+1 Burglar Rat
+1 Elderfang Disciple
+1 Virus Beetle
+1 Dusk Legion Zealot
+1 Apprentice Necromancer
+1 Hell's Caretaker
+1 Blood Pet
+1 Basal Thrull
+1 Soldevi Adnate
+1 Triskelion
+1 Perilous Myr
+1 Pilgrim's Eye
+1 Massacre Wurm
+1 Crypt Ghast
+1 Skullclamp
+1 Ashnod's Altar
+1 Phyrexian Altar
+1 Champion's Helm
+1 Lightning Greaves
+1 Swiftfoot Boots
+1 Attrition
+1 Grave Pact
+1 Dictate of Erebos
+1 Pestilence
+1 Dark Prophecy
+1 Phyrexian Arena
+1 Bastion of Remembrance
+1 Phyrexian Reclamation
+1 The Meathook Massacre
+1 Black Sun's Zenith
+1 Toxic Deluge
+1 Feed the Swarm
+1 Go for the Throat
+1 Infernal Grasp
+1 Undying Evil
+1 Reanimate
+1 Animate Dead
+1 Victimize
+1 Village Rites
+1 Deadly Dispute
+1 Sol Ring
+1 Arcane Signet
+1 Jet Medallion
+1 Mind Stone
+1 Charcoal Diamond
+1 Wayfarer's Bauble
+1 Cabal Coffers
+1 Urborg, Tomb of Yawgmoth
+1 Phyrexian Tower
+1 High Market
+1 Bojuka Bog
+1 Castle Locthwain
+1 Takenuma, Abandoned Mire
+1 Shizo, Death's Storehouse
+1 Myriad Landscape
+1 War Room
+1 Barren Moor
+24 Swamp` },
+  { key: 'mono-w-myrel', name: "Myrel: Hold the Line (mono-white Soldiers)", format: 'commander', list: `Commander
+1 Myrel, Shield of Argive
+Deck
+1 Esper Sentinel
+1 Thraben Inspector
+1 Recruitment Officer
+1 Thalia, Guardian of Thraben
+1 Thalia's Lieutenant
+1 Precinct Captain
+1 Ballyrush Banneret
+1 Veteran Swordsmith
+1 Valiant Veteran
+1 Resolute Reinforcements
+1 Siege Veteran
+1 Mentor of the Meek
+1 Recruiter of the Guard
+1 Field Marshal
+1 Thalia, Heretic Cathar
+1 Brimaz, King of Oreskos
+1 Odric, Lunarch Marshal
+1 Odric, Master Tactician
+1 Ranger-Captain of Eos
+1 Preeminent Captain
+1 Benalish Commander
+1 Daru Warchief
+1 Captain of the Watch
+1 Darien, King of Kjeldor
+1 Adeline, Resplendent Cathar
+1 Knight of the White Orchid
+1 Mondrak, Glory Dominus
+1 Moonshaker Cavalry
+1 Metallic Mimic
+1 Elspeth, Knight-Errant
+1 Elspeth, Sun's Champion
+1 Mobilization
+1 Tocasia's Welcome
+1 Intangible Virtue
+1 Cathars' Crusade
+1 Anointed Procession
+1 Smothering Tithe
+1 Land Tax
+1 Reconnaissance
+1 Coat of Arms
+1 Vanquisher's Banner
+1 Herald's Horn
+1 Eldrazi Monument
+1 Idol of Oblivion
+1 Skullclamp
+1 Sword of the Animist
+1 Martial Coup
+1 Finale of Glory
+1 Austere Command
+1 Swords to Plowshares
+1 Path to Exile
+1 Generous Gift
+1 Flawless Maneuver
+1 Unbreakable Formation
+1 Teferi's Protection
+1 Akroma's Will
+1 Sol Ring
+1 Arcane Signet
+1 Pearl Medallion
+1 Mind Stone
+1 Marble Diamond
+1 Wayfarer's Bauble
+1 Lightning Greaves
+1 Swiftfoot Boots
+1 Emeria, the Sky Ruin
+1 Windbrisk Heights
+1 Kjeldoran Outpost
+1 Eiganjo, Seat of the Empire
+1 Castle Ardenvale
+1 Minas Tirith
+1 Unclaimed Territory
+1 Myriad Landscape
+1 War Room
+1 Rogue's Passage
+1 Secluded Steppe
+24 Plains` },
 ];
 const startersPending = () => STARTERS.some(s => { const d = decks.find(x => x.starter === s.key); return !d || (s.v && (d.starterV || 1) < s.v); });
 async function installStarters(force) {
@@ -1406,7 +1630,7 @@ async function installStarters(force) {
 }
 $('#deckList').onclick = e => { const it = e.target.closest('.ditem'); if (!it) return; curDeck = decks.find(d => d.id === it.dataset.id); renderDecks(); renderAddTo(); $('#addTo').value = curDeck.id; };
 // "Add the built-in decks": nothing is added unless this is pressed. Copies set aside from an earlier version come
-// back as they were; otherwise the lists are fetched fresh from Scryfall.
+// back as they were; the built-in lists are fetched fresh from Scryfall.
 $('#reStarters').onclick = async () => {
   let arch = []; try { arch = (await DB.get('decksArchived')) || []; } catch { }
   const back = arch.filter(a => !decks.some(d => d.starter === a.starter));
@@ -1414,9 +1638,11 @@ $('#reStarters').onclick = async () => {
     decks.push(...back); saveDecks();
     try { await DB.set('decksArchived', arch.filter(a => !back.includes(a))); } catch { }
     toast(`${back.map(d => d.name).join(', ')} added back`, 3500);
-  } else {
-    if (!(await confirmBox(`Add ${STARTERS.map(s => s.name).join(', ')} to your decks? The cards are looked up on Scryfall. If one of them is already in your list, it is replaced with a fresh copy.`))) return;
-    await installStarters(true);
+    renderDecks(); renderAddTo();
+  }
+  // decks set aside from an earlier version are the player's own copies and come back first; the built-in ones are offered after
+  if (!back.length || startersPending()) {
+    if (await confirmBox(`Add the five built-in decks to your list? ${STARTERS.map(s => s.name).join('; ')}. The cards are looked up on Scryfall. If one of them is already in your list, it is replaced with a fresh copy.`)) await installStarters(true);
   }
   if (!curDeck) curDeck = decks[0] || null;
   renderDecks(); renderAddTo();
@@ -1864,6 +2090,7 @@ function moveInst(uid, toP, toZone, pos = 'top') {
   const { p: fromP, zone: fromZone, i, x } = f;
   if (toZone !== 'battlefield') toP = x.owner;          // cards only go to their owner's hand/library/graveyard/exile
   if (fromP === toP && fromZone === toZone && toZone !== 'library') return;
+  if (fromZone === 'battlefield' && toZone !== 'battlefield') x.lkPT = G.rules && isCreature(x) && !x.faceDown ? pt(x, fromP) : undefined;      // its power and toughness as it left (Shirei, Massacre Girl, Known Killer)
   G.players[fromP].z[fromZone].splice(i, 1);
   if (fromZone === 'battlefield') leaveBattlefield(x, toZone === 'battlefield');
   if (G.stk) G.stk = G.stk.filter(u => u !== uid);
@@ -2738,8 +2965,30 @@ async function combatDamage(x, p) {
   hitPlayer(x, p, target, n, kws(x, p));
   render();
 }
+// Player i mills n cards. "If an opponent would mill one or more cards, they mill twice that many cards instead." (Bruvac the
+// Grandiloquent) is applied here, once for each such permanent an opponent of theirs controls. Returns how many cards moved.
+function millCards(i, n, why) {
+  const pl = G.players[i]; if (!pl || n <= 0) return 0;
+  if (G.rules) for (const q of opponentsOf(i)) for (const y of G.players[q].z.battlefield) {
+    if (!y.faceDown && hasText(y, /if an opponent would mill one or more cards, they mill twice that many cards instead/i)) { n *= 2; log(`${y.card.name}: ${pl.name} mills twice as many (${n})`, 't'); }
+  }
+  let k = 0; for (; k < n && pl.z.library.length; k++) moveInst(pl.z.library[0].uid, i, 'graveyard');
+  log(`${why ? why + ': ' : ''}${pl.name} mills ${k} card${k === 1 ? '' : 's'}${k < n ? ' (the library ran out)' : ''}`, 't');
+  return k;
+}
+// "If a source you control would deal damage to an opponent, prevent that damage and each opponent mills that many cards."
+// (The Mindskinner). True when the damage was prevented, and the milling has been done.
+function dmgToMill(p, target, n, srcName) {
+  if (!G.rules || n <= 0 || target === p || !opponentsOf(p).includes(target)) return false;
+  const y = G.players[p].z.battlefield.find(y => !y.faceDown && hasText(y, /if a source you control would deal damage to an opponent, prevent that damage and each opponent mills that many cards/i));
+  if (!y) return false;
+  log(`${y.card.name}: the ${n} damage ${srcName || 'a source'} would deal to ${G.players[target].name} is prevented, and each opponent mills ${n}`, 't');
+  for (const i of opponentsOf(p)) if (!G.players[i].lost) millCards(i, n, y.card.name);
+  return true;
+}
 // Combat damage from creature x (controlled by p) to a player: life or poison, lifelink, commander damage
 function hitPlayer(x, p, target, n, k) {
+  if (dmgToMill(p, target, n, x.card.name)) return;
   const tp = G.players[target], opp = opponentsOf(p);
   if (k.has('infect')) { tp.poison += n; log(`${x.card.name} deals ${n} infect damage to ${tp.name} (poison → ${tp.poison})`, 't'); }
   else { tp.life -= n; log(`${x.card.name} deals ${n} combat damage to ${tp.name} (life → ${tp.life})`, 't'); }
@@ -3524,6 +3773,10 @@ function watchAttack(x, p) {
 }
 // "Whenever a creature you control dies, …", "Whenever another Cat you control dies, …", "Whenever one or more other Cats you control die, …"
 function watchDies(x, p) {
+  for (const d of (G.delayed || [])) {                       // "Whenever a creature dies this turn, …" set up earlier this turn (Massacre Girl)
+    if (d.k !== 'dies' || d.t !== turnKey()) continue;
+    const sf = findInst(d.src); if (sf) pushAbility(sf.x, d.p, d.text, { ctx: {}, kind: 'trig' });
+  }
   G.players.forEach((pl, q) => pl.z.battlefield.forEach(y => {
     if (y.faceDown) return;
     for (const line of linesOf(y)) {
@@ -3534,6 +3787,8 @@ function watchDies(x, p) {
       const many = /^one or more/i.test(m[1]), art = many ? (/other/i.test(m[1]) ? 'another' : 'a') : / or another$/i.test(m[1]) ? 'another' : m[1];
       if (!fitsPhrase(art, m[2].replace(/s you control$/, ' you control').replace(/s$/, ''), x, p, y, q) && !fitsPhrase(art, m[2], x, p, y, q)) continue;
       if (many) { if (Date.now() - (y.omAt || 0) < 80) continue; y.omAt = Date.now(); }      // several dying together count once
+      const low = m[3].match(/^if its toughness was less than (\d+), (.+)$/i);                  // Massacre Girl, Known Killer
+      if (low) { if (!x.lkPT || x.lkPT[1] >= +low[1]) continue; pushAbility(y, q, low[2], { ctx: { hitP: p }, kind: 'trig' }); continue; }
       pushAbility(y, q, m[3], { ctx: { hitP: p }, kind: 'trig' });
     }
   }));
@@ -3722,6 +3977,15 @@ function watchLeaves(x, p, toZone) {
       return;
     }
     if (!dead) return;
+    // Shirei, Shizo's Caretaker: the card comes back at the beginning of the next end step, if Shirei is still there then
+    m = line.match(/^whenever a creature with power (\d+) or less is put into your graveyard from the battlefield, you may return that card to the battlefield at the beginning of the next end step if ~ is still on the battlefield\.?$/i);
+    if (m) {
+      if (x.owner === q && !x.token && !x.faceDown && x.lkPT && x.lkPT[0] <= +m[1]) {
+        (G.delayed = G.delayed || []).push({ k: 'end', uid: x.uid, src: y.uid, p: q });
+        log(`${y.card.name}: ${x.card.name} may come back at the beginning of the next end step`, 't');
+      }
+      return;
+    }
     m = line.match(/^whenever (an?|another|one or more(?: other)?) (.+?) (?:is|are) put into (?:a|your|an opponent's) graveyard from the battlefield, (.+)$/i);
     if (m && !/^(~|this )/i.test(m[2])) {
       const many = /^one or more/i.test(m[1]), art = many ? (/other/i.test(m[1]) ? 'another' : 'a') : m[1];
@@ -5076,6 +5340,7 @@ function parseSentence(s, T) {
     w = (w || 'you').trim().toLowerCase();
     if (w === 'you') return { w: 'you' }; if (w === 'each opponent') return { w: 'opps' }; if (w === 'each player') return { w: 'all' };
     if (/^target (player|opponent)$/.test(w)) { T.push({ ...parseSpec(w.slice(7)), opt: false }); return { w: 'tg', tg: T.length - 1 }; }
+    if (w === 'that player') return { w: 'ctrl', that: true };
     return { w: 'ctrl' };
   };
   const WHO = '(you |target player |target opponent |each player |each opponent |its controller |that player |its owner )?';
@@ -5105,10 +5370,12 @@ function parseSentence(s, T) {
   if ((m = s.match(new RegExp(`^${WHO}discards? ${NW} cards?( at random)?$`, 'i')))) return one({ op: 'discard', n: m[2], who: who(m[1]), random: !!m[3] });
   if ((m = s.match(new RegExp(`^${WHO}mills? ${NW} cards?$`, 'i')))) return one({ op: 'mill', n: m[2], who: who(m[1]) });
   if ((m = s.match(new RegExp(`^${WHO}gets? ${NW} poison counters?$`, 'i')))) return one({ op: 'poison', n: m[2], who: who(m[1]) });
+  if ((m = s.match(/^whenever a creature dies this turn, (.+)$/i))) return one({ op: 'laterDies', eff: m[1].replace(/\beach creature other than (?:~|this creature)(?= )/i, 'each other creature') });
   const YOURS = /^(creatures|permanents|artifacts|enchantments|lands) you control$/i;       // "Creatures you control get…", "Permanents you control gain…"
   if ((m = s.match(/^(.+?) gets? ([+-](?:\d+|x))\/([+-](?:\d+|x))(?: and gains? (.+?))? until end of turn$/i))) {
     const kw = (m[4] || '').split(/,\s*(?:and\s+)?|\s+and\s+/).map(k => k.trim().toLowerCase()).filter(k => KEYWORDS.includes(k));
     if (YOURS.test(m[1])) return one({ op: 'pump', a: m[2], b: m[3], kw, all: parseSpec(m[1]) });
+    if (/^creatures (?:your opponents control|you don't control)$/i.test(m[1]) && mass('all ' + m[1])) return one({ op: 'pump', a: m[2], b: m[3], kw, ...subj('all ' + m[1]) });
     if (mass(m[1]) || refOK(m[1])) return one({ op: 'pump', a: m[2], b: m[3], kw, ...subj(m[1]) });
     return null;
   }
@@ -5494,6 +5761,8 @@ async function proliferate(p, name) {
 async function runProgram(prog, c) {
   const pl = G.players[c.p], human = !pl.bot && canControl(c.p);
   let last = null, manual = 0;
+  // "Whenever a creature dies this turn, …" is watching from the moment the ability resolves, so it sees the deaths its own first half causes
+  for (const s of prog.steps) if (s.op === 'laterDies' && c.src && !s.cond) (G.delayed = G.delayed || []).push({ k: 'dies', t: turnKey(), src: c.src.uid, p: c.p, text: s.eff });
   if (c.it != null) { const f0 = findInst(c.it); if (f0 && f0.zone === 'battlefield') last = { k: 'perm', uid: c.it, p: f0.p, pw: pt(f0.x, f0.p) }; }      // "it" = the permanent that set the ability off
   const live = i => (c.tg && c.tg[i] && tgAlive(c.tg[i], prog.T[i], c.p, c.src)) ? c.tg[i] : null;
   const snap = f => ({ k: 'perm', uid: f.x.uid, p: f.p, pw: pt(f.x, f.p) });
@@ -5510,6 +5779,7 @@ async function runProgram(prog, c) {
     if (w.w === 'opps') return opponentsOf(c.p).filter(i => !G.players[i].lost);
     if (w.w === 'all') return G.players.map((_, i) => i).filter(i => !G.players[i].lost);
     if (w.w === 'tg') { const t = live(w.tg); if (t && t.k === 'player') { last = t; return [t.p]; } return []; }
+    if (w.that && c.hitP != null && G.players[c.hitP] && !(last && last.k === 'player')) return [c.hitP];      // "…deals combat damage to a player, that player…"
     return last ? [last.p] : [];
   };
   const srcK = () => { const f = selfF(); return f ? kws(f.x, f.p) : (c.src ? printedKeywords(c.src.card) : new Set()); };
@@ -5787,10 +6057,20 @@ async function runProgram(prog, c) {
         const k = srcK();
         const hitP = i => {
           const tp = G.players[i];
+          if (dmgToMill(c.p, i, n, c.name)) return;
           if (k.has('infect')) tp.poison += n; else tp.life -= n;
           say(`deals ${n} damage to ${tp.name} (${k.has('infect') ? 'poison → ' + tp.poison : 'life → ' + tp.life})`);
           if (k.has('lifelink')) { pl.life += n; if (c.src) lifelinkFx(c.src.uid, c.p); }
           srcDamagePlayer(c.p, i, n, c.src, false);
+        };
+        // "Whenever an instant or sorcery spell you control that targets only a single creature deals damage to that creature, …" (Imodane)
+        const oneCreatureBurn = (x, dealt) => {
+          if (!c.src || !/\b(Instant|Sorcery)\b/.test((c.src.card.type || '').split(' // ')[0])) return;
+          const tgs = (c.tg || []).filter(Boolean); if (tgs.length !== 1 || tgs[0].k !== 'perm' || tgs[0].uid !== x.uid || !isCreature(x)) return;
+          for (const y of pl.z.battlefield) { if (y.faceDown) continue; for (const line of linesOf(y)) {
+            const im = line.match(/^whenever an instant or sorcery spell you control that targets only a single creature deals damage to that creature, (.+)$/i);
+            if (im) pushAbility(y, c.p, im[1].replace(/\bthat much\b/gi, String(dealt)), { ctx: {}, kind: 'trig' });
+          } }
         };
         const hitC = f => {
           const x = f.x, prot = c.src && !x.faceDown ? protectedFrom(x, f.p, c.src) : '';
@@ -5800,6 +6080,7 @@ async function runProgram(prog, c) {
             if (k.has('infect') || k.has('wither')) x.counters['-1/-1'] = (x.counters['-1/-1'] || 0) + n; else x.dmg = (x.dmg || 0) + n;
             if (k.has('deathtouch')) x.dt = true;
             say(`deals ${n} damage to ${cname(x, 'battlefield')}`); dealtDamage(x, f.p, n);
+            if (s.to === 'tg') oneCreatureBurn(x, n);
           } else return;
           if (k.has('lifelink')) { pl.life += n; if (c.src) lifelinkFx(c.src.uid, c.p); }
         };
@@ -5818,7 +6099,8 @@ async function runProgram(prog, c) {
         else if (!ql.bot && !canControl(q)) say(`${ql.name} may search their library for a basic land and put it onto the battlefield tapped, by hand`);
       } break;
       case 'discard': for (const i of seats(s.who)) await chooseDiscard(i, n, s.random, c.name); break;
-      case 'mill': seats(s.who).forEach(i => { const lib = G.players[i].z.library; for (let k = 0; k < n && lib.length; k++) moveInst(lib[0].uid, i, 'graveyard'); }); break;
+      case 'mill': seats(s.who).forEach(i => millCards(i, n, c.name)); break;
+      case 'laterDies': break;                               // set up before the first step, see the top of runProgram
       case 'poison': seats(s.who).forEach(i => { const q = G.players[i]; q.poison += n; say(`${q.name} gets ${n} poison counter${n === 1 ? '' : 's'} (poison → ${q.poison})`); }); break;
       case 'pump': {
         const a = sgn(s.a), b = sgn(s.b), fs = perms(s);
@@ -5976,6 +6258,16 @@ async function resolveAbility(f) {
   const sf = findInst(a.src), src = sf && (sf.zone === 'battlefield' || sf.zone === 'command') ? sf.x : null;
   if (a.kediss) { await kedissResolve(a, q, src); removeFromStack(f.x.uid); return; }
   if (a.cascade != null) { await cascadeResolve(a, q); removeFromStack(f.x.uid); return; }
+  if (a.back != null) {                                       // Shirei: "…if Shirei is still on the battlefield"
+    const gf = findInst(a.back), there = sf && sf.zone === 'battlefield';
+    if (!there) log(`${name} is no longer on the battlefield, so nothing comes back`, 't');
+    else if (!gf || gf.zone !== 'graveyard') log(`${name}: the card is no longer in the graveyard, so it doesn't come back`, 't');
+    else if (G.players[q].bot || !canControl(q) || await confirmBox(`${name}: return ${gf.x.card.name} to the battlefield?`)) {
+      const again = findInst(a.back);
+      if (again && again.zone === 'graveyard') { log(`${name}: ${owner} returns ${again.x.card.name} to the battlefield`, 't'); moveInst(a.back, q, 'battlefield'); }
+    } else log(`${name}: ${owner} leaves ${gf.x.card.name} in the graveyard`, 't');
+    removeFromStack(f.x.uid); return;
+  }
   let e = a.text.trim().replace(/\.$/, ''), skip = false;
   const m = e.match(/^(.*?) unless that player pays \{(\d+|X)\}(?:, where X is .*)?$/i);
   if (m) {
@@ -6107,7 +6399,7 @@ function hasFlash(c, p) {
 // "Your opponents can't cast spells during your turn." (Grand Abolisher). Returns why p can't cast, or ''.
 function castLock(p) {
   if (!G.rules || p === G.active) return '';
-  const y = G.players[G.active].z.battlefield.find(y => hasText(y, /your opponents can't cast spells during your turn/i));
+  const y = G.players[G.active].z.battlefield.find(y => hasText(y, /your opponents can't cast spells during your turn|during your turn, your opponents can't cast spells/i));
   return y ? `${y.card.name} says opponents can't cast spells during ${G.players[G.active].name}'s turn` : '';
 }
 const gyLands = p => G.players[p].z.battlefield.some(y => hasText(y, /you may play lands from your graveyard/i));
@@ -6347,6 +6639,10 @@ async function activate(f0, ab) {
   const here = () => { const f = findInst(uid); return f && f.zone === ab.zone && f.p === p ? f : null; };
   const no = msg => { if (!bot) toast(msg, 3400); return false; };
   const myMain = p === G.active && /^main/.test(phase()) && !stackItems().length;
+  if (G.rules && p !== G.active && ab.zone === 'battlefield' && /\b(Artifact|Creature|Enchantment)\b/.test((c.type || '').split(' // ')[0])) {      // Myrel, Shield of Argive
+    const lock = G.players[G.active].z.battlefield.find(y => !y.faceDown && hasText(y, /during your turn, your opponents can't cast spells or activate abilities of artifacts, creatures, or enchantments/i));
+    if (lock) return no(`${lock.card.name} says opponents can't activate abilities of artifacts, creatures or enchantments during ${G.players[G.active].name}'s turn`);
+  }
   if (ab.sorcery && !myMain) return no(`${ab.kind === 'loyalty' ? 'Loyalty abilities' : ab.kind === 'equip' ? 'Equip' : 'That ability'} can only be used in your own main phase while the stack is empty`);
   if (ab.kind === 'crew') {                                  // rule 702.122: tap untapped creatures with total power N or more
     if (isCreature(x0)) return no(`${c.name} is already a creature this turn`);
@@ -6451,7 +6747,7 @@ function leftTriggers(x, p, toZone) {
   if (toZone === 'graveyard' && !x.faceDown) fire(x, p, 'dies');
   if (toZone === 'graveyard' && !x.faceDown && isCreature(x) && !x.wasNoCr) watchDies(x, p);
   if (!x.faceDown) watchLeaves(x, p, toZone);
-  delete x.lkCtr;
+  delete x.lkCtr; delete x.lkPT;
   if (x.wasNoCr && toZone !== 'graveyard') delete x.wasNoCr;
   for (const pl of G.players) for (const y of pl.z.battlefield) if (y.wasAtt === x.uid) delete y.wasAtt;
 }
@@ -6507,6 +6803,11 @@ function nextPhase() {
   }
   else if (cur === 'main2') {
     G.phase = 'end'; log('End step', 't');
+    for (const d of (G.delayed || []).filter(d => d.k === 'end')) {      // "…at the beginning of the next end step" (Shirei)
+      const sf = findInst(d.src), gf = findInst(d.uid);
+      if (sf && sf.zone === 'battlefield' && gf && gf.zone === 'graveyard') pushAbility(sf.x, sf.p, `You may return ${gf.x.card.name} to the battlefield.`, { ctx: {}, kind: 'trig', back: d.uid });
+    }
+    if (G.delayed) G.delayed = G.delayed.filter(d => d.k !== 'end');
     stepTriggers('endMine', 'endAny');
     if (G.monarch === G.active && !G.players[G.active].lost) { log(`${G.players[G.active].name} is the monarch and draws a card`, 't'); draw(G.active, 1); }
   } else return endTurn();
@@ -6550,6 +6851,7 @@ function endTurn() {
   endCombat();
   const n = G.players.length;
   if (G.rules) {
+    if (G.delayed) G.delayed = G.delayed.filter(d => d.k !== 'dies');      // "whenever a creature dies this turn" is over
     const back = [];
     G.players.forEach((pl, i) => {
       if (pl.pool) pl.pool = null;
