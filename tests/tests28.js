@@ -221,7 +221,7 @@ window.addEventListener('load', () => setTimeout(async () => {
     ok('Hardened Scales: two counters become three', hs.counters['+1/+1'] === 3, JSON.stringify(hs.counters));
     put(mk('Branching Evolution', 'Enchantment', '{2}{G}', 'If one or more +1/+1 counters would be put on a creature you control, twice that many +1/+1 counters are put on that creature instead.'), 0);
     await cast(give(mk('Grow', 'Sorcery', '{G}', 'Put two +1/+1 counters on target creature.', '', 1)), 'Bear');
-    ok('…and with Branching Evolution too: two become five', hs.counters['+1/+1'] === 8, JSON.stringify(hs.counters));
+    ok('…and with Branching Evolution too: two become six (plus one first, then doubled: the order is its controller\'s to choose)', hs.counters['+1/+1'] === 9, JSON.stringify(hs.counters));
     game();
     put(mk('Boon Reflection', 'Enchantment', '{4}{W}', 'If you would gain life, you gain twice that much life instead.'), 0);
     await cast(give(mk('Heal', 'Sorcery', '{G}', 'You gain 3 life.', '', 1)));

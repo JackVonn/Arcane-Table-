@@ -151,7 +151,7 @@ window.addEventListener('load', () => setTimeout(async () => {
     fresh();
     const cold = put(mk('Cold', 'Creature — Yeti', '{2}', '', '2/2'), 1);
     await cast(give(mk('Frost', 'Instant', '{R}', 'Tap target creature. It doesn\'t untap during its controller\'s next untap step.')), 'Cold');
-    ok('"tap it; it doesn\'t untap during its controller\'s next untap step"', cold.tapped && cold.counters.stun === 1, JSON.stringify(cold.counters));
+    ok('"tap it; it doesn\'t untap during its controller\'s next untap step"', cold.tapped && cold.frozen === true && !cold.counters.stun, JSON.stringify(cold.counters) + ' ' + cold.frozen);
     ok('none of these effects was left by hand', !byHand().length, byHand().join(' | '));
 
     // ---- rule-benders
