@@ -2830,8 +2830,7 @@ const hasText = (x, re) => !x.faceDown && !lostAll(x) && re.test(textOf(x.card))
 const mayPlay = (x, p) => !!x.mp && x.mp.p === p;
 const isCreature = x => { const t = (x.card.type || '').split(' // '); return (!x.noCr && /\bCreature\b/.test(x.flipped && t[1] ? t[1] : t[0])) ||(x.crewT != null && !!G && x.crewT === G.turn + '/' + G.active); };      // a crewed Vehicle is a creature until end of turn
 // Myriad: the card has it, or its controller has something that grants it (Blade of Selves, etc.)
-const hasMyriad = (x, p) => (hasText(x, /\bMyriad\b/i) && !/has myriad/i.test(x.card.text)) ||
-  G.players[p].z.battlefield.some(y => hasText(y, /(Equipped|Enchanted) creature has myriad|creatures you control have myriad/i));
+const hasMyriad = (x, p) => !x.faceDown && kws(x, p).has('myriad');
 
 function cmdDmgHTML(pl) {
   const ent = Object.entries(pl.cmdDmg || {}).filter(([, v]) => v > 0);
@@ -3194,9 +3193,17 @@ function groupSpec(raw) {
   if ((m = t.match(/(?:^| )(you control|your opponents control|an opponent controls)(?= |$)/i))) { g.ctrl = /^you c/i.test(m[1]) ? 'you' : 'opp'; t = (t.slice(0, m.index) + ' ' + t.slice(m.index + m[0].length)).replace(/\s+/g, ' ').trim(); }
   if ((m = t.match(/ of the chosen (type|color)$/i))) { g.chosenOf = m[1].toLowerCase(); t = t.slice(0, m.index); }
   if ((m = t.match(/ with no abilities$/i))) { g.plain = true; t = t.slice(0, m.index); }
+  if ((m = t.match(/ without (.+)$/i))) {
+    const ks = m[1].toLowerCase().split(/,? or |, /).map(k => k.trim());
+    if (!ks.every(k => KEYWORDS.includes(k) || /walk$/.test(k))) return null;
+    g.without = ks; t = t.slice(0, m.index);
+  }
   if ((m = t.match(/ with (.+)$/i))) {
-    const w = m[1].toLowerCase().trim(), c = w.match(WITH_CTR);
-    if (KEYWORDS.includes(w)) g.withKw = w; else if (c) g.withCtr = c[1] || '*'; else return null;
+    const w = m[1].toLowerCase().trim(), c = w.match(WITH_CTR), pw = w.match(/^(power|toughness) (\d+) or (greater|less)$/), ks = w.split(/,? or |, /).map(k => k.trim());
+    if (KEYWORDS.includes(w)) g.withKw = w; else if (c) g.withCtr = c[1] || '*';
+    else if (pw) g.pw = { st: pw[1] === 'power' ? 0 : 1, n: +pw[2], less: pw[3] === 'less' };
+    else if (ks.length > 1 && ks.every(k => KEYWORDS.includes(k))) g.withAny = ks;
+    else return null;
     t = t.slice(0, m.index);
   }
   const words = t.split(/[\s,]+/).filter(Boolean); if (!words.length) return null;
@@ -3219,7 +3226,8 @@ function groupSpec(raw) {
   return g;
 }
 // Is permanent x (controlled by xp) in the group that permanent y (controlled by yp) names?
-function inGroupX(g, x, xp, y, yp) {
+// full = work out its keywords and power as they are now (not while a bonus is being worked out: that would go round in circles)
+function inGroupX(g, x, xp, y, yp, full) {
   if (g.ctrl === 'you' && xp !== yp) return false;
   if (g.ctrl === 'opp' && xp === yp) return false;
   if (g.other && x === y) return false;
@@ -3244,7 +3252,16 @@ function inGroupX(g, x, xp, y, yp) {
     else if (!T(a)) return false;                                               // legendary, snow, basic
   }
   if (g.subs.length && (x.faceDown || !g.subs.some(alts => alts.some(w => isSub(x, w))))) return false;
-  if (g.withKw && !(x.faceDown ? false : printedKeywords(x.card).has(g.withKw) || (x.kwP || []).includes(g.withKw) || (x.kwT || []).includes(g.withKw) || (x.counters || {})[g.withKw] > 0)) return false;
+  const hasKw = k => !x.faceDown && (full ? kws(x, xp).has(k) : printedKeywords(x.card).has(k) || (x.kwP || []).includes(k) || (x.kwT || []).includes(k) || (x.counters || {})[k] > 0);
+  if (g.withKw && !hasKw(g.withKw)) return false;
+  if (g.withAny && !g.withAny.some(hasKw)) return false;
+  if (g.without && g.without.some(hasKw)) return false;
+  if (g.pw) {
+    let v;
+    if (full) v = pt(x, xp)[g.pw.st];
+    else { const c = x.counters || {}, d = (c['+1/+1'] || 0) - (c['-1/-1'] || 0), P = x.bonP || [0, 0], T = x.bonT || [0, 0]; v = (parseInt(String(x.card.pt || '').split('/')[g.pw.st], 10) || 0) + d + P[g.pw.st] + T[g.pw.st]; }
+    if (g.pw.less ? v > g.pw.n : v < g.pw.n) return false;
+  }
   if (g.withCtr && !(g.withCtr === '*' ? Object.values(x.counters || {}).some(v => v > 0) : (x.counters || {})[g.withCtr] > 0)) return false;
   if (g.plain && (x.faceDown || String(faceText(x.card, false)).replace(/\([^)]*\)/g, '').trim())) return false;
   if (g.chosenOf === 'type' && !(y.chosen && isSub(x, y.chosen))) return false;
@@ -3255,7 +3272,8 @@ function inGroupX(g, x, xp, y, yp) {
 function grantClause(clause, qs = []) {
   let c = String(clause).trim().replace(/\.$/, ''), m;
   const g = { pt: [0, 0], px: [0, 0], each: '', xa: '', kw: [], lose: [], abil: [], prot: [], ward: 0, loseAll: false, base: null, rest: [] };
-  if (/until end of turn|\bunless\b|\binstead\b|\bthis turn\b/i.test(c)) return null;
+  if (/until end of turn|\binstead\b|\bthis turn\b/i.test(c)) return null;
+  if (/\bunless\b/i.test(c) && !/can't (?:attack|block|be blocked)[^,]* unless /i.test(c)) return null;
   if ((m = c.match(/,? where x is (.+)$/i))) { g.xa = m[1].trim(); c = c.slice(0, m.index); }
   for (const part0 of c.split(/(?:,? and |, )(?=(?:gets?|ha(?:s|ve)|loses?|is|are|can't|can|doesn't|don't|attacks?|blocks?|must|assigns?)\b)/i)) {
     const part = part0.trim();
@@ -3287,6 +3305,99 @@ function grantClause(clause, qs = []) {
   if ((g.px[0] || g.px[1]) && !g.xa) return null;            // "+X/+X" with nothing saying what X is
   return (g.pt[0] || g.pt[1] || g.px[0] || g.px[1] || g.kw.length || g.lose.length || g.abil.length || g.prot.length || g.loseAll || g.base) ? g : null;
 }
+/* ---------- Who may attack, who may block ----------
+   "This creature can't block." · "Creatures without flying can't attack." (Moat) · "Enchanted creature can't attack or
+   block, and its activated abilities can't be activated." (Arrest) · "can't be blocked by creatures with power 2 or
+   less" · "can't be blocked except by Walls" · "can't attack unless defending player controls an Island" · "can block
+   only creatures with flying" · "attacks each combat if able". Each piece of a sentence becomes a rule. */
+const NUMW = '(one|two|three|four|five|six|\\d+)';
+function blockerSpec(ph) {
+  const m = ph.match(/^([a-z]+) (?:and\/or|or) ([a-z]+) creatures$/i);                 // "artifact and/or black creatures"
+  const alts = m ? [m[1] + ' creatures', m[2] + ' creatures'] : [ph], out = alts.map(a => groupSpec(a));
+  return out.every(Boolean) ? out : null;
+}
+function combatPart(part) {
+  const t = String(part).trim().replace(/\.$/, ''); let m;
+  if (/until end of turn|this turn|this combat|until your next turn/i.test(t)) return null;
+  if ((m = t.match(/^can't (attack or block|attack|block)( alone)?(?: (unless|if|as long as) (.+))?$/i))) {
+    const base = { alone: !!m[2], cond: m[3] ? m[4].trim() : '', neg: /^unless$/i.test(m[3] || '') };
+    return (/or/i.test(m[1]) ? ['noAttack', 'noBlock'] : [/attack/i.test(m[1]) ? 'noAttack' : 'noBlock']).map(k => ({ k, ...base }));
+  }
+  if (/^can't attack you(?: or planeswalkers you control)?$/i.test(t)) return [{ k: 'noAttack', you: true }];
+  if ((m = t.match(/^can't block creatures with power (\d+) or (greater|less)$/i))) return [{ k: 'noBlock', apw: +m[1], aless: /less/i.test(m[2]) }];
+  if (/^can't block creatures you control$/i.test(t)) return [{ k: 'noBlock', yours: true }];
+  if (/^can't block and can't be blocked$/i.test(t)) return [{ k: 'noBlock' }, { k: 'unblockable' }];
+  if (/^can't be blocked$/i.test(t)) return [{ k: 'unblockable' }];
+  if ((m = t.match(/^can't be blocked (unless|as long as|if) (.+)$/i))) return [{ k: 'unblockable', cond: m[2].trim(), neg: /^unless$/i.test(m[1]) }];
+  if ((m = t.match(new RegExp(`^can't be blocked by more than ${NUMW} creatures?$`, 'i')))) return [{ k: 'maxBlk', n: num(m[1]) }];
+  if ((m = t.match(new RegExp(`^can't be blocked except by ${NUMW} or more creatures$`, 'i')))) return [{ k: 'minBlk', n: num(m[1]) }];
+  if (/^can't be blocked by creatures with greater power$/i.test(t)) return [{ k: 'notByGreater' }];
+  if ((m = t.match(/^can't be blocked except by (.+)$/i))) { const f = blockerSpec(m[1]); return f ? [{ k: 'onlyBy', by: f, text: m[1] }] : null; }
+  if ((m = t.match(/^can't be blocked by (.+)$/i))) { const f = blockerSpec(m[1]); return f ? [{ k: 'notBy', by: f, text: m[1] }] : null; }
+  if ((m = t.match(/^can block only creatures with (flying|reach|shadow|horsemanship)$/i))) return [{ k: 'blockOnly', kw: m[1].toLowerCase() }];
+  if (/^attacks each (?:combat|turn) if able$/i.test(t)) return [{ k: 'mustAttack' }];
+  return null;
+}
+// a whole clause ("gets +2/+2 and can't block") → its rules, and the pieces that are neither a rule nor a bonus
+function combatClause(clause) {
+  let c = String(clause).trim().replace(/\.$/, ''), m; const rules = [], left = [];
+  if ((m = c.match(/,? and its activated abilities can't be activated(?: unless they're mana abilities)?$/i))) { rules.push({ k: 'noAct', mana: /mana abilities/i.test(m[0]) }); c = c.slice(0, m.index); }
+  else if ((m = c.match(/^its activated abilities can't be activated(?: unless they're mana abilities)?$/i))) { rules.push({ k: 'noAct', mana: /mana abilities/i.test(m[0]) }); c = ''; }
+  for (const part of c.split(/(?:,? and |, )(?=(?:gets?|ha(?:s|ve)|loses?|is|are|can't|can|doesn't|don't|attacks?|blocks?|must|assigns?)\b)/i)) {
+    if (!part.trim()) continue;
+    const r = combatPart(part);
+    if (r) rules.push(...r); else left.push(part.trim());
+  }
+  return { rules, left };
+}
+// a rule's own "unless …" / "if …": other = the defending player (attacking) or the attacking player (blocking). null = can't tell
+function combatCond(c, x, p, other) {
+  const t = String(c).toLowerCase().trim(); let m;
+  if ((m = t.match(/^(?:defending|attacking) player controls (an?|no) (.+)$/))) {
+    if (other == null) return null;
+    const what = m[2], sp = parseSpec(what);
+    const n = !sp.loose && !sp.bad ? G.players[other].z.battlefield.filter(y => specMatch({ ...sp, ctrl: '' }, y, other, other, -1)).length : /^[a-z]+$/.test(what) ? countControlled(other, what) : null;
+    return n == null ? null : m[1] === 'no' ? n === 0 : n > 0;
+  }
+  if (/^you control more creatures than (?:defending|attacking) player$/.test(t)) return other == null ? null : G.players[p].z.battlefield.filter(y => isCreature(y)).length > G.players[other].z.battlefield.filter(y => isCreature(y)).length;
+  if (/^(?:it's|it is|~ is|this creature is) attacking alone$/.test(t)) return attackers().length <= 1;
+  const v = condCheck(t, p, x, null);
+  return v == null ? null : !!v;
+}
+const combatCondKnown = c => /^(?:defending|attacking) player controls (?:an?|no) [a-z ]+$/i.test(c) || /^you control more creatures than (?:defending|attacking) player$/i.test(c) || /^(?:it's|it is|~ is|this creature is) attacking alone$/i.test(c) || condCheck(c, 0, null, null, true) != null;
+// Every lasting rule about attacking and blocking that applies to creature x right now, each with the permanent it comes from
+const CRULE = { seq: -2, g: null, map: new Map() };
+function combatOn(x, p) {
+  if (CRULE.seq !== G.seq || CRULE.g !== G) { CRULE.seq = G.seq; CRULE.g = G; CRULE.map.clear(); }
+  let out = CRULE.map.get(x.uid);
+  if (out) return out;
+  out = [];
+  G.players.forEach((pl, q) => { for (const y of pl.z.battlefield) {
+    if (y.faceDown || lostAll(y)) continue;
+    const cb = cardGrants(y.card).combat;
+    for (const g of cb) {
+      if (g.scope === 'self' ? y !== x : g.scope === 'host' ? y.att !== x.uid : !inGroupX(g.group, x, p, y, q, true)) continue;
+      if (g.cond && !grantOn(g.cond, x, p, y, q)) continue;
+      if (g.pwOver && !(pt(x, p)[0] > (amountOf(g.pwOver, q, y, null) || 0))) continue;      // Ensnaring Bridge
+      for (const r of g.rules) out.push({ ...r, y, q });
+    }
+  } });
+  CRULE.map.set(x.uid, out);
+  return out;
+}
+// does the rule's own condition let it apply?  (a condition the game can't judge: the rule is not enforced)
+const ruleOn = (r, x, p, other) => { if (!r.cond) return true; const v = combatCond(r.cond, x, p, other); return v == null ? false : r.neg ? !v : v; };
+// Why creature x of player p can't attack player def ('' = it can). alone = it would be the only attacker
+function attackWhyNot(x, p, def) {
+  for (const r of combatOn(x, p)) {
+    if (r.k !== 'noAttack' || r.alone) continue;
+    if (r.you && def !== r.q) continue;
+    if (!ruleOn(r, x, p, def)) continue;
+    return r.y === x ? (r.cond ? `it can't attack ${r.neg ? 'unless' : 'if'} ${r.cond}` : "it can't attack") : `${r.y.card.name} says it can't attack${r.you ? ' ' + G.players[r.q].name : ''}`;
+  }
+  return '';
+}
+
 // A grant's "as long as …": is it true? x = who would get the bonus (controlled by p), y = the permanent handing it out (yp)
 const GRANT_STATE = /^(it's|it is|~ is|this creature is|this permanent is|equipped creature is|enchanted creature is) (untapped|tapped|attacking|blocking|attacking or blocking)$/;
 function grantOn(c, x, p, y, yp) {
@@ -3329,9 +3440,9 @@ function attachedSays(x, re) {
 // Everything a card hands out: { team: to a group, host: to what it is attached to, self: to itself,
 // status: line → 'ok' (all of it is applied) | 'part' (some of it is) }
 function cardGrants(card) {
-  return memoize(card, 'grant2', () => {
-    const team = [], host = [], self = [], status = new Map();
-    const HANDLED = /^(?:can't (?:attack or )?block|can't attack(?: or block)?|doesn't untap during its controller's untap step)$/i;      // read elsewhere (attachedSays)
+  return memoize(card, 'grant3', () => {
+    const team = [], host = [], self = [], combat = [], status = new Map();
+    const HANDLED = /^doesn't untap during its controller's untap step$/i;      // read elsewhere (attachedSays)
     const eachKnown = e => /^(aura|equipment|aura and equipment|equipment and aura)s? attached to (?:it|enchanted creature|equipped creature)$/i.test(e) || countPhrase(e, 0, null, true) != null || (/\byou control$/i.test(e) && !parseSpec(e.toLowerCase()).loose && !parseSpec(e.toLowerCase()).bad);
     for (const line of trigLines(card)) {
       if (isTrigLine(line) || /^•/.test(line) || /^[^:."]+: /.test(line)) continue;
@@ -3342,7 +3453,10 @@ function cardGrants(card) {
         let m, cond = '', body = sent;
         if ((m = body.match(/^as long as (.+?), (.+)$/i))) { cond = m[1]; body = m[2]; }
         else if ((m = body.match(/^during (your turn|turns other than yours), (.+)$/i))) { cond = /^your/i.test(m[1]) ? "it's your turn" : "it's not your turn"; body = m[2]; }
-        if (!(m = body.match(/^(.+?) ((?:gets?|ha(?:s|ve)|loses?|is|are) .+)$/i))) continue;
+        let pwOver = '';
+        if ((m = body.match(/^creatures with power less than (?:~|this creature)'s power can't block it$/i))) { combat.push({ scope: 'self', cond: cond.toLowerCase().trim(), rules: [{ k: 'notByWeaker' }] }); got++; if (cond && !grantCondKnown(cond.toLowerCase().trim())) part++; continue; }
+        if ((m = body.match(/^creatures with power greater than (the number of cards in your hand) (can't attack)$/i))) { pwOver = m[1]; body = 'Creatures ' + m[2]; }      // Ensnaring Bridge
+        if (!(m = body.match(/^(.+?) ((?:gets?|ha(?:s|ve)|loses?|is|are|can't|can block only|attacks? each) .+)$/i))) continue;
         const subj = m[1].trim(); let clause = m[2], c2, scope = '', group = null;
         if (!cond && (c2 = clause.match(/^(.+?) (?:for )?as long as (.+)$/i))) { clause = c2[1]; cond = c2[2]; }
         else if (!cond && (c2 = clause.match(/^(.+?) during (your turn|turns other than yours)$/i))) { clause = c2[1]; cond = /^your/i.test(c2[2]) ? "it's your turn" : "it's not your turn"; }
@@ -3351,14 +3465,17 @@ function cardGrants(card) {
         else if (/^it$/i.test(subj) && /\b(?:equipped|enchanted) (?:creature|permanent|land|artifact)\b/i.test(cond)) scope = 'host';
         else if (/^(?:you|your|each player|each opponent|players?|opponents?|target|that|those|it|they|he|she|spells?|cards?|its controller|the|an?|one|another|if|when|whenever)\b/i.test(subj)) continue;
         else { group = groupSpec(subj); if (!group) continue; scope = 'team'; }
-        const g = grantClause(clause, qs); if (!g) continue;
-        if (cond) g.cond = cond.toLowerCase().trim();
-        if (scope === 'team') { g.group = group; team.push(g); } else if (scope === 'host') host.push(g); else self.push(g);
+        const cb = /§\d+§/.test(clause) && !/\bcan't\b|\beach combat\b|can block only/i.test(clause.replace(/§\d+§/g, '')) ? { rules: [], left: [] } : combatClause(clause.replace(/§\d+§/g, '""'));
+        const g = grantClause(clause, qs); if (!g && !cb.rules.length) continue;
+        const cnd = cond ? cond.toLowerCase().trim() : '';
+        if (cb.rules.length) combat.push({ scope: scope === 'team' ? 'group' : scope, group, cond: cnd, rules: cb.rules, pwOver });
+        if (g) { if (cnd) g.cond = cnd; if (scope === 'team') { g.group = group; team.push(g); } else if (scope === 'host') host.push(g); else self.push(g); }
         got++;
-        const left = g.rest.filter(r => !(scope === 'host' && HANDLED.test(r)));
+        const left = g ? g.rest.filter(r => !combatPart(r) && !/^its activated abilities can't be activated/i.test(r) && !(scope === 'host' && HANDLED.test(r))) : cb.left;
+        if (cb.rules.some(r => r.cond && !combatCondKnown(r.cond))) part++;
         // an ability in quotes that has to be activated is not put on the menu of what gets it
-        const dead = g.abil.some(a => isTrigLine(a) ? !trigWatched(a) : !/^[^:.]+: /.test(a));      // a quoted ability that is neither a trigger the game watches nor one to activate
-        if (left.length || dead || (g.cond && !grantCondKnown(g.cond)) || (g.each && !eachKnown(g.each)) || (g.xa && amountOf(g.xa, 0, null, null, true) == null)) part++;
+        const dead = !!g && g.abil.some(a => isTrigLine(a) ? !trigWatched(a) : !/^[^:.]+: /.test(a));      // a quoted ability that is neither a trigger the game watches nor one to activate
+        if (left.length || dead || (cnd && !grantCondKnown(cnd)) || (g && g.each && !eachKnown(g.each)) || (g && g.xa && amountOf(g.xa, 0, null, null, true) == null)) part++;
       }
       if (got) status.set(line, got === n && !part ? 'ok' : 'part');
     }
@@ -3373,7 +3490,7 @@ function cardGrants(card) {
       const known = [cda.p, cda.t].filter(Boolean).every(a => starAmount(a, 0, null, true) != null);
       status.set(line, known ? 'ok' : 'part'); if (!known) cda.unknown = true;
     }
-    return { team, host, self, status, cda };
+    return { team, host, self, combat, status, cda };
   });
 }
 // "the number of artifacts you control", "2 plus the number of lands you control", "twice the number of …", "your life total"
@@ -4479,11 +4596,11 @@ function staticReaders() {
   // Code that reads what a spell or ability DOES, what an ability costs, or only names keywords is not code that applies
   // a lasting ability, so the patterns written there don't count.
   const skip = [];
-  for (const fn of ['parseSentence', 'effectProgram', 'runProgram', 'resolveAbility', 'abilitiesOf', 'parseAbilityCost', 'extraCostParse', 'costThing', 'abOnlyWhy', 'countPhrase', 'countClause', 'amountOf', 'spellText', 'manaAbilities', 'parseAdd', 'unreadLines', 'unreadNote', 'staticRead', 'staticReaders', 'trigWatched', 'isTrigLine', 'trigEffectOf', 'doSearch', 'searchFilter', 'digFilter', 'grantClause', 'groupSpec', 'cardGrants', 'bonusesNow', 'grantOn', 'inGroupX', 'givenTo', 'cardNow', 'cardFilter', 'lookRewrite', 'parseSpec', 'castQual', 'trigLines', 'entersTapped', 'entersWithCounters', 'starAmount', 'fire', 'castTriggers', 'stepTriggers', 'hostUpkeep', 'leftTriggers', 'condCheck', 'fitsPhrase', 'spellMatches', ...[...src.matchAll(/\n(?:async )?function (watch\w*)\(/g)].map(m => m[1])]) {
+  for (const fn of ['parseSentence', 'effectProgram', 'runProgram', 'resolveAbility', 'abilitiesOf', 'parseAbilityCost', 'extraCostParse', 'costThing', 'abOnlyWhy', 'countPhrase', 'countClause', 'amountOf', 'spellText', 'manaAbilities', 'parseAdd', 'unreadLines', 'unreadNote', 'staticRead', 'staticReaders', 'trigWatched', 'isTrigLine', 'trigEffectOf', 'doSearch', 'searchFilter', 'digFilter', 'grantClause', 'groupSpec', 'cardGrants', 'bonusesNow', 'combatPart', 'combatClause', 'combatCond', 'combatOn', 'attackWhyNot', 'blockerSpec', 'cantBlock', 'grantOn', 'inGroupX', 'givenTo', 'cardNow', 'cardFilter', 'lookRewrite', 'parseSpec', 'castQual', 'trigLines', 'entersTapped', 'entersWithCounters', 'starAmount', 'fire', 'castTriggers', 'stepTriggers', 'hostUpkeep', 'leftTriggers', 'condCheck', 'fitsPhrase', 'spellMatches', ...[...src.matchAll(/\n(?:async )?function (watch\w*)\(/g)].map(m => m[1])]) {
     const i = src.search(new RegExp('\\n(?:async )?function ' + fn + '\\(')); if (i < 0) continue;
     const j = src.indexOf('\n}\n', i); skip.push([i, j < 0 ? src.length : j]);
   }
-  for (const m of src.matchAll(/\nconst (?:COST_KW|KW_OWN|KW_NO_GAME|isKwLine|kwKnown|RULE_KW|TRIG|CAST_RE|GRANT_STATE|GRANT_CTR|GRANT_IS|GROUP_ADJ|KW_EXPAND|grantCondKnown|isSpec) = [^\n]*(?:\n  [^\n]*)*/g)) skip.push([m.index, m.index + m[0].length]);
+  for (const m of src.matchAll(/\nconst (?:COST_KW|KW_OWN|KW_NO_GAME|isKwLine|kwKnown|RULE_KW|TRIG|CAST_RE|GRANT_STATE|GRANT_CTR|GRANT_IS|GROUP_ADJ|KW_EXPAND|grantCondKnown|isSpec|combatCondKnown|ruleOn|NUMW) = [^\n]*(?:\n  [^\n]*)*/g)) skip.push([m.index, m.index + m[0].length]);
   const skipped = i => skip.some(([a, b]) => i >= a && i <= b);
   const take = (body, flags) => {
     if (body.length < 14 || body.length > 1200) return;
@@ -4811,7 +4928,24 @@ function cantBlock(b, bp, a, ap) {
   }
   const prot = protectedFrom(a, ap, b);
   if (prot) return `${an} has protection from ${prot}: ${b.card.name} can't block it (rule 702.16f)`;
-  if (hasText(b, /(?:^|\n)[^\n.]*\bcan't block\./i) || bk.has("can't block")) return `${b.card.name} can't block`;
+  if (bk.has("can't block")) return `${b.card.name} can't block`;
+  const from = r => r.y === b || r.y === a ? '' : ` (${r.y.card.name})`;
+  for (const r of combatOn(b, bp)) {                            // what holds the blocker back
+    if (r.k === 'noBlock' && !r.alone && ruleOn(r, b, bp, ap)) {
+      if (r.apw != null && (r.aless ? pt(a, ap)[0] > r.apw : pt(a, ap)[0] < r.apw)) continue;
+      if (r.yours && ap !== r.q) continue;
+      return `${b.card.name} can't block${r.apw != null ? ` creatures with power ${r.apw} or ${r.aless ? 'less' : 'greater'}` : r.yours ? ` ${G.players[r.q].name}'s creatures` : ''}${r.cond ? ` ${r.neg ? 'unless' : 'if'} ${r.cond}` : ''}${from(r)}`;
+    }
+    if (r.k === 'blockOnly' && !ak.has(r.kw)) return `${b.card.name} can block only creatures with ${r.kw}${from(r)}`;
+  }
+  for (const r of combatOn(a, ap)) {                            // what protects the attacker
+    if (r.k === 'unblockable' && ruleOn(r, a, ap, bp)) return `${an} can't be blocked${r.cond ? ` ${r.neg ? 'unless' : 'as long as'} ${r.cond}` : ''}${from(r)}`;
+    if (r.k === 'notBy' && r.by.some(g => inGroupX(g, b, bp, a, ap, true))) return `${an} can't be blocked by ${r.text}${from(r)}`;
+    if (r.k === 'onlyBy' && !r.by.some(g => inGroupX(g, b, bp, a, ap, true))) return `${an} can't be blocked except by ${r.text}${from(r)}`;
+    if (r.k === 'notByGreater' && pt(b, bp)[0] > pt(a, ap)[0]) return `${an} can't be blocked by creatures with greater power${from(r)}`;
+    if (r.k === 'notByWeaker' && pt(b, bp)[0] < pt(a, ap)[0]) return `creatures with less power than ${an} can't block it`;
+    if (r.k === 'maxBlk' && blockersOf(a.uid).filter(o => o.x !== b).length >= r.n) return `${an} can't be blocked by more than ${r.n} creature${r.n > 1 ? 's' : ''}${from(r)}`;
+  }
   const held = attachedSays(b, /(?:enchanted|equipped) creature can't (?:attack or )?block\b/i);
   if (held) return `${b.card.name} can't block: ${held} says so`;
   return '';
@@ -5854,6 +5988,20 @@ function condCheck(raw, p, src, last, dry) {
   if ((m = t.match(new RegExp(`^(you|an opponent|that player) controls? ${NW} or more (.+)$`))) && okPhrase(m[3])) return dry ? true : seatOf(m[1]).some(q => countFor(q, m[3]) >= num(m[2]));
   if ((m = t.match(/^(you|an opponent|that player) controls? (?:an?|another) (.+)$/)) && okPhrase(m[2])) return dry ? true : seatOf(m[1]).some(q => countFor(q, m[2]) > 0);
   if ((m = t.match(/^you have (\d+) or (more|less) life$/))) return dry ? true : (m[2] === 'more' ? G.players[p].life >= +m[1] : G.players[p].life <= +m[1]);
+  if (t === "it's your turn" || t === "it's not your turn") return dry ? true : (G.active === p) === (t === "it's your turn");
+  if ((m = t.match(new RegExp(`^there are ${NW} or more (creature |land |instant and/or sorcery |instant and sorcery |artifact |enchantment |permanent |)cards in your graveyard$`)))) {      // threshold and its like
+    if (dry) return true;
+    const w = m[2].trim(), gy = G.players[p].z.graveyard, tp = y => (y.card.type || '').split(' // ')[0];
+    return gy.filter(y => !w ? true : /^instant/.test(w) ? /\b(Instant|Sorcery)\b/.test(tp(y)) : w === 'permanent' ? !/\b(Instant|Sorcery)\b/.test(tp(y)) : typeIs(tp(y), w)).length >= num(m[1]);
+  }
+  if ((m = t.match(new RegExp(`^there are ${NW} or more card types among cards in your graveyard$`)))) {      // delirium
+    if (dry) return true;
+    const seen = new Set(); for (const y of G.players[p].z.graveyard) for (const w of ['Artifact', 'Battle', 'Creature', 'Enchantment', 'Instant', 'Kindred', 'Land', 'Planeswalker', 'Sorcery']) if (typeIs((y.card.type || '').split(' // ')[0], w)) seen.add(w);
+    return seen.size >= num(m[1]);
+  }
+  if ((m = t.match(new RegExp(`^(you|an opponent) controls? (no|${NW} or fewer) (.+)$`))) && okPhrase(m[4])) return dry ? true : seatOf(m[1]).some(q => countFor(q, m[4]) <= (m[2] === 'no' ? 0 : num(m[3])));
+  if ((m = t.match(new RegExp(`^an opponent has ${NW} or more poison counters$`)))) return dry ? true : seatOf('an opponent').some(q => (G.players[q].poison || 0) >= num(m[1]));
+  if (/^a creature died this turn$/.test(t)) return dry ? true : G.diedT === turnKey();      // morbid
   if ((m = t.match(new RegExp(`^you have ${NW} or (more|fewer) cards in hand$`)))) return dry ? true : (m[2] === 'more' ? G.players[p].z.hand.length >= num(m[1]) : G.players[p].z.hand.length <= num(m[1]));
   if (/^you have no cards in hand$/.test(t)) return dry ? true : !G.players[p].z.hand.length;
   if ((m = t.match(/^(?:~|it|this (?:artifact|creature|permanent|land|enchantment)) is (un)?tapped$/))) return dry ? true : !!src && !!src.tapped === !m[1];      // Mana Vault
@@ -7510,6 +7658,7 @@ function leftTriggers(x, p, toZone) {
     const back = x.held; delete x.held;
     for (const uid of back) { const f = findInst(uid); if (f && f.zone === 'exile') { log(`${f.x.card.name} returns to the battlefield (${x.card.name} left)`, 't'); moveInst(uid, f.x.owner, 'battlefield'); } }
   }
+  if (toZone === 'graveyard' && (x.lkPT || /\bCreature\b/.test((x.card.type || '').split(' // ')[0]))) G.diedT = turnKey();      // "if a creature died this turn" (morbid)
   if (toZone === 'graveyard' && !x.faceDown) fire(x, p, 'dies');
   if (toZone === 'graveyard' && !x.faceDown && !x.wasNoCr && (x.lkPT || /\b(Creature|Planeswalker)\b/.test((x.card.type || '').split(' // ')[0]))) watchDies(x, p);
   if (!x.faceDown) watchLeaves(x, p, toZone);
@@ -7524,8 +7673,17 @@ function nextPhase() {
   const cur = phase();
   if (stackItems().length) { if (!G.players[G.active].bot) toast('The stack has to empty first: everyone passes, then the top item resolves (rule 500.2)', 3600); return; }
   if (cur === 'block') {
-    const bad = attackers().filter(a => kws(a.x, a.p).has('menace') && blockersOf(a.x.uid).length === 1);
-    if (bad.length) return toast(`${bad[0].x.card.name} has menace: it needs two or more blockers, or none`, 3500);
+    const need = a => Math.max(kws(a.x, a.p).has('menace') ? 2 : 0, ...combatOn(a.x, a.p).filter(r => r.k === 'minBlk').map(r => r.n));
+    const bad = attackers().filter(a => { const n = blockersOf(a.x.uid).length; return n > 0 && n < need(a); });
+    if (bad.length) {
+      if (bad.some(a => blockersOf(a.x.uid).some(b => !G.players[b.p].bot))) return toast(`${bad[0].x.card.name} can't be blocked by fewer than ${need(bad[0])} creatures: add a blocker, or take the block back`, 3800);
+      for (const a of bad) for (const b of blockersOf(a.x.uid)) { delete b.x.blk; log(`${b.x.card.name} no longer blocks ${a.x.card.name} (it takes ${need(a)} to block it)`); }
+    }
+    const lone = G.players.flatMap((pl, q) => pl.z.battlefield.filter(x => x.blk != null).map(x => ({ x, p: q })));
+    if (lone.length === 1 && combatOn(lone[0].x, lone[0].p).some(r => r.k === 'noBlock' && r.alone)) {
+      if (!G.players[lone[0].p].bot) return toast(`${lone[0].x.card.name} can't block alone`, 3200);
+      delete lone[0].x.blk;
+    }
   }
   emptyPools();
   if (cur === 'upkeep') { G.phase = 'draw'; draw(G.active, 1); stepTriggers('drawMine', 'drawAny'); }
@@ -7536,6 +7694,13 @@ function nextPhase() {
   } else if (cur === 'attack') {
     const must = G.players[G.active].z.battlefield.filter(x => x.goad && canAttackNow(x, G.active));      // goaded creatures attack if able (rule 701.38)
     if (must.length) { if (G.players[G.active].bot) must.forEach(x => { const o = opponentsOf(G.active).filter(i => !G.players[i].lost), d = o.find(i => i !== x.goad.by); toggleAttack(x, G.active, d != null ? d : o[0]); }); else { toast(`${must[0].card.name} is goaded: it has to attack this turn`, 3400); return; } }
+    {                                                          // "attacks each combat if able": asked for once, then it is the player's call (a cost to attack need not be paid)
+      const ap0 = G.active, opps = opponentsOf(ap0).filter(i => !G.players[i].lost);
+      const able = G.players[ap0].z.battlefield.filter(x => !x.goad && canAttackNow(x, ap0) && combatOn(x, ap0).some(r => r.k === 'mustAttack') && opps.some(d => !attackWhyNot(x, ap0, d)));
+      if (able.length && G.players[ap0].bot) able.forEach(x => { const d = opps.find(o => !attackWhyNot(x, ap0, o)); toggleAttack(x, ap0, d); });
+      else if (able.length && G.mustAsk !== turnKey() + '/' + (G.batk || '')) { G.mustAsk = turnKey() + '/' + (G.batk || ''); toast(`${able[0].card.name} attacks each combat if able: send it in, or press again to go on without it`, 4200); return; }
+    }
+    { const at0 = attackers(); if (at0.length === 1 && combatOn(at0[0].x, at0[0].p).some(r => r.k === 'noAttack' && r.alone)) { if (!G.players[at0[0].p].bot) { toast(`${at0[0].x.card.name} can't attack alone`, 3200); return; } toggleAttack(at0[0].x, at0[0].p); } }
     const at = attackers();
     for (const a of at) if (a.x.atkPend) { delete a.x.atkPend; a.x.tapped = true; a.x.atkTapped = true; }      // declared: now they tap
     if (!at.length) { log('No attackers'); G.phase = 'main2'; stepTriggers('main2Mine', 'main2Any'); }
@@ -7680,7 +7845,7 @@ async function toggleAttack(x, p, defArg) {
   }
   const k = kws(x, p);
   const held = attachedSays(x, /(?:enchanted|equipped) creature can't attack\b/i);          // Pacifism and the like
-  const why = x.tapped ? 'it is tapped' : k.has('defender') ? 'it has defender' : (x.sick && !k.has('haste')) ? 'it is summoning sick' : held ? `${held} says it can't attack` : hasText(x, /(?:^|\n)[^\n.]*\bcan't attack\.(?:\n|$)/i) ? "it can't attack" : '';
+  const why = x.tapped ? 'it is tapped' : k.has('defender') ? 'it has defender' : (x.sick && !k.has('haste')) ? 'it is summoning sick' : held ? `${held} says it can't attack` : '';
   if (why) return toast(`${x.card.name} can't attack: ${why}`, 2600);
   const opp = opponentsOf(p).filter(i => !G.players[i].lost);
   if (!opp.length) return toast('No opponents to attack');
@@ -7708,6 +7873,7 @@ async function toggleAttack(x, p, defArg) {
     if (!plan) { if (!G.players[p].bot) toast(`${x.card.name} can't attack ${G.players[seat].name}: you would have to pay {${tax}} (${taxNames.join(', ')}) and can't`, 3800); return; }
     log(`${G.players[p].name} pays {${tax}} so ${x.card.name} can attack ${G.players[seat].name} (${taxNames.join(', ')}): ${applyPlan(p, plan) || 'mana from the pool'}`, 't');
   }
+  { const seat = pw ? pw.p : def, no = attackWhyNot(x, p, seat); if (no) { if (!G.players[p].bot) toast(`${x.card.name} can't attack: ${no}`, 3200); return; } }
   if (!pw && hasMyriad(x, p) && opp.length > 1) return myriadAttack(x, p, def);
   // Attackers are tapped when the attack is declared (rule 508.1f): while they are still being chosen they only lean forward
   if (!k.has('vigilance')) { if (G.rules && phase() === 'attack') x.atkPend = true; else { x.tapped = true; x.atkTapped = true; } }
@@ -8515,6 +8681,7 @@ function playableNow(x, p, zone) {
 // (rule 602.2)? Asked of a single ability so that a click can offer exactly the ones that would work.
 function abUsable(x, p, ab) {
   const pl = G.players[p], myMain = p === G.active && /^main/.test(phase()) && !stackItems().length;
+  if (ab.zone === 'battlefield' && combatOn(x, p).some(r => r.k === 'noAct')) return false;      // Arrest, Faith's Fetters
   return ab.zone === 'battlefield' && (ab.sorcery ? myMain : hasPrio(p)) && !ab.cost.other.length && extraCostOK(ab.cost, x, p) && !abOnlyWhy(ab, x, p) && !ab.cost.loyX
     && (!ab.cost.tap || canUseTap(x, p)) && (!ab.cost.untap || x.tapped) && (!ab.cost.life || pl.life >= ab.cost.life)
     && (ab.cost.loyalty == null || (x.loyT !== turnKey() && (x.counters.loyalty || 0) + ab.cost.loyalty >= 0))
