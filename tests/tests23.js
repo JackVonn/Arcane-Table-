@@ -73,7 +73,7 @@ window.addEventListener('load', () => setTimeout(async () => {
     fresh();
     put(mk('Cat Mourner', 'Enchantment', '{W}', 'Whenever one or more other Cats you control die, draw a card.'), 0);
     const c1 = put(mk('Cat A', 'Creature — Cat', '{W}', '', '1/1'), 0), c2 = put(mk('Cat B', 'Creature — Cat', '{W}', '', '1/1'), 0);
-    let h = hand(); moveInst(c1.uid, 0, 'graveyard'); moveInst(c2.uid, 0, 'graveyard'); await settle();
+    let h = hand(); together(() => { moveInst(c1.uid, 0, 'graveyard'); moveInst(c2.uid, 0, 'graveyard'); }); await settle();
     ok('"one or more other Cats you control die": two dying together draw one card', hand() === h + 1, hand() - h);
     fresh();
     put(mk('Pride Leader', 'Creature — Cat', '{W}', 'Whenever this creature or another Cat you control enters, you gain 1 life.', '2/2'), 0);

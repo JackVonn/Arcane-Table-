@@ -66,7 +66,7 @@ window.addEventListener('load', () => setTimeout(async () => {
     put(mk('Welcoming Vampire', 'Creature — Vampire', '{2}{W}', 'Whenever one or more other creatures you control with power 2 or less enter, draw a card.', '2/3'), 0);
     const e1 = give(bear()), e2 = give(bear()), big = give(mk('Giant', 'Creature — Giant', '{4}', '', '5/5'));
     h0 = hand(0);
-    moveInst(e1.uid, 0, 'battlefield'); moveInst(e2.uid, 0, 'battlefield'); await settle();
+    together(() => { moveInst(e1.uid, 0, 'battlefield'); moveInst(e2.uid, 0, 'battlefield'); }); await settle();
     ok('two small creatures arriving together draw one card', hand(0) === h0 - 2 + 1, hand(0) - h0);
     await wait(200); h0 = hand(0); moveInst(big.uid, 0, 'battlefield'); await settle();
     ok('…a big one does not', hand(0) === h0 - 1);
