@@ -186,7 +186,8 @@ label{color:var(--dim)}
 .ci.mayplay.lookonly{box-shadow:0 0 0 2px #8aa0b8,0 0 8px 2px #8aa0b888;opacity:.9}
 .ci.mayplay::before{content:attr(data-mp);position:absolute;top:-9px;left:50%;transform:translateX(-50%);background:#b9610a;color:#fff;font-size:10px;padding:0 6px;border-radius:8px;white-space:nowrap;z-index:2}
 /* What a card costs now, when that is less than what is printed on it (like Arena) */
-.ci.cheaper[data-cost]::before{content:attr(data-cost);position:absolute;top:-9px;left:50%;transform:translateX(-50%);background:#1d7a44;color:#fff;font-size:10px;font-weight:600;padding:0 6px;border-radius:8px;white-space:nowrap;z-index:2;box-shadow:0 0 0 1px #0006}
+.ci.dearer[data-cost]::before{background:#a3352b !important}
+.ci.cheaper[data-cost]::before,.ci.dearer[data-cost]::before{content:attr(data-cost);position:absolute;top:-9px;left:50%;transform:translateX(-50%);background:#1d7a44;color:#fff;font-size:10px;font-weight:600;padding:0 6px;border-radius:8px;white-space:nowrap;z-index:2;box-shadow:0 0 0 1px #0006}
 .ci.cmdr[data-tax]::before{content:"tax " attr(data-tax);position:absolute;top:-9px;left:50%;transform:translateX(-50%);background:#5b4bd6;color:#fff;font-size:10px;padding:0 6px;border-radius:8px;white-space:nowrap;z-index:2}
 @keyframes cmdrGlow{50%{box-shadow:0 0 0 2px #b3a6ff,0 0 22px 9px #7f9bffee}}
 .ci.atking{box-shadow:0 0 0 2px var(--red);border-radius:5%}
@@ -2015,7 +2016,7 @@ function handHTML(pl, p) {
   // a card whose cost has come down wears what it costs now, as Arena does
   const hand = pl.z.hand.map(x => {
     const cs = costShown(x.card, p);
-    return cs ? ciHTML(x).replace('<div class="ci ', `<div data-cost="${esc(cs.now)}" title="${esc(x.card.name)} costs ${cs.now} to cast instead of ${cs.was} — ${cs.cut} less." class="ci cheaper `) : ciHTML(x);
+    return cs ? ciHTML(x).replace('<div class="ci ', `<div data-cost="${esc(cs.now)}" title="${esc(x.card.name)} costs ${cs.now} to cast instead of ${cs.was} — ${cs.more ? cs.more + ' more' : cs.cut + ' less'}." class="ci ${cs.more ? 'dearer' : 'cheaper'} `) : ciHTML(x);
   }).join('');
   return hand + ex + top + cmd;      // the commander waits at the right end of the hand
 }
@@ -3306,8 +3307,8 @@ function entersTapped(x, p, t) {
 // What a spell costs less: "This spell costs {6} less to cast if…", "…for each…", "Dragon spells you cast cost {1} less to cast"
 function costCut(card, p, tg, quiet) {
   const type = (card.type || '').split(' // ')[0], entry = type + '|' + [...colorsOf(card)].join(''), why = [];
-  let cut = 0;
-  const opps = opponentsOf(p).filter(i => !G.players[i].lost);
+  let cut = 0, more = 0;
+  const opps = opponentsOf(p).filter(i => !G.players[i].lost), pl0 = G.players[p], whyMore = [];
   const truth = cond => {
     let c;
     if ((c = cond.match(new RegExp(`^(an opponent|a player|you) controls? ${NW} or more (.+)$`, 'i')))) { const who = c[1].toLowerCase(), seats = who === 'you' ? [p] : who === 'a player' ? [p, ...opps] : opps; return seats.some(i => countControlled(i, c[3]) >= num(c[2])); }
@@ -3321,21 +3322,47 @@ function costCut(card, p, tg, quiet) {
     else if ((m = s.match(/^(?:this spell|~) costs \{(\d+)\} less to cast if (.+)$/i))) { if (truth(m[2])) n = +m[1]; else if (truth(m[2]) === null && !quiet) log(`Check: ${card.name} — ${oneLine(s, 160)}`, 't'); }
     else if ((m = s.match(/^(?:this spell|~) costs \{(\d+)\} less to cast for each (.+?)( on the battlefield| you control)?$/i))) n = +m[1] * (m[3] && / you control/i.test(m[3]) ? [p] : G.players.map((_, i) => i)).reduce((a, i) => a + countControlled(i, m[2]), 0);
     else if ((m = s.match(/^affinity for ([a-z]+)$/i))) n = countControlled(p, m[1]);      // rule 702.41: {1} less for each one you control
+    else if (/^undaunted$/i.test(s)) n = opps.length;                                      // rule 702.125: {1} less for each opponent
+    else if ((m = s.match(/^(?:this spell|~) costs \{x\} less to cast, where x is (.+)$/i))) {      // Ghalta: the total power of creatures you control
+      const w = m[1].toLowerCase(); let k;
+      if (/^the total power of creatures you control$/.test(w)) n = pl0.z.battlefield.reduce((a, y) => a + (isCreature(y) && !y.faceDown ? Math.max(0, pt(y, p)[0]) : 0), 0);
+      else if (/^the greatest power among creatures you control$/.test(w)) n = pl0.z.battlefield.reduce((a, y) => Math.max(a, isCreature(y) && !y.faceDown ? pt(y, p)[0] : 0), 0);
+      else if ((k = w.match(/^the number of (.+?) you control$/))) n = countControlled(p, k[1]);
+      else if ((k = w.match(/^the number of (.+?) on the battlefield$/))) n = G.players.reduce((a, _, i) => a + countControlled(i, k[1]), 0);
+      else if ((k = w.match(/^the number of (?:cards|(\w+) cards) in your (graveyard|hand)$/))) n = pl0.z[k[2]].filter(y => !k[1] || typeIs((y.card.type || '').split(' // ')[0], k[1])).length;
+      else if (!quiet) log(`Check: ${card.name} — ${oneLine(s, 160)}`, 't');
+    }
     if (n) { cut += n; why.push(`${n} (its own text)`); }
   }
-  const pl = G.players[p];
-  for (const [zone, list] of [['battlefield', pl.z.battlefield], ['command', pl.z.command]]) for (const y of list) {
-    if (y.faceDown || y.card === card) continue;
-    for (const line of trigLines(y.card)) {
-      const ct = y.chosen && line.match(/^creature spells you cast of the chosen type cost \{(\d+)\} less to cast\.?$/i);      // Herald's Horn
-      if (ct) { if (/\bCreature\b/.test(type) && typeIs(type, y.chosen)) { cut += +ct[1]; why.push(`${ct[1]} (${y.card.name}: ${y.chosen})`); } continue; }
-      const m = line.match(/^(as long as ~ is in the command zone or on the battlefield, )?(other )?(.*?) ?spells you cast cost \{(\d+)\} less to cast\.?$/i);
-      if (!m || (zone === 'command' && !m[1])) continue;
-      if (m[2] && y.card.name === card.name) continue;
-      if (spellMatches(m[3], entry) === true) { cut += +m[4]; why.push(`${m[4]} (${y.card.name})`); }
+  /* What the table does to it. Every player's permanents are read, because a cost can be pushed up
+     as well as down and by anybody: "Noncreature spells cost {1} more to cast" (Thalia) and "Spells
+     cost {1} more to cast" (Sphere of Resistance) hit everyone, "Spells your opponents cast cost {1}
+     more" (Grand Arbiter Augustin IV) only the others, "… spells you cast cost {1} less" only their
+     controller. A list of kinds counts if any one fits: "Instant and sorcery spells", "White spells
+     and blue spells", "Aura and Equipment spells". A commander's eminence works from the command zone. */
+  const fitsKinds = kinds => {
+    const parts = kinds.replace(/\bspells?\b/gi, ' ').split(/\s*,\s*(?:and\s+|or\s+)?|\s+and\s+|\s+or\s+/i).map(w => w.trim()).filter(Boolean);
+    return !parts.length || parts.some(w => spellMatches(w, entry) === true);
+  };
+  G.players.forEach((ql, q) => {
+    if (ql.lost) return;
+    for (const [zone, list] of [['battlefield', ql.z.battlefield], ['command', q === p ? ql.z.command : []]]) for (const y of list) {
+      if (y.faceDown || y.card === card) continue;
+      for (const line of trigLines(y.card)) {
+        const ct = q === p && y.chosen && line.match(/^creature spells you cast of the chosen type cost \{(\d+)\} less to cast\.?$/i);      // Herald's Horn
+        if (ct) { if (/\bCreature\b/.test(type) && typeIs(type, y.chosen)) { cut += +ct[1]; why.push(`${ct[1]} (${y.card.name}: ${y.chosen})`); } continue; }
+        const m = line.match(/^(as long as ~ is in the command zone or on the battlefield, )?(other )?(.*?) ?spells (you cast |your opponents cast |)cost \{(\d+)\} (less|more) to cast\.?$/i);
+        if (!m || (zone === 'command' && !m[1])) continue;
+        const who = m[4].toLowerCase();
+        if (who.startsWith('you cast') ? q !== p : who.startsWith('your opp') ? q === p : false) continue;
+        if (m[2] && y.card.name === card.name) continue;
+        if (!fitsKinds(m[3])) continue;
+        if (m[6].toLowerCase() === 'less') { cut += +m[5]; why.push(`${m[5]} (${y.card.name})`); }
+        else { more += +m[5]; whyMore.push(`${m[5]} (${y.card.name})`); }
+      }
     }
-  }
-  return { cut, why: why.join(', ') };
+  });
+  return { cut, more, why: why.join(', '), whyMore: whyMore.join(', ') };
 }
 // Called by moveInst: a permanent just arrived on the battlefield
 // A parsed cost written back out as mana symbols, in the order a card prints them: {X} then generic then colours
@@ -3348,14 +3375,53 @@ function costText(cost) {
    — The Ur-Dragon's eminence, an affinity or a "costs {1} less for each…" — and nothing when it has
    not. Only the generic part of a cost can be reduced (rule 601.2f), so a card with no generic mana in
    its cost ({R}{R}) shows nothing however many reductions are about. */
+// What a card costs to cast right now, starting from its printed cost or from another cost given for it:
+// commander tax, then what the table adds (Thalia), then what comes off. Only generic mana moves (601.2f).
+function castCost(c, p, zone, mana) {
+  const cost = parseCost(mana != null ? mana : c.mana);
+  if (zone === 'command') cost.generic += 2 * ((G.players[p].tax || {})[c.name] || 0);
+  const m = costCut(c, p, [], true);
+  cost.generic = Math.max(0, cost.generic + m.more - m.cut);
+  return cost;
+}
+/* Other costs a spell may be cast for instead of its mana cost (rule 118.9), where the other cost is
+   mana and nothing else:
+   - a permanent of yours that says so for every spell: Fist of Suns and Jodah, Archmage Eternal
+     ("You may pay {W}{U}{B}{R}{G} rather than pay the mana cost for spells you cast"), Omniscience
+     ("You may cast spells from your hand without paying their mana costs");
+   - the card's own "You may pay {…} rather than pay this spell's mana cost", with or without an "if";
+   - evoke (702.74: it is sacrificed when it enters) and overload (702.96: "target" becomes "each").
+   Each comes back as { mana, label, kind }. Costs that are not mana (exile a card from your hand,
+   pay life) are still done through "Cast for a different cost…" in the right-click menu. */
+function altCosts(c, p, zone) {
+  const out = [], pl = G.players[p], own = faceText(c, false).replace(/\([^)]*\)/g, '');
+  let m;
+  for (const y of pl.z.battlefield) {
+    if (y.faceDown) continue;
+    for (const line of trigLines(y.card)) {
+      if ((m = line.match(/^you may pay ((?:\{[^}]+\})+) rather than pay the mana cost for spells (?:that )?you cast\.?$/i))) out.push({ mana: m[1], kind: 'perm', label: `${m[1]} instead (${y.card.name})` });
+      else if (zone === 'hand' && /^you may cast spells from your hand without paying their mana costs\.?$/i.test(line)) out.push({ mana: '', kind: 'free', label: `Nothing: without paying its mana cost (${y.card.name})` });
+    }
+  }
+  for (const k of own.matchAll(/(?:^|\n|\. )(if [^.\n]+?, )?you may pay ((?:\{[^}]+\})+) rather than pay (?:this spell's|~'s|its) mana cost/gi))
+    out.push({ mana: k[2], kind: 'own', label: `${k[2]} instead${k[1] ? ` — only ${k[1].trim().replace(/,$/, '')}` : ''}` });
+  if ((m = own.match(/(?:^|\n)evoke ((?:\{[^}]+\})+)/i))) out.push({ mana: m[1], kind: 'evoke', label: `Evoke ${m[1]}: it is sacrificed when it enters` });
+  if ((m = own.match(/(?:^|\n)overload ((?:\{[^}]+\})+)/i))) out.push({ mana: m[1], kind: 'overload', label: `Overload ${m[1]}: it does it to each instead of to one target` });
+  return out;
+}
+/* Arena shows what a card costs now, not only what is printed on it, so a discount or a tax can be
+   seen at a glance instead of worked out. This gives the badge for a card in hand whose cost has
+   moved — The Ur-Dragon's eminence, an affinity, Thalia making it dearer — and nothing when it has
+   not. Only the generic part of a cost can be reduced (rule 601.2f), so a card with no generic mana
+   in its cost ({R}{R}) shows nothing for a reduction, however many are about. */
 function costShown(c, p) {
   if (!G || !G.rules) return null;
   const base = parseCost(c.mana);
-  if (!base.generic) return null;
-  let cut = 0;
-  try { cut = Math.min(base.generic, costCut(c, p, [], true).cut || 0); } catch (e) { return null; }
-  if (cut <= 0) return null;
-  return { now: costText({ ...base, generic: base.generic - cut }), was: costText(base), cut };
+  let m;
+  try { m = costCut(c, p, [], true); } catch (e) { return null; }
+  const generic = Math.max(0, base.generic + (m.more || 0) - (m.cut || 0));
+  if (generic === base.generic) return null;
+  return { now: costText({ ...base, generic }), was: costText(base), cut: base.generic - generic, more: generic > base.generic ? generic - base.generic : 0 };
 }
 function enterBattlefield(x) {
   if (x.faceDown) return;
@@ -5965,7 +6031,7 @@ async function resolveTop(counter) {
   try {
     const x = f.x, c = x.card, uid = x.uid, type = (c.type || '').split(' // ')[0];
     const away = x.fb ? 'exile' : x.cmdr ? 'command' : 'graveyard';
-    const clean = () => { for (const k of ['tg', 'xv', 'kicked', 'modes', 'fb']) delete x[k]; };
+    const clean = () => { for (const k of ['tg', 'xv', 'kicked', 'modes', 'fb', 'overload']) delete x[k]; };
     const finish = zone => { const cur = findInst(uid); clean(); if (cur && cur.zone === 'stack') moveInst(uid, f.p, zone); };
     if (x.abil) {
       if (counter) { log(`${c.name} is countered`, 't'); removeFromStack(uid); }
@@ -5979,7 +6045,7 @@ async function resolveTop(counter) {
     }
     else if (counter) { log(`${c.name} is countered`, 't'); finish(away); }
     else if (/\b(Instant|Sorcery)\b/.test(type)) {
-      const st = spellText(c), prog = effectProgram([...st.pre, ...(x.modes || []).map(i => st.modes[i])].join('\n')), tg = x.tg || [];
+      const st = spellText(c), says = [...st.pre, ...(x.modes || []).map(i => st.modes[i])].join('\n'), prog = effectProgram(x.overload ? says.replace(/\btarget\b/gi, 'each') : says), tg = x.tg || [];
       if (prog.T.length && tg.some(Boolean) && prog.T.every((sp, i) => !tg[i] || !tgAlive(tg[i], sp, f.p, x))) log(`${c.name}: its targets are gone, so it does nothing (rule 608.2b)`, 't');
       else { log(`${c.name} resolves`, 't'); await runProgram(prog, { p: f.p, src: x, name: c.name, x: x.xv || 0, tg, kicked: x.kicked }); }
       finish(away);
@@ -5988,7 +6054,9 @@ async function resolveTop(counter) {
       if (host && !tgAlive(host, parseSpec((faceText(c, false).match(/(?:^|\n)Enchant ([^\n(]+)/i) || [])[1] || 'permanent'), f.p, x)) { log(`${c.name}: what it would enchant is gone, so it goes to the graveyard (rule 608.3b)`, 't'); finish(x.cmdr ? 'command' : 'graveyard'); }
       else {
         log(`${c.name} resolves`, 't'); clean();
+        const evoked = !!x.evoked; delete x.evoked;
         moveInst(uid, f.p, 'battlefield');
+        if (evoked && G.rules) { const cur = findInst(uid); if (cur && cur.zone === 'battlefield') pushAbility(cur.x, cur.p, 'Sacrifice ~.', { kind: 'trig', ctx: {} }); }      // rule 702.74a
         if (host && host.k === 'perm') { x.att = host.uid; delete x.orphan; log(`${c.name} is attached to ${tgName(host)}`); }
       }
     }
@@ -6092,6 +6160,23 @@ async function playCard(f0, opt = {}) {
     if (lock) { if (!bot) toast(`${name} can't cast spells right now: ${lock}`, 3400); return; }
     if (!fast && !myMain) return toast(`${c.name} can only be cast in your own main phase while the stack is empty`, 3200);
   }
+  // Which cost? When there is another one it may be cast for, ask before anything else: overload
+  // changes what the spell does, and Cancel here means it was not cast at all.
+  let altSel = null;
+  if (opt.alt == null && !opt.free && !opt.fb && G.rules) {
+    const alts = altCosts(c, f0.p, f0.zone);
+    if (alts.length) {
+      const can = mana => !!planPayment(f0.p, castCost(c, f0.p, f0.zone, mana));
+      if (bot) altSel = alts.find(a => a.kind === 'free') || (!can(c.mana) && alts.find(a => (a.kind === 'perm' || a.kind === 'own') && can(a.mana))) || null;
+      else {
+        const i = await pickOption(`${c.name}: cast it for which cost?`, [`${esc(c.mana || 'no mana cost')} — its mana cost${can(c.mana) ? '' : ' <span class="dim">(you cannot pay this now)</span>'}`,
+          ...alts.map(a => `${esc(a.label)}${a.kind === 'free' || can(a.mana) ? '' : ' <span class="dim">(you cannot pay this now)</span>'}`)]);
+        if (i == null) return;
+        altSel = i > 0 ? alts[i - 1] : null;
+        if (!again()) return;
+      }
+    }
+  }
   // what it will do, and who it will do it to
   let prog = { T: [], steps: [], manual: [] }, modes = null, pol = 0;
   if (/\b(Instant|Sorcery)\b/.test(type)) {
@@ -6109,16 +6194,18 @@ async function playCard(f0, opt = {}) {
       }
       modes.sort((a, b) => a - b);
     }
-    prog = effectProgram([...st.pre, ...(modes || []).map(i => st.modes[i])].join('\n'));
+    const says = [...st.pre, ...(modes || []).map(i => st.modes[i])].join('\n');
+    prog = effectProgram(altSel && altSel.kind === 'overload' ? says.replace(/\btarget\b/gi, 'each') : says);      // rule 702.96a
   } else if (/\bAura\b/.test(type)) {
     const m = faceText(c, false).match(/(?:^|\n)Enchant ([^\n(]+)/i);
     if (m) { prog = { T: [{ ...parseSpec(m[1].trim()), opt: false }], steps: [], manual: [] }; pol = /gets? -\d|can't attack|can't block|doesn't untap|loses? all|loses? flying|is goaded/i.test(c.text || '') ? -1 : 1; }
   }
-  const cost = parseCost(opt.alt != null ? opt.alt : c.mana);
-  let note = (opt.alt != null ? opt.alt : c.mana) || 'no mana cost', xv = 0, kicked = false;
+  const cost = parseCost(opt.alt != null ? opt.alt : altSel ? altSel.mana : c.mana);
+  let note = (opt.alt != null ? opt.alt : altSel ? altSel.mana : c.mana) || 'no mana cost', xv = 0, kicked = false;
+  if (altSel) note = altSel.kind === 'free' ? `nothing (${altSel.label.replace(/^Nothing: /, '')})` : `${altSel.mana} (${altSel.kind === 'evoke' ? 'evoke' : altSel.kind === 'overload' ? 'overload' : 'rather than its mana cost: ' + altSel.label.replace(/^.*?instead ?/, '').replace(/^[(—\s]+|\)$/g, '') })`;
   if (opt.free) note = 'nothing (cast without paying its mana cost)'; else if (opt.fb) note += ' (flashback)'; else if (opt.alt != null) note += ' (a different cost, chosen by hand)';
   // Deflecting Swat, Fierce Guardianship and friends: "If you control a commander, you may cast this spell without paying its mana cost."
-  if (opt.alt == null && /if you control a commander, you may cast this spell without paying its mana cost/i.test(c.text || '') && pl0.z.battlefield.some(y => y.cmdr) && (bot || await confirmBox(`${c.name}: you control a commander. Cast it without paying its mana cost?`))) { cost.colored = []; cost.generic = 0; cost.xs = 0; note = 'free (you control a commander)'; }
+  if (opt.alt == null && !altSel && /if you control a commander, you may cast this spell without paying its mana cost/i.test(c.text || '') && pl0.z.battlefield.some(y => y.cmdr) && (bot || await confirmBox(`${c.name}: you control a commander. Cast it without paying its mana cost?`))) { cost.colored = []; cost.generic = 0; cost.xs = 0; note = 'free (you control a commander)'; }
   if (cost.xs) {
     if (bot) return;
     const v = parseInt(await askText(`${c.name}: what is X?`, '0'), 10);
@@ -6154,8 +6241,10 @@ async function playCard(f0, opt = {}) {
   if (ad.discard && pl0.z.hand.filter(y => y.uid !== uid).length < ad.discard) { if (!bot) toast(`${c.name} can't be cast: you have no other card to discard`, 3400); return; }
   if (ad.life && pl0.life < ad.life) { if (!bot) toast(`${c.name} can't be cast: you can't pay ${ad.life} life`, 3400); return; }
   if (ad.sac || ad.discard || ad.life) { f = again(); if (!f) return; }
-  if (opt.alt == null || opt.fb) {                                       // "costs {N} less to cast": only generic mana comes off (rule 601.2f)
-    const cc = costCut(c, f.p, tg), off = Math.min(cc.cut, cost.generic);
+  if (opt.alt == null || opt.fb || opt.free) {                           // "costs {N} more / less to cast": only generic mana moves (rule 601.2f)
+    const cc = costCut(c, f.p, tg);
+    if (cc.more > 0) { cost.generic += cc.more; note += ` + ${cc.more} more: ${cc.whyMore}`; }      // a tax is owed even on a spell cast for nothing
+    const off = Math.min(cc.cut, cost.generic);
     if (off > 0) { cost.generic -= off; note += ` − ${off} less: ${cc.why}`; }
   }
   if (!bot && /(?:^|\n)improvise\b/i.test(c.text || '')) {              // rule 702.126: tap artifacts instead of paying generic mana
@@ -6165,6 +6254,14 @@ async function playCard(f0, opt = {}) {
       const v = Math.max(0, Math.min(maxN, parseInt(await askText(`${c.name} has improvise. Tap how many of your ${ar.length} untapped artifacts (ones that don't make mana) to pay for generic mana? (0 to ${maxN})`, String(maxN)), 10) || 0));
       f = again(); if (!f) return;
       if (v) { ar.slice(0, v).forEach(y => { y.tapped = true; }); cost.generic -= v; note += ` − ${v} from improvise`; }
+    }
+  }
+  if (!bot && /(?:^|\n)delve\b/i.test(c.text || '')) {                  // rule 702.66: exile cards from your graveyard instead of paying generic mana
+    const gy = G.players[f.p].z.graveyard, maxN = Math.min(gy.length, cost.generic);
+    if (maxN > 0) {
+      const v = Math.max(0, Math.min(maxN, parseInt(await askText(`${c.name} has delve. Exile how many of the ${gy.length} cards in your graveyard to pay for generic mana? (0 to ${maxN}; the oldest go first)`, String(maxN)), 10) || 0));
+      f = again(); if (!f) return;
+      if (v) { gy.slice(0, v).map(y => y.uid).forEach(u => moveInst(u, f.p, 'exile')); cost.generic -= v; note += ` − ${v} from delve`; }
     }
   }
   if (!bot && /(?:^|\n)convoke\b/i.test(c.text || '')) {                // rule 702.51: tap creatures instead of paying mana
@@ -6192,6 +6289,8 @@ async function playCard(f0, opt = {}) {
   const fromZone = f.zone;
   moveInst(uid, caster, 'stack');
   Object.assign(f.x, { tg, xv, kicked });
+  if (altSel && altSel.kind === 'evoke') f.x.evoked = true; else delete f.x.evoked;
+  if (altSel && altSel.kind === 'overload') f.x.overload = true; else delete f.x.overload;
   if (modes) f.x.modes = modes;
   if (opt.fb) f.x.fb = true;
   delete f.x.sacPw;
@@ -6814,7 +6913,7 @@ async function botStep(p, pl, key) {
       const land = lands.find(x => !/enters(?: the battlefield)? tapped/i.test(x.card.text || '')) || lands[0];
       if (land) return botPlay(land);
     }
-    const payable = (x, zone) => { const cost = parseCost(x.card.mana); if (cost.xs) return false; if (zone === 'command') cost.generic += 2 * ((pl.tax || {})[x.card.name] || 0); return !!planPayment(p, cost); };
+    const payable = (x, zone) => { if (parseCost(x.card.mana).xs) return false; return !!planPayment(p, castCost(x.card, p, zone)) || altCosts(x.card, p, zone).some(a => (a.kind === 'free' || a.kind === 'perm') && !!planPayment(p, castCost(x.card, p, zone, a.mana))); };
     const castable = [...pl.z.hand.map(x => [x, 'hand']), ...pl.z.command.map(x => [x, 'command']), ...pl.z.exile.filter(x => mayPlay(x, p)).map(x => [x, 'exile'])].filter(([x, zone]) => {
       const t = tOf(x);
       if (botSkip.has(x.uid) || !x.card.mana || /\bLand\b/.test(t) || !payable(x, zone)) return false;
@@ -7326,10 +7425,9 @@ function playableNow(x, p, zone) {
   if (!c.mana) return false;
   if (castLock(p)) return false; const fast = /\bInstant\b/.test(type) || hasFlash(c, p);
   if (fast ? !hasPrio(p) : !myMain) return false;
-  const cost = parseCost(c.mana);
-  if (zone === 'command') cost.generic += 2 * ((pl.tax || {})[c.name] || 0);
-  cost.generic = Math.max(0, cost.generic - costCut(c, p, [], true).cut);
-  return !!planPayment(p, cost);
+  if (planPayment(p, castCost(c, p, zone))) return true;
+  // or for another cost it may be cast for: Fist of Suns, Omniscience, evoke…
+  return altCosts(c, p, zone).some(a => !!planPayment(p, castCost(c, p, zone, a.mana)));
 }
 // Can this one ability be used right now — the timing right, and every part of its cost payable
 // (rule 602.2)? Asked of a single ability so that a click can offer exactly the ones that would work.
