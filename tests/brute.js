@@ -13,7 +13,7 @@ window.addEventListener('load', () => setTimeout(async () => {
   const show = done => { const el = document.getElementById('testout'); const txt = `STAT ${JSON.stringify(stat)} range=${FROM}-${TO}${done ? ' DONE' : ''}\n` + rows.join('\n') + '\nEND'; if (el) el.textContent = txt; else document.body.insertAdjacentHTML('beforeend', '<pre id="testout"></pre>'), document.getElementById('testout').textContent = txt; };
   try {
     // every question the game can ask is answered at once
-    pickOption = async () => 0; confirmBox = async () => true; askText = async (t, d) => d; pickMany = async (t, labels) => (labels.length ? [0] : []);
+    pickOption = async () => 0; confirmBox = async () => true; askText = async (t, d) => d; pickMany = async (t, labels, checked) => (checked && checked.some(Boolean) ? labels.map((l, i) => i).filter(i => checked[i]) : labels.length ? [0] : []);
     pickPlayer = async (t, choices, def) => (def != null ? def : choices[0]); playersEffect = async () => null; askAssign = async () => { };
     toast = m => { lastToast = String(m); };
     const realRender = render; render = () => { };
@@ -25,7 +25,7 @@ window.addEventListener('load', () => setTimeout(async () => {
     const give = (card, p, zone) => { const x = inst(card, p); G.players[p].z[zone || 'hand'].push(x); return x; };
     const rich = () => { for (const pl of G.players) pl.pool = { W: 40, U: 40, B: 40, R: 40, G: 40, C: 40 }; };
     const drain = async () => { for (let i = 0; i < 40 && stackItems().length; i++) { rich(); stat.resolved++; await resolveTop(); } if (stackItems().length) throw new Error('the stack never empties'); };
-    const main = () => { G.active = 0; G.phase = 'main1'; delete G.blkDone; delete G.blkGo; G.passed = []; rich(); G.players[0].landsPlayed = 0; };
+    const main = () => { G.active = 0; G.phase = 'main1'; delete G.blkDone; delete G.blkGo; G.passed = []; rich(); G.players[0].landsPlayed = 0; G.players[0].energy = 9; };
     const errsSeen = () => window.__errs.length;
     const step = async (name, fn) => {
       const e0 = errsSeen();
@@ -86,6 +86,8 @@ window.addEventListener('load', () => setTimeout(async () => {
         if (onTable() && manaAbilities(c).length) await step('mana', async () => { main(); const f = onTable(); f.x.tapped = false; delete f.x.sick; await tapForMana(f.x, f.p); await drain(); const g = onTable(); if (g) { g.x.tapped = false; delete g.x.mt; } });
         const abs = abilitiesOf(c).filter(a => !a.zone || a.zone === 'battlefield');
         for (let i = 0; i < abs.length && i < 6 && onTable(); i++) await step('ability ' + (i + 1), async () => { main(); const f = onTable(); f.x.tapped = false; delete f.x.sick; delete f.x.loyT; if (await activate(f, abs[i])) stat.abilitiesUsed++; await drain(); });
+        // 5b. abilities of the card in hand (channel, cycling) and in the graveyard, each on a copy of its own
+        for (const zone of ['hand', 'graveyard']) { const zabs = abilitiesOf(c).filter(a => a.zone === zone); for (let i = 0; i < zabs.length && i < 3; i++) await step('ability in ' + zone + ' ' + (i + 1), async () => { main(); G.players[0].energy = 9; const y = give(c, 0, zone); if (await activate(findInst(y.uid), zabs[i])) stat.abilitiesUsed++; await drain(); }); }
         // 6. things happening around it
         await step('events', async () => {
           main(); draw(0, 1); await drain(); draw(1, 2); await drain();

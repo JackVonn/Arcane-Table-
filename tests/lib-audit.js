@@ -1,0 +1,172 @@
+// Every card in the library, read the way the game reads it. Each ability line is sorted into: a keyword, a triggered
+// ability (is the moment watched? is the effect carried out in full?), an activated ability (cost and effect understood?),
+// a spell's text, or a static ability (does any code look at it?). What the game does not fully understand is counted
+// by pattern, most cards first, so the work can be done in the order that helps the most cards.
+//   bash with-cards.sh lib-audit.js 600000 sum          the totals, and the top patterns of every kind
+//   bash with-cards.sh lib-audit.js 600000 top-Sm-200   the top 200 patterns of one kind (K? T- Tm Am A- Ac Sm S? M?)
+//   bash with-cards.sh lib-audit.js 600000 decks        every unread line of every card in the built-in decks
+//   bash with-cards.sh lib-audit.js 600000 has-word_word  cards with an unread line containing those words
+window.addEventListener('load', () => setTimeout(() => {
+  const out = [];
+  try {
+    const Q = (new URLSearchParams(location.search).get('q') || 'sum');
+    const real = (window.__real || []);
+    const src0 = [...document.scripts].map(s => s.textContent).join('\n'), src = src0.toLowerCase();
+    G = buildGame([0, 1].map(i => ({ name: 'P' + i, bot: true, entries: [{ card: real[0], n: 10, cmdr: false }] })), 40, false);
+    // which cards are in the built-in decks
+    const inDeck = new Map();
+    { const by = new Map(real.map(c => [c.name.toLowerCase(), c])); for (const c of real) if (c.name.includes(' // ')) { const k = c.name.split(' // ')[0].toLowerCase(); if (!by.has(k)) by.set(k, c); }
+      for (const s of STARTERS) for (const it of parseList(s.list)) { const c = by.get(it.name.toLowerCase()); if (c && !/\bBasic\b/.test(c.type)) inDeck.set(c.name, (inDeck.get(c.name) || '') + s.key.split('-')[1]); } }
+    // every regular expression written out in the game's code that looks like it reads rules text
+    const READERS = [];
+    for (const m of src0.matchAll(/\/((?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^\/\\\n\[*])(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^\/\\\n\[])*)\/[gimsuy]{0,4}/g)) {
+      const body = m[1]; if (body.length < 14 || body.length > 900) continue;
+      const words = body.replace(/\\[a-zA-Z]/g, ' ').replace(/[^a-zA-Z' ]+/g, ' ').split(/\s+/).filter(w => w.length >= 4);
+      if (words.length < 2) continue;
+      let re; try { re = new RegExp(body, 'i'); } catch (e) { continue; }
+      if (re.test('') || re.test('xyzzy plugh') || re.test('<div class="row">')) continue;
+      READERS.push({ re, anchored: /^\^|\(\?:\^\|\\n\)/.test(body), body });
+    }
+    const readBy = (line, name) => {
+      const variants = [line, line.replace(/~/g, name), line.replace(/~/g, 'this creature')];
+      for (const r of READERS) for (const v of variants) { const m = v.match(r.re); if (m && (r.anchored || m[0].length >= v.length * 0.5)) return r.body; }
+      return '';
+    };
+    const KNOWN_KW = /^(flying|reach|first strike|double strike|trample|deathtouch|lifelink|vigilance|haste|menace|defender|indestructible|hexproof|shroud|flash|infect|wither|toxic \d+|shadow|horsemanship|skulk|ward \{\d+\}|protection from .+|prowess|myriad|fear|intimidate|(island|swamp|mountain|forest|plains)walk)$/i;
+    const kwName = p => p.replace(/\s*(\{[^}]+\})+.*$/, '').replace(/\s+\d+$/, '').replace(/\s*[—–-]\s*.*$/, '').replace(/\s+x$/i, '').trim().toLowerCase();
+    const kwCache = new Map();
+    const kwInCode = w => { if (!w) return true; if (!kwCache.has(w)) kwCache.set(w, new RegExp("[\\^/|(' \"`:]" + w.replace(/[^a-z' ]/g, '').replace(/ /g, '[ \\\\]+') + "\\b").test(src)); return kwCache.get(w); };
+    const PARSED = new Map(); let curCard = '', curPop = false;
+    const HEADS = new Map(); const STAT = new Map();
+    const progOf = e => { try { const pr = effectProgram(e.replace(/\bthat (much|many)\b/gi, '2')); if (Q === 'parsed') for (const st of pr.steps) { if (st.op === 'manual') continue; const { text, ...rest } = st; const k = st.op + '\t' + norm(text || ''); const v = PARSED.get(k) || { n: 0, pop: 0, eg: curCard, js: JSON.stringify(rest, (kk, vv) => vv instanceof RegExp ? String(vv) : vv).slice(0, 400), T: JSON.stringify((pr.T || []).map(t => t.raw || t)).slice(0, 160) }; v.n++; if (curPop) v.pop++; PARSED.set(k, v); } return pr; } catch (er) { return { manual: ['(error) ' + er.message], steps: [] }; } };
+
+    // One card → [{ tag, line, why }]. Tags ending in a space or ~ are understood; the others are not.
+    function auditCard(c) {
+      const card = { ...c, img: '', sm: '', back: '' }, type = (card.type || '').split(' // ')[0], spell = /\b(Instant|Sorcery)\b/.test(type), rows = [];
+      curCard = c.name; curPop = !!(c.rank && c.rank <= 3000);
+      const add = (tag, line, why) => rows.push({ tag, line, why: why || '' });
+      let lines; try { lines = linesOf({ card, chosen: /the chosen type/i.test(card.text || '') ? 'Elf' : undefined }); } catch (e) { add('!!', '(reading the card)', e.message); return rows; }
+      let st = null, abs = [], mana = [], grants = { team: [], host: [], self: [] };
+      try { st = spell ? spellText(card) : null; abs = abilitiesOf(card); mana = manaAbilities(card); grants = cardGrants(card); } catch (e) { add('!!', '(reading the card)', e.message); return rows; }
+      const name = card.name.split(' // ')[0];
+      for (const l of lines) {
+        if (!/[.:]/.test(l) && l.length <= 90 && !/^•/.test(l)) {                       // a keyword line
+          if (/^choose (one|two|three|one or both|one or more|any number|up to \w+)\b/i.test(l)) { add('S ', l); continue; }
+          const parts = l.split(/[,;]\s*/).map(s => s.trim()).filter(Boolean);
+          const unk = parts.filter(p => !kwKnown(p));
+          if (unk.length) unk.forEach(p => add('K?', p, kwName(p))); else add('K ', l);
+          continue;
+        }
+        if (spell) {
+          if (/^choose (one|two|three|one or both|one or more|any number|up to \w+)\b/i.test(l)) { add('S ', l); continue; }
+          const body = l.replace(/^•\s*/, '');
+          if (st.pre.includes(l) || (st.modes || []).includes(body)) { const pr = progOf(body); if (pr.manual.length) pr.manual.forEach(mm => add('Sm', mm, l)); else add('S ', l); continue; }
+          if (/^•/.test(l)) { add('Sm', body, 'a mode the spell does not offer'); continue; }
+          add('S ', l); continue;
+        }
+        if (isTrigLine(l)) {
+          if (!trigWatched(l)) { add('T-', l.split(/, /)[0], l); continue; }
+          if (Q === 'heads') { const k = norm(l.split(/, /)[0]); const v = HEADS.get(k) || { n: 0, pop: 0, eg: c.name }; v.n++; if (curPop) v.pop++; HEADS.set(k, v); }
+          if (/ (?:is tapped|taps? an? [a-z ]+) for mana, /i.test(l)) { add('T ', l); continue; }
+          const eff = trigEffectOf(l), e2 = (eff.includes(' •') ? eff.split(/\s*•\s*/).slice(1).join('\n') : eff.replace(/ unless that player pays \{\d+\}.*$/i, ''));
+          const pr = progOf(e2);
+          if (pr.manual.length) pr.manual.forEach(mm => add('Tm', mm, l)); else add('T ', l);
+          continue;
+        }
+        const am = l.match(/^([^:.]+): (.+)$/);
+        if (am && (/\{|^sacrifice|^pay |^discard|^remove|^exile|^tap |^return|^put |^reveal/i.test(am[1]) || /^[+−–-]?(\d+|X)$/.test(am[1]))) {
+          if (/^add /i.test(am[2])) { if (mana.length || abs.some(a => a.label.startsWith(am[1] + ': '))) add('M ', l); else add('M?', am[1].replace(/\{[^}]+\}/g, '{m}') + ': Add …', l); continue; }
+          const ab = abs.find(a => a.label.startsWith(am[1] + ': ') || (a.kind === 'loyalty' && a.label.startsWith(am[1] + ':')));
+          if (!ab) { add('A-', am[1].replace(/\{[^}]+\}/g, '{m}'), l); continue; }
+          const co = ab.cost || {}; let ok = true;
+          for (const o of (co.other || [])) { add('Ac', o, l); ok = false; }
+          const pr = ab.effect ? progOf(ab.effect.includes(' •') ? ab.effect.split(/\s*•\s*/).slice(1).join('\n') : ab.effect) : { manual: [] };
+          if (pr.manual.length) { pr.manual.forEach(mm => add('Am', mm, l)); ok = false; }
+          if (ok) add('A ', l);
+          continue;
+        }
+        if (abs.some(a => /^(Equip|Crew|Cycling|Eternalize|Embalm)/.test(a.label) && new RegExp('^' + a.kind, 'i').test(l))) { add('A ', l); continue; }
+        if (/^(?:other |each other )?(?:[a-z]+ )?creatures you control (?:get|have)\b/i.test(l) && grants.team.length) { add('G ', l); continue; }
+        if (/^(?:equipped|enchanted) creature (?:gets|has|loses)\b/i.test(l) && grants.host.length && !/\b(?:can't|doesn't|must|attacks)\b/i.test(l)) { add('G ', l); continue; }
+        if ((grants.self || []).length && /^(?:~|this creature) (?:gets|has) .* as long as /i.test(l)) { add('G ', l); continue; }
+        if (staticRead(l, card)) {
+          add('S~', l);
+          if (Q === 'statics') {      // which pattern in the code is taken as reading this line
+            const vs = [l, l.replace(/~/g, name), l.replace(/~/g, 'this creature')]; let by = '(names only: deck building or printedKeywords)';
+            for (const r of staticReaders()) { let hit = false; for (const v of vs) { const mm = v.match(r.re); if (mm && (r.anchored || mm[0].length >= v.length * 0.5)) hit = true; } if (hit) { by = r.re.source.slice(0, 110); break; } }
+            const k = norm(l) + '\t' + by, v = STAT.get(k) || { n: 0, pop: 0, eg: c.name }; v.n++; if (curPop) v.pop++; STAT.set(k, v);
+          }
+        } else add('S?', l);
+      }
+      return rows;
+    }
+    const BAD = t => !/^(K |S |T |A |M |G |S~)$/.test(t);
+    const norm = s => String(s).toLowerCase().replace(/\{[^}]+\}/g, '{m}').replace(/\b\d+\b/g, 'N').replace(/\b(two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|twenty)\b/g, 'N').replace(/[+-]N\/[+-]N/g, '±N/±N').replace(/(\{m\})+/g, '{m}').slice(0, 120);
+    const cards = real.filter(c => !/\bBasic\b/.test(c.type || '') || (c.text || '').length > 30);
+
+    if (Q === 'decks' || /^has-/.test(Q) || /^deck-[urgbw]$/.test(Q)) {
+      const want = /^has-/.test(Q) ? Q.slice(4).replace(/_/g, ' ').toLowerCase() : null, dk = /^deck-/.test(Q) ? Q.slice(5) : '';
+      let n = 0, shown = 0;
+      for (const c of cards) {
+        if (!want && !inDeck.has(c.name)) continue;
+        if (dk && !inDeck.get(c.name).includes(dk)) continue;
+        const rows = auditCard(c).filter(r => BAD(r.tag));
+        if (want && !rows.some(r => (r.line + ' ' + r.why).toLowerCase().includes(want))) continue;
+        n++; if (!rows.length) continue;
+        if (++shown > 400) break;
+        out.push(`${c.name} [${inDeck.get(c.name) || (c.rank || '')}] ${(c.type || '').split(' // ')[0]} ${c.mana || ''} ${c.pt || ''}`, ...rows.map(r => `  ${r.tag} ${r.line}${r.why && r.why !== r.line ? '   <= ' + r.why : ''}`));
+      }
+      out.unshift(`cards looked at: ${n}, with something unread: ${shown}`);
+    } else {
+      const tallies = {}, tot = { cards: 0, clean: 0, pop: 0, popClean: 0, deck: 0, deckClean: 0, lines: 0, bad: 0 }, kinds = {};
+      for (const c of cards) {
+        const rows = auditCard(c), pop = c.rank && c.rank <= 3000, dk = inDeck.has(c.name);
+        tot.cards++; if (pop) tot.pop++; if (dk) tot.deck++;
+        let clean = true;
+        for (const r of rows) {
+          tot.lines++; kinds[r.tag] = (kinds[r.tag] || 0) + 1;
+          if (!BAD(r.tag)) continue;
+          clean = false; tot.bad++;
+          const t = (tallies[r.tag] = tallies[r.tag] || new Map()), k = norm(r.tag === 'K?' ? r.why : r.line), e = t.get(k) || { n: 0, pop: 0, deck: 0, eg: c.name };
+          e.n++; if (pop) e.pop++; if (dk) e.deck++; t.set(k, e);
+        }
+        if (clean) { tot.clean++; if (pop) tot.popClean++; if (dk) tot.deckClean++; }
+      }
+      const pc = (a, b) => b ? Math.round(1000 * a / b) / 10 + '%' : '-';
+      out.push(`LIBRARY cards=${tot.cards} fullyRead=${tot.clean} (${pc(tot.clean, tot.cards)}) | popular(top 3000)=${tot.pop} fullyRead=${tot.popClean} (${pc(tot.popClean, tot.pop)}) | builtInDecks=${tot.deck} fullyRead=${tot.deckClean} (${pc(tot.deckClean, tot.deck)})`);
+      out.push(`lines=${tot.lines} notFullyRead=${tot.bad} (${pc(tot.bad, tot.lines)})  by kind: ${Object.entries(kinds).sort().map(([k, v]) => k.trim() + '=' + v).join(' ')}`);
+      out.push(`code patterns that read rules text: ${READERS.length}`);
+      const NAMES = { 'K?': 'KEYWORDS the game does not know', 'T-': 'TRIGGERS whose moment is not watched', 'Tm': 'TRIGGER EFFECTS left by hand', 'Am': 'ACTIVATED ABILITY EFFECTS left by hand', 'Ac': 'ABILITY COSTS left by hand', 'A-': 'ABILITIES not read at all', 'Sm': 'SPELL TEXT left by hand', 'S?': 'STATIC LINES no code looks at', 'M?': 'MANA ABILITIES not read', '!!': 'ERRORS while reading' };
+      // shape-Tm-2 : the unread lines of one kind (or of Tm+Am+Sm together with "E") counted by their first words
+      // like-E-create_a : the lines of that kind that start with those words
+      const ms = Q.match(/^shape-(..?)-(\d)$/), ml = Q.match(/^like-(..?)-(.+)$/);
+      if (ms || ml) {
+        const tags = (ms || ml)[1] === 'E' ? ['Tm', 'Am', 'Sm'] : [(ms || ml)[1].replace('_', '?')];
+        const head = (k, n) => k.replace(/^(you may |then |and )+/, '').split(' ').slice(0, n).join(' ');
+        const m2 = new Map();
+        for (const tag of tags) for (const [k, v] of (tallies[tag] || new Map())) {
+          const key = ms ? head(k, +ms[2]) : k;
+          if (ml && !k.replace(/^(you may |then |and )+/, '').startsWith(ml[2].replace(/_/g, ' '))) continue;
+          const e = m2.get(key) || { n: 0, pop: 0, deck: 0, eg: v.eg }; e.n += v.n; e.pop += v.pop; e.deck += v.deck; m2.set(key, e);
+        }
+        const rows = [...m2.entries()].sort((a, b) => (b[1].pop * 4 + b[1].n) - (a[1].pop * 4 + a[1].n));
+        out.push(`--- ${tags.join('+')} ${ms ? 'by first ' + ms[2] + ' words' : 'starting "' + ml[2] + '"'}: ${rows.reduce((s, r) => s + r[1].n, 0)} lines, ${rows.length} kinds ---`, ...rows.slice(0, 150).map(([k, v]) => `${v.n}× (${v.pop}p ${v.deck}d) ${k}   [${v.eg}]`));
+        throw { done: true };
+      }
+      // dump : every unread line of every kind, one per row: kind, how many cards, popular, in decks, the line, an example card
+      if (Q === 'heads') { for (const [k, v] of [...HEADS].sort((a, b) => (b[1].n + 4 * b[1].pop) - (a[1].n + 4 * a[1].pop))) out.push([v.n, v.pop, k, v.eg].join('\t')); throw { done: true }; }
+      if (Q === 'statics') { for (const [k, v] of [...STAT].sort((a, b) => (b[1].n + 4 * b[1].pop) - (a[1].n + 4 * a[1].pop))) out.push([v.n, v.pop, k, v.eg].join('\t')); throw { done: true }; }
+      if (Q === 'parsed') { for (const [k, v] of PARSED) out.push([k, v.n, v.pop, v.eg, v.js, v.T].join('\t')); throw { done: true }; }
+      if (Q === 'dump') { for (const tag of Object.keys(tallies)) for (const [k, v] of tallies[tag]) out.push([tag, v.n, v.pop, v.deck, k, v.eg].join('\t')); throw { done: true }; }
+      const mt = Q.match(/^n?top-(..)-(\d+)$/), N = mt ? +mt[2] : 40, byN = /^ntop/.test(Q);
+      for (const tag of Object.keys(NAMES)) {
+        if (mt && mt[1].replace('_', '?') !== tag) continue;
+        const t = tallies[tag]; if (!t) continue;
+        const W = v => byN ? v.pop * 4 + v.n : v.deck * 1000 + v.pop * 30 + v.n, rows = [...t.entries()].sort((a, b) => W(b[1]) - W(a[1]));
+        const sum = rows.reduce((s, r) => s + r[1].n, 0);
+        out.push(`--- ${NAMES[tag]}: ${sum} lines, ${t.size} kinds ---`, ...rows.slice(0, N).map(([k, v]) => `${v.n}× (${v.pop} popular, ${v.deck} in decks) ${k}   [${v.eg}]`));
+      }
+    }
+  } catch (e) { if (!e.done) out.push('EXCEPTION ' + e.message + '\n' + e.stack); }
+  document.body.insertAdjacentHTML('beforeend', '<pre id="testout">' + esc(out.join('\n')) + '\nEND</pre>');
+}, 1500));
