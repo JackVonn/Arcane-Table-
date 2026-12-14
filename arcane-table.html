@@ -760,25 +760,33 @@ function onDismiss(fn) { ovDismiss = fn; }
 // boxes asks this first.)
 const ovMust = () => $('#overlay').dataset.must === '1' && $('#overlay').style.display === 'flex';
 function askText(title, def = '', placeholder = '') {
+  if (actGone()) return Promise.resolve(null);
+  const undo = actAsk();
   return new Promise(res => {
     overlay(`<b>${esc(title)}</b><input id="askIn" value="${esc(def)}" placeholder="${esc(placeholder)}"><div class="row"><button id="askNo">Cancel</button><button id="askOk" class="primary">OK</button></div>`);
     const inp = $('#askIn'); inp.focus(); inp.select();
     let said = false;
     const done = v => { if (said) return; said = true; closeOverlay(); res(v); };
-    onDismiss(() => done(null));            // clicked away: the same as Cancel, never a hang
+    const no = () => { if (said) return; if (undo && ACT) ACT.cancelled = true; done(null); };
+    if (undo) $('#askNo').textContent = TAKE_BACK;
+    onDismiss(no);                          // clicked away: the same as Cancel, never a hang
     $('#askOk').onclick = () => done(inp.value.trim());
-    $('#askNo').onclick = () => done(null);
-    inp.onkeydown = e => { if (e.key === 'Enter') done(inp.value.trim()); if (e.key === 'Escape') done(null); };
+    $('#askNo').onclick = no;
+    inp.onkeydown = e => { if (e.key === 'Enter') done(inp.value.trim()); if (e.key === 'Escape') no(); };
   });
 }
 function confirmBox(msg) {
+  if (actGone()) return Promise.resolve(false);
+  const undo = actAsk();
   return new Promise(res => {
     overlay(`<div>${esc(msg)}</div><div class="row"><button id="cNo">Cancel</button><button id="cOk" class="primary">OK</button></div>`);
     let said = false;
     const say = v => { if (said) return; said = true; closeOverlay(); res(v); };
-    onDismiss(() => say(false));            // clicked away: the same as Cancel, never a hang
+    const no = () => { if (said) return; if (undo && ACT) ACT.cancelled = true; say(false); };
+    if (undo) $('#cNo').textContent = TAKE_BACK;
+    onDismiss(no);                          // clicked away: the same as Cancel, never a hang
     $('#cOk').onclick = () => say(true);
-    $('#cNo').onclick = () => say(false);
+    $('#cNo').onclick = no;
   });
 }
 function download(name, text) {
@@ -3110,7 +3118,41 @@ function manaAbilities(card) {
     return out;
   });
 }
+/* Taking an activated ability back.
+   Using an ability pays for it on the spot — mana, tapping, sacrificing — and the first thing the
+   player is then asked often comes only when it resolves (Wayfarer's Bauble: which land?). Pressing
+   Cancel there used to mean "find nothing", with the Bauble already in the graveyard. For an ability
+   a player chose to use, Cancel now means they have decided not to use it: the game goes back to how
+   it stood before the click, costs and all.
+   That is only honest while nothing else has happened, so it holds for the first question of the
+   ability and only if nothing has been logged since it was activated — nobody responded, nothing
+   triggered — and not once the ability has shown its controller cards they could not otherwise see
+   (scry, "look at the top…"). Past that point Cancel keeps its ordinary meaning.
+   Triggered abilities are never taken back: nobody chose to use those. */
+let ACT = null;                 // { snap, keep, uid, seq, who, what, asked } for the ability last activated at this screen
+function actBegin() { return { snap: JSON.stringify(packGame(G)), keep: { viewHand: G.viewHand, revealed: G.revealed, view: G.view, online: G.online } }; }
+function actArm(a, abil, p, cardName) { ACT = abil ? { ...a, uid: abil.uid, seq: G.seq, who: G.players[p].name, what: cardName, asked: 0 } : null; }
+// A question is about to be put: may Cancel take the ability back?
+function actAsk() {
+  if (!ACT || !ACT.live) return false;
+  ACT.asked++;
+  return ACT.asked === 1 && !ACT.spent && G.seq === ACT.seq;
+}
+const actGone = () => !!ACT && !!ACT.live && !!ACT.cancelled;      // already taken back: ask nothing more
+function actSpent() { if (ACT && ACT.live) ACT.spent = true; }       // hidden cards have been shown: too late
+function actRestore() {
+  const a = ACT; ACT = null;
+  const g = unpackGame(JSON.parse(a.snap));
+  if (a.keep.online) g.online = true; else delete g.online;
+  g.viewHand = a.keep.viewHand; g.revealed = a.keep.revealed; if (a.keep.view !== undefined) g.view = a.keep.view;
+  G = g;
+  log(`${a.who} decides not to use ${a.what} after all: it is as it was, and what it cost is given back`, 't');
+}
+const TAKE_BACK = "Cancel — don't use the ability";
 function pickOption(title, labels) {
+  if (actGone()) return Promise.resolve(null);
+  const undo = actAsk();
+  if (undo) title = String(title).replace(/\s*Cancel = no more\.?/, '');
   return new Promise(res => {
     // When every choice is a card, show the cards themselves and pick one by clicking it, the way
     // Arena does. The wording of each choice stays underneath, so nothing is lost. Choices that are
@@ -3128,9 +3170,11 @@ function pickOption(title, labels) {
     }
     let said = false;
     const say = v => { if (said) return; said = true; closeOverlay(); res(v); };
-    onDismiss(() => say(null));             // clicked away: the same as Cancel, never a hang
+    const no = () => { if (said) return; if (undo && ACT) ACT.cancelled = true; say(null); };
+    if (undo) $('#poNo').textContent = TAKE_BACK;
+    onDismiss(no);                          // clicked away: the same as Cancel, never a hang
     $$('#ovBox [data-i]').forEach(b => b.onclick = () => say(+b.dataset.i));
-    $('#poNo').onclick = () => say(null);
+    $('#poNo').onclick = no;
   });
 }
 const canUseTap = (x, p) => !x.tapped && !(isCreature(x) && x.sick && !kws(x, p).has('haste'));
@@ -5279,6 +5323,7 @@ async function doScry(p, n, kind, name) {
   n = Math.min(n, pl.z.library.length);
   if (n <= 0) return;
   if (!pl.bot && !human) return log(`${name}: ${pl.name} ${verb} ${n}, by hand`, 't');
+  actSpent();                               // the top of the library is about to be seen
   const look = pl.z.library.slice(0, n), keep = [], away = [];
   const lands = pl.z.battlefield.filter(x => /\bLand\b/.test(typeOf(x))).length;
   for (let k = 0; k < look.length; k++) {
@@ -5300,6 +5345,8 @@ async function doScry(p, n, kind, name) {
    player backed out (where backing out is allowed).
    items: [{ uid, card, note }]   need: how many must be chosen (0 = any number up to max) */
 function pickCards(title, items, opts = {}) {
+  if (actGone()) return Promise.resolve(opts.cancel ? null : []);
+  actAsk();                                 // counts as a question; choosing cards keeps its own Cancel rules
   const need = opts.need || 0;
   const max = opts.max != null ? opts.max : (need || items.length);
   return new Promise(res => {
@@ -5550,6 +5597,7 @@ async function runProgram(prog, c) {
       } break;
       case 'dig': {
         const look = pl.z.library.slice(0, n); if (!look.length) break;
+        actSpent();
         const lands = pl.z.battlefield.filter(x => /\bLand\b/.test(typeOf(x))).length;
         let x = look.slice().sort((a, b) => (lands < 4 ? (/\bLand\b/.test(b.card.type || '') ? 1 : 0) - (/\bLand\b/.test(a.card.type || '') ? 1 : 0) : 0) || cmcOf(b) - cmcOf(a))[0];
         if (human && look.length > 1) { const i = await pickOption(`${c.name}: look at the top ${look.length} — put one into your hand`, look.map(o => `<span data-prev="${esc(o.card.id)}">${esc(o.card.name)}</span> <span class="dim">${esc(o.card.mana || '')}</span>`)); x = look[i == null ? 0 : i]; }
@@ -5559,6 +5607,7 @@ async function runProgram(prog, c) {
       } break;
       case 'digf': {                                           // look at the top N, you may take one card of a kind, the rest go to the bottom
         const look = pl.z.library.slice(0, n); if (!look.length) break;
+        actSpent();
         if (!human && !pl.bot) { say(`${pl.name} looks at the top ${look.length} cards, by hand`); break; }
         const fit = digFilter(s.what), opts = look.filter(o => fit(o.card));
         let x = opts.slice().sort((a, b) => cmcOf(b) - cmcOf(a))[0] || null;
@@ -5598,6 +5647,7 @@ async function runProgram(prog, c) {
       } break;
       case 'reorder': {                                        // "Look at the top three cards of your library, then put them back in any order."
         const top = pl.z.library.slice(0, n); if (top.length < 2) break;
+        actSpent();
         if (human) {
           const order = [], left = top.slice();
           while (left.length > 1) { const i = await pickOption(`${c.name}: which card goes ${order.length ? 'next' : 'on top'}? (${left.length} left)`, left.map(x => `<span data-prev="${esc(x.card.id)}">${esc(x.card.name)}</span>`)); order.push(left.splice(i == null ? 0 : i, 1)[0]); }
@@ -5917,7 +5967,16 @@ async function resolveTop(counter) {
     const away = x.fb ? 'exile' : x.cmdr ? 'command' : 'graveyard';
     const clean = () => { for (const k of ['tg', 'xv', 'kicked', 'modes', 'fb']) delete x[k]; };
     const finish = zone => { const cur = findInst(uid); clean(); if (cur && cur.zone === 'stack') moveInst(uid, f.p, zone); };
-    if (x.abil) { if (counter) { log(`${c.name} is countered`, 't'); removeFromStack(uid); } else await resolveAbility(f); }
+    if (x.abil) {
+      if (counter) { log(`${c.name} is countered`, 't'); removeFromStack(uid); }
+      else {
+        // the ability just activated here, with nothing having happened since: its first Cancel takes it back
+        const mine = !!ACT && ACT.uid === uid && G.seq === ACT.seq;
+        if (mine) ACT.live = true; else if (ACT && ACT.uid === uid) ACT = null;
+        await resolveAbility(f);
+        if (mine && ACT && ACT.cancelled) actRestore(); else if (mine) ACT = null;
+      }
+    }
     else if (counter) { log(`${c.name} is countered`, 't'); finish(away); }
     else if (/\b(Instant|Sorcery)\b/.test(type)) {
       const st = spellText(c), prog = effectProgram([...st.pre, ...(x.modes || []).map(i => st.modes[i])].join('\n')), tg = x.tg || [];
@@ -6236,6 +6295,7 @@ async function activate(f0, ab) {
   let tg = [];
   if (prog.T.length) { tg = await chooseTargets(prog, p, x0, c.name, ab.kind === 'equip' ? 1 : 0); if (tg === null) return no(`${c.name}: no target was chosen, so the ability wasn't used`); mana.generic += wardTax(tg, p); }
   if (!here()) return false;
+  const back = bot || !canControl(p) ? null : actBegin();             // how things stand before anything is paid
   const wasTapped = x0.tapped; if (co.tap) x0.tapped = true;           // its own {T} can't also pay for the mana
   const plan = planPayment(p, mana);
   if (!plan) { x0.tapped = wasTapped; return no(`${pl.name} can't pay ${co.mana || 'that'} right now`); }
@@ -6247,10 +6307,12 @@ async function activate(f0, ab) {
   if (co.ctr) x0.counters[co.ctr.kind] = (x0.counters[co.ctr.kind] || 0) - (co.ctr.x ? xv : co.ctr.n);
   if (co.discard) await chooseDiscard(p, 1, false, c.name);
   log(`${pl.name} activates ${c.name}: ${nameIt(ab.label, c)}${tg.some(Boolean) ? ', targeting ' + tg.filter(Boolean).map(tgName).join(' and ') : ''}${paid ? ` (paid with ${paid})` : ''}`, 't');
-  if (ab.kind === 'cycling') { const cx = findInst(uid); moveInst(uid, p, 'graveyard'); pushAbility(x0, p, ab.effect, { kind: 'act', tg, x: xv }); if (cx && G.rules) watchCycle(cx.x, p); }
-  else pushAbility(x0, p, ab.effect, { kind: 'act', tg, x: xv });
+  let onStack;
+  if (ab.kind === 'cycling') { const cx = findInst(uid); moveInst(uid, p, 'graveyard'); onStack = pushAbility(x0, p, ab.effect, { kind: 'act', tg, x: xv }); if (cx && G.rules) watchCycle(cx.x, p); }
+  else onStack = pushAbility(x0, p, ab.effect, { kind: 'act', tg, x: xv });
   targetsChosen(p, tg, false);
   if (co.sac) { watchSac(x0, p); moveInst(uid, x0.owner, x0.cmdr ? 'command' : 'graveyard'); }
+  if (back) actArm(back, onStack, p, c.name);       // from here on, the first Cancel can still take it back
   render();
   return true;
 }
