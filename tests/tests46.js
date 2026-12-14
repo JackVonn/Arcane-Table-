@@ -95,7 +95,7 @@ window.addEventListener('load', () => setTimeout(async () => {
     start();
     await cast(eyes);
     ok('Eyes in the Skies: the Bird is made', toks(0, /Bird/).length >= 1 && toks(0, /Bird/)[0].card.text === 'Flying', toks(0, /Bird/).map(t => t.card.text).join('|'));
-    ok('…and "populate" is left to the players by name', said(/Eyes in the Skies: do this part by hand: populate/i), G.log.slice(-4).map(e => e.msg).join(' | '));
+    ok('…and it populates: a second Bird token', said(/populates: another Bird token/i) && P(0).z.battlefield.filter(x => x.token && x.card.name === 'Bird').length === 2, G.log.slice(-4).map(e => e.msg).join(' | '));
 
     // ---- "named Wood" ----
     start();
