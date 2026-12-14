@@ -46,7 +46,7 @@ window.addEventListener('load', () => setTimeout(() => {
       curCard = c.name; curPop = !!(c.rank && c.rank <= 3000);
       const add = (tag, line, why) => rows.push({ tag, line, why: why || '' });
       let lines; try { lines = linesOf({ card, chosen: /the chosen type/i.test(card.text || '') ? 'Elf' : undefined }); } catch (e) { add('!!', '(reading the card)', e.message); return rows; }
-      let st = null, abs = [], mana = [], grants = { team: [], host: [], self: [] };
+      let st = null, abs = [], mana = [], grants = { team: [], host: [], self: [], status: new Map() };
       try { st = spell ? spellText(card) : null; abs = abilitiesOf(card); mana = manaAbilities(card); grants = cardGrants(card); } catch (e) { add('!!', '(reading the card)', e.message); return rows; }
       const name = card.name.split(' // ')[0];
       for (const l of lines) {
@@ -86,9 +86,7 @@ window.addEventListener('load', () => setTimeout(() => {
           continue;
         }
         if (abs.some(a => /^(Equip|Crew|Cycling|Eternalize|Embalm)/.test(a.label) && new RegExp('^' + a.kind, 'i').test(l))) { add('A ', l); continue; }
-        if (/^(?:other |each other )?(?:[a-z]+ )?creatures you control (?:get|have)\b/i.test(l) && grants.team.length) { add('G ', l); continue; }
-        if (/^(?:equipped|enchanted) creature (?:gets|has|loses)\b/i.test(l) && grants.host.length && !/\b(?:can't|doesn't|must|attacks)\b/i.test(l)) { add('G ', l); continue; }
-        if ((grants.self || []).length && /^(?:~|this creature) (?:gets|has) .* as long as /i.test(l)) { add('G ', l); continue; }
+        { const gs = grants.status && grants.status.get(l); if (gs === 'ok') { add('G ', l); continue; } if (gs === 'part') { add('Gp', l); continue; } }
         if (staticRead(l, card)) {
           add('S~', l);
           if (Q === 'statics') {      // which pattern in the code is taken as reading this line
@@ -136,7 +134,7 @@ window.addEventListener('load', () => setTimeout(() => {
       out.push(`LIBRARY cards=${tot.cards} fullyRead=${tot.clean} (${pc(tot.clean, tot.cards)}) | popular(top 3000)=${tot.pop} fullyRead=${tot.popClean} (${pc(tot.popClean, tot.pop)}) | builtInDecks=${tot.deck} fullyRead=${tot.deckClean} (${pc(tot.deckClean, tot.deck)})`);
       out.push(`lines=${tot.lines} notFullyRead=${tot.bad} (${pc(tot.bad, tot.lines)})  by kind: ${Object.entries(kinds).sort().map(([k, v]) => k.trim() + '=' + v).join(' ')}`);
       out.push(`code patterns that read rules text: ${READERS.length}`);
-      const NAMES = { 'K?': 'KEYWORDS the game does not know', 'T-': 'TRIGGERS whose moment is not watched', 'Tm': 'TRIGGER EFFECTS left by hand', 'Am': 'ACTIVATED ABILITY EFFECTS left by hand', 'Ac': 'ABILITY COSTS left by hand', 'A-': 'ABILITIES not read at all', 'Sm': 'SPELL TEXT left by hand', 'S?': 'STATIC LINES no code looks at', 'M?': 'MANA ABILITIES not read', '!!': 'ERRORS while reading' };
+      const NAMES = { 'Gp': 'LASTING BONUSES only partly applied', 'K?': 'KEYWORDS the game does not know', 'T-': 'TRIGGERS whose moment is not watched', 'Tm': 'TRIGGER EFFECTS left by hand', 'Am': 'ACTIVATED ABILITY EFFECTS left by hand', 'Ac': 'ABILITY COSTS left by hand', 'A-': 'ABILITIES not read at all', 'Sm': 'SPELL TEXT left by hand', 'S?': 'STATIC LINES no code looks at', 'M?': 'MANA ABILITIES not read', '!!': 'ERRORS while reading' };
       // shape-Tm-2 : the unread lines of one kind (or of Tm+Am+Sm together with "E") counted by their first words
       // like-E-create_a : the lines of that kind that start with those words
       const ms = Q.match(/^shape-(..?)-(\d)$/), ml = Q.match(/^like-(..?)-(.+)$/);

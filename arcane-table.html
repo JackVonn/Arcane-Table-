@@ -2813,7 +2813,8 @@ async function doAct(act, p, el, ev) {
 }
 /* ====================== Multiplayer mechanics ====================== */
 const opponentsOf = p => G.players.map((_, i) => i).filter(i => i !== p);
-const hasText = (x, re) => !x.faceDown && re.test(x.card.text || '');
+const textOf = card => String(card.name || '').includes(' // ') ? memoize(card, 'ft', () => faceText(card, false)) : (card.text || '');
+const hasText = (x, re) => !x.faceDown && !lostAll(x) && re.test(textOf(x.card));
 // A card in exile that player p may play for now ("Exile the top card of your library. You may play it this turn.")
 const mayPlay = (x, p) => !!x.mp && x.mp.p === p;
 const isCreature = x => { const t = (x.card.type || '').split(' // '); return (!x.noCr && /\bCreature\b/.test(x.flipped && t[1] ? t[1] : t[0])) ||(x.crewT != null && !!G && x.crewT === G.turn + '/' + G.active); };      // a crewed Vehicle is a creature until end of turn
@@ -3083,7 +3084,7 @@ $('#play').addEventListener('click', async e => {
       if (G.rules && !x.faceDown) {
         if (phase() === 'attack' && f.p === G.active && isCreature(x)) return attackClick(x, f.p);
         if (phase() === 'block' && (x.atkP != null || (f.p !== G.active && isCreature(x)))) return clickBlock(f);
-        if (!x.tapped && manaAbilities(x.card).length) return tapForMana(x, f.p);
+        if (!x.tapped && manaAbilities(cardNow(x)).length) return tapForMana(x, f.p);
         // a tapped permanent stays tapped until its controller's untap step: no clicking lands back up for more mana
         if (x.tapped && x.mt && canControl(f.p)) {              // tapped for mana that is still floating: take it back
           const po = poolOf(G.players[f.p]), need = {}; for (const ch of x.mt.o) need[ch] = (need[ch] || 0) + 1;
@@ -3155,7 +3156,7 @@ function printedKeywords(card, back = false) {
     for (const raw of faceText(card, back).replace(/\([^)]*\)/g, '').split('\n')) {
       const line = raw.trim();
       if (!line) continue;
-      if (line === `${self} can't be blocked.` || line === "This creature can't be blocked.") { out.add('unblockable'); continue; }
+      if (line === `${self} can't be blocked.` || line === "This creature can't be blocked." || /^(?:~|this creature) can't be blocked\.$/i.test(line.split(self).join('~').split(self.split(',')[0]).join('~').replace(/^[A-Z][A-Za-z']+(?: [A-Za-z']+){0,3} — (?=\S)/, ''))) { out.add('unblockable'); continue; }
       if (line.length > 90 || /[.:]/.test(line)) continue;
       const parts = line.split(/[,;]\s*/);
       if (!KW_RE.test(parts[0])) continue;
@@ -3164,16 +3165,134 @@ function printedKeywords(card, back = false) {
     return out;
   });
 }
-// "gets +1/+1 and has first strike" → { pt: [1, 1], kw: ['first strike'] }
-// also: "gets +1/+1 for each enchantment you control and has first strike" → { pt: [1, 1], each: 'enchantment you control', kw: ['first strike'] }
-function grantClause(clause) {
-  if (/until end of turn|as long as|unless|equal to|where x/i.test(clause)) return null;
-  const m = clause.match(/gets? ([+-]\d+)\/([+-]\d+)(?: for each (.+?))?(?= and ha(?:s|ve) |$)/i) || clause.match(/gets? ([+-]\d+)\/([+-]\d+)/i);
-  const h = clause.match(/\bha(?:s|ve) (.+)$/i);
-  const kw = h ? h[1].split(/,\s*(?:and\s+)?|\s+and\s+/).map(s => (s.trim().match(KW_RE) || [])[1]).filter(Boolean).map(s => s.toLowerCase()) : [];
-  if (m && !m[3] && /for each/i.test(clause)) return kw.length ? { pt: [0, 0], kw } : null;          // a "for each" the engine can't count
-  return (m || kw.length) ? { pt: m ? [+m[1], +m[2]] : [0, 0], kw, each: (m && m[3]) || '' } : null;
+/* ---------- Lasting bonuses: who "gets" or "has" what, for as long as the card says ----------
+   Every line of a permanent that says somebody gets or has something is read into a grant:
+     who   — this permanent · what it is attached to · a group ("Other artifact creatures you control", "Green creatures",
+             "Elves you control", "Permanents you control", "Creatures your opponents control", "All Slivers")
+     what  — +N/+N (a number, "for each …", or "+X/+X, where X is …"), keywords, lost keywords, "loses all abilities",
+             "base power and toughness N/N", protection, ward {N}, and whole abilities in quotes
+     when  — "as long as …", "during your turn"
+   A line that is only partly understood is applied as far as it goes and reported as such (unreadLines). */
+const GROUP_ADJ = /^(legendary|nontoken|token|tapped|untapped|attacking|blocking|equipped|enchanted|modified|snow|basic|colorless|multicolored|white|blue|black|red|green|commander|historic)$/;
+const OUTLAW = ['Assassin', 'Mercenary', 'Pirate', 'Rogue', 'Warlock'];
+// The group a line names. null = a word of it is not understood.
+function groupSpec(raw) {
+  let t = String(raw).trim(), m;
+  const g = { other: false, ctrl: '', types: [], subs: [], adj: [], non: [], withKw: '', withCtr: '', chosenOf: '', plain: false };
+  if ((m = t.match(/^(each other|all other|other|all|each) /i))) { g.other = /other/i.test(m[1]); g.every = true; t = t.slice(m[0].length); }
+  if ((m = t.match(/(?:^| )(you control|your opponents control|an opponent controls)(?= |$)/i))) { g.ctrl = /^you c/i.test(m[1]) ? 'you' : 'opp'; t = (t.slice(0, m.index) + ' ' + t.slice(m.index + m[0].length)).replace(/\s+/g, ' ').trim(); }
+  if ((m = t.match(/ of the chosen (type|color)$/i))) { g.chosenOf = m[1].toLowerCase(); t = t.slice(0, m.index); }
+  if ((m = t.match(/ with no abilities$/i))) { g.plain = true; t = t.slice(0, m.index); }
+  if ((m = t.match(/ with (.+)$/i))) {
+    const w = m[1].toLowerCase().trim(), c = w.match(WITH_CTR);
+    if (KEYWORDS.includes(w)) g.withKw = w; else if (c) g.withCtr = c[1] || '*'; else return null;
+    t = t.slice(0, m.index);
+  }
+  const words = t.split(/[\s,]+/).filter(Boolean); if (!words.length) return null;
+  for (const w0 of words) {
+    const w = w0.toLowerCase();
+    if (w === 'and' || w === 'or' || w === 'and/or') continue;                 // "Elves and Druids you control": either
+    if (/^(creature|artifact|enchantment|land|planeswalker|battle)s?$/.test(w)) g.types.push(w.replace(/s$/, ''));
+    else if (/^permanents?$/.test(w)) g.types.push('permanent');
+    else if (/^tokens?$/.test(w)) g.adj.push('token');
+    else if (/^commanders?$/.test(w)) g.adj.push('commander');
+    else if (/^outlaws?$/.test(w)) g.subs.push(OUTLAW);
+    else if (GROUP_ADJ.test(w)) g.adj.push(w);
+    else if (/^non-?[a-z]/i.test(w)) g.non.push(w.replace(/^non-?/, ''));
+    else if (/^[A-Z][A-Za-z'-]+$/.test(w0)) {                                   // a subtype, maybe in the plural: Elves, Zombies, Allies, Heroes
+      g.subs.push([...new Set([w0, w0.replace(/s$/, ''), w0.replace(/es$/, ''), w0.replace(/ies$/, 'y'), w0.replace(/ves$/, 'f'), w0.replace(/men$/, 'man')])]);
+    } else return null;
+  }
+  if (!g.types.length && !g.subs.length && !g.adj.includes('token') && !g.adj.includes('commander')) return null;
+  if (!g.ctrl && !g.every && !g.subs.length && !/s$/i.test(words[words.length - 1])) return null;       // "creature gets…" names no group
+  return g;
 }
+// Is permanent x (controlled by xp) in the group that permanent y (controlled by yp) names?
+function inGroupX(g, x, xp, y, yp) {
+  if (g.ctrl === 'you' && xp !== yp) return false;
+  if (g.ctrl === 'opp' && xp === yp) return false;
+  if (g.other && x === y) return false;
+  const type = x.faceDown ? 'Creature' : typeOf(x), T = w => typeIs(type, w), cols = x.faceDown ? new Set() : colorsOf(x.card);
+  for (const t of g.types) if (t !== 'permanent' && !(t === 'creature' ? isCreature(x) : T(t))) return false;
+  for (const n of g.non) { if (n === 'token') { if (x.token) return false; } else if (COLOR_WORD[n]) { if (cols.has(COLOR_WORD[n])) return false; } else if (T(n)) return false; }
+  for (const a of g.adj) {
+    if (a === 'commander') { if (!x.cmdr) return false; }
+    else if (a === 'equipped') { if (!G.players.some(q => q.z.battlefield.some(z => z.att === x.uid && /\bEquipment\b/.test(z.card.type || '')))) return false; }
+    else if (a === 'enchanted') { if (!G.players.some(q => q.z.battlefield.some(z => z.att === x.uid && /\bAura\b/.test(z.card.type || '')))) return false; }
+    else if (a === 'modified') { if (!(Object.values(x.counters || {}).some(v => v > 0) || G.players.some(q => q.z.battlefield.some(z => z.att === x.uid && /\b(Aura|Equipment)\b/.test(z.card.type || ''))))) return false; }
+    else if (a === 'nontoken') { if (x.token) return false; }
+    else if (a === 'token') { if (!x.token) return false; }
+    else if (a === 'attacking') { if (x.atkP == null) return false; }
+    else if (a === 'blocking') { if (x.blk == null) return false; }
+    else if (a === 'tapped') { if (!x.tapped) return false; }
+    else if (a === 'untapped') { if (x.tapped) return false; }
+    else if (a === 'historic') { if (!/\b(Legendary|Artifact|Saga)\b/.test(type)) return false; }
+    else if (COLOR_WORD[a]) { if (!cols.has(COLOR_WORD[a])) return false; }
+    else if (a === 'colorless') { if (cols.size) return false; }
+    else if (a === 'multicolored') { if (cols.size < 2) return false; }
+    else if (!T(a)) return false;                                               // legendary, snow, basic
+  }
+  if (g.subs.length && (x.faceDown || !g.subs.some(alts => alts.some(w => isSub(x, w))))) return false;
+  if (g.withKw && !(x.faceDown ? false : printedKeywords(x.card).has(g.withKw) || (x.kwP || []).includes(g.withKw) || (x.kwT || []).includes(g.withKw) || (x.counters || {})[g.withKw] > 0)) return false;
+  if (g.withCtr && !(g.withCtr === '*' ? Object.values(x.counters || {}).some(v => v > 0) : (x.counters || {})[g.withCtr] > 0)) return false;
+  if (g.plain && (x.faceDown || String(faceText(x.card, false)).replace(/\([^)]*\)/g, '').trim())) return false;
+  if (g.chosenOf === 'type' && !(y.chosen && isSub(x, y.chosen))) return false;
+  if (g.chosenOf === 'color' && !(y.chosenCol && cols.has(COLOR_WORD[y.chosenCol]))) return false;
+  return true;
+}
+// "gets +1/+1 for each artifact you control and has flying and "{T}: Draw a card."" → what is handed out. qs = the quoted abilities
+function grantClause(clause, qs = []) {
+  let c = String(clause).trim().replace(/\.$/, ''), m;
+  const g = { pt: [0, 0], px: [0, 0], each: '', xa: '', kw: [], lose: [], abil: [], prot: [], ward: 0, loseAll: false, base: null, rest: [] };
+  if (/until end of turn|\bunless\b|\binstead\b|\bthis turn\b/i.test(c)) return null;
+  if ((m = c.match(/,? where x is (.+)$/i))) { g.xa = m[1].trim(); c = c.slice(0, m.index); }
+  for (const part0 of c.split(/(?:,? and |, )(?=(?:gets?|ha(?:s|ve)|loses?|is|are|can't|can|doesn't|don't|attacks?|blocks?|must|assigns?)\b)/i)) {
+    const part = part0.trim();
+    if ((m = part.match(/^gets? ([+-])(\d+|x)\/([+-])(\d+|x)(?: for each (.+))?$/i))) {
+      const val = (sg, v) => (sg === '-' ? -1 : 1) * (/x/i.test(v) ? 1 : +v);
+      if (/x/i.test(m[2])) g.px[0] = val(m[1], m[2]); else g.pt[0] += val(m[1], m[2]);
+      if (/x/i.test(m[4])) g.px[1] = val(m[3], m[4]); else g.pt[1] += val(m[3], m[4]);
+      if (m[5]) g.each = m[5].trim();
+      continue;
+    }
+    if ((m = part.match(/^ha(?:s|ve) base power and toughness (\d+)\/(\d+)$/i))) { g.base = [+m[1], +m[2]]; continue; }
+    if ((m = part.match(/^(?:is|are) (?:an? )?[A-Za-z ,-]*?with base power and toughness (\d+)\/(\d+)$/i))) { g.base = [+m[1], +m[2]]; g.rest.push('its new colour and types'); continue; }
+    if ((m = part.match(/^ha(?:s|ve) (.+)$/i))) {
+      for (const w0 of m[1].split(/,\s*(?:and\s+)?(?!from\b)|\s+and\s+(?!from\b)/)) {
+        const w = w0.trim(); let u;
+        if (!w) continue;
+        if ((u = w.match(/^§(\d+)§$/))) { g.abil.push(qs[+u[1]]); continue; }
+        if ((u = w.match(/^protection from (.+)$/i))) { g.prot.push(...u[1].toLowerCase().split(/,?\s+and\s+from\s+|,\s*from\s+/).map(q => q.trim()).filter(Boolean)); g.kw.push('protection'); continue; }
+        if ((u = w.match(/^ward \{(\d+)\}$/i))) { g.kw.push('ward'); g.ward = Math.max(g.ward, +u[1]); continue; }
+        if (KEYWORDS.includes(w.toLowerCase())) { g.kw.push(w.toLowerCase()); continue; }
+        g.rest.push('has ' + w);
+      }
+      continue;
+    }
+    if (/^loses? all abilities$/i.test(part)) { g.loseAll = true; continue; }
+    if ((m = part.match(/^loses? (.+)$/i))) { for (const w of m[1].split(/,\s*(?:and\s+)?|\s+and\s+/)) { const k = w.trim().toLowerCase(); if (KEYWORDS.includes(k)) g.lose.push(k); else if (k) g.rest.push('loses ' + k); } continue; }
+    g.rest.push(part);
+  }
+  if ((g.px[0] || g.px[1]) && !g.xa) return null;            // "+X/+X" with nothing saying what X is
+  return (g.pt[0] || g.pt[1] || g.px[0] || g.px[1] || g.kw.length || g.lose.length || g.abil.length || g.prot.length || g.loseAll || g.base) ? g : null;
+}
+// A grant's "as long as …": is it true? x = who would get the bonus (controlled by p), y = the permanent handing it out (yp)
+const GRANT_STATE = /^(it's|it is|~ is|this creature is|this permanent is|equipped creature is|enchanted creature is) (untapped|tapped|attacking|blocking|attacking or blocking)$/;
+function grantOn(c, x, p, y, yp) {
+  if (c === "it's your turn") return G.active === yp;
+  if (c === "it's not your turn") return G.active !== yp;
+  const m = c.match(GRANT_STATE);
+  if (m) { const t = /^(~|this)/.test(m[1]) ? y : x; return m[2] === 'untapped' ? !t.tapped : m[2] === 'tapped' ? !!t.tapped : m[2] === 'attacking' ? t.atkP != null : m[2] === 'blocking' ? t.blk != null : t.atkP != null || t.blk != null; }
+  let u;
+  if ((u = c.match(GRANT_CTR))) { const t = /^(~|this)/.test(u[1]) ? y : x, k = u[3], have = k ? (t.counters || {})[k] || 0 : Object.values(t.counters || {}).reduce((a, b) => a + (b > 0 ? b : 0), 0), need = /or more/.test(u[2]) ? num(u[2].split(' ')[0]) : 1; return /^no$/.test(u[2]) ? have === 0 : have >= need; }
+  if ((u = c.match(GRANT_IS))) { const t = /^(~|this)/.test(u[1]) ? y : x, tp = t === y ? yp : p, sp = isSpec(u[2]); return !!sp && inGroupX(sp, t, tp, y, yp); }
+  return condCheck(c, yp, y, null) === true;
+}
+const GRANT_CTR = /^(it|~|this creature|this permanent|equipped creature|enchanted creature|enchanted permanent) has (an?|no|one or more|(?:two|three|four|five|six|seven|eight|nine|ten|\d+) or more) (?:([a-z0-9+\/-]+) )?counters? on it$/;
+const GRANT_IS = /^(it|~|this creature|equipped creature|enchanted creature|enchanted permanent) is (?:an? )?([a-z][a-z' -]*)$/i;
+// "is legendary", "is a Human", "is white", "is an artifact" → the same test a group uses
+const isSpec = w => memoize({ id: 'is:' + w, text: '' }, 'isSpec', () => groupSpec(w.replace(/\b[a-z]/, ch => ch) + ' permanents') || groupSpec(w[0].toUpperCase() + w.slice(1) + ' permanents'));
+const grantCondKnown = c => c === "it's your turn" || c === "it's not your turn" || GRANT_STATE.test(c) || GRANT_CTR.test(c) || (GRANT_IS.test(c) && !!isSpec(c.match(GRANT_IS)[2])) || condCheck(c, 0, null, null, true) != null;
 // How many things a "for each …" bonus counts. src = the permanent handing out the bonus (controlled by p), host = who gets it. null = can't tell
 function countEach(phrase, src, host, p) {
   const t = phrase.toLowerCase().trim();
@@ -3196,51 +3315,63 @@ function attachedSays(x, re) {
   }
   return '';
 }
-// Bonuses a card hands out: to your whole team ("Creatures you control have…") or to what it is attached to
+// Everything a card hands out: { team: to a group, host: to what it is attached to, self: to itself,
+// status: line → 'ok' (all of it is applied) | 'part' (some of it is) }
 function cardGrants(card) {
-  return memoize(card, 'grant', () => {
-    const t = (card.text || '').replace(/\([^)]*\)/g, ''), team = [], host = [];
-    for (const m of t.matchAll(/(?:^|\n)(other )?creatures you control ((?:get|have)[^.\n]*)\./gi)) { const g = grantClause(m[2]); if (g) team.push({ other: !!m[1], ...g }); }
-    // A group of them: "Other Cats you control get +1/+1.", "Commander creatures you control…", "Zombie creatures you control…",
-    // "Equipped creatures you control…", "Creatures you control with no abilities…", "Other Allies you control have menace and prowess."
-    for (const m of t.matchAll(/(?:^|\n)([Oo]ther |[Ee]ach other )?(?:([Cc]ommander|[Ee]quipped|[Ee]nchanted|[Ll]egendary|[Nn]ontoken|[Tt]oken|[Aa]ttacking) creatures|([Cc]reatures)|([A-Z][a-z]+) creatures|([A-Z][a-z]+s)) you control( with no abilities)? ((?:get|have)[^.\n]*)\./g)) {
-      if (m[3] && !m[6]) continue;                           // plain "creatures you control": handled above
-      if (/^(Other|Each|Creatures)$/.test(m[4] || '') || /^(Others|Creatures)$/.test(m[5] || '')) continue;
-      const g = grantClause(m[7]); if (!g) continue;
-      const adj = (m[2] || '').toLowerCase(), plural = m[5] || '', sub = m[4] || (plural ? [plural.replace(/s$/, ''), plural.replace(/ies$/, 'y'), plural.replace(/ves$/, 'f')] : '');
-      team.push({ other: !!m[1], adj, sub, plain: !!m[6], ...g });
+  return memoize(card, 'grant2', () => {
+    const team = [], host = [], self = [], status = new Map();
+    const HANDLED = /^(?:can't (?:attack or )?block|can't attack(?: or block)?|doesn't untap during its controller's untap step)$/i;      // read elsewhere (attachedSays)
+    const eachKnown = e => /^(aura|equipment|aura and equipment|equipment and aura)s? attached to (?:it|enchanted creature|equipped creature)$/i.test(e) || countPhrase(e, 0, null, true) != null || (/\byou control$/i.test(e) && !parseSpec(e.toLowerCase()).loose && !parseSpec(e.toLowerCase()).bad);
+    for (const line of trigLines(card)) {
+      if (isTrigLine(line) || /^•/.test(line) || /^[^:."]+: /.test(line)) continue;
+      const qs = [], l = line.replace(/"([^"]*)"/g, (t, q) => { qs.push(q.trim().replace(/,$/, '.')); return '§' + (qs.length - 1) + '§'; });
+      let got = 0, part = 0, n = 0;
+      for (const sent0 of l.split(/(?<=\.)\s+/)) {
+        const sent = sent0.trim().replace(/\.$/, ''); if (!sent) continue; n++;
+        let m, cond = '', body = sent;
+        if ((m = body.match(/^as long as (.+?), (.+)$/i))) { cond = m[1]; body = m[2]; }
+        else if ((m = body.match(/^during (your turn|turns other than yours), (.+)$/i))) { cond = /^your/i.test(m[1]) ? "it's your turn" : "it's not your turn"; body = m[2]; }
+        if (!(m = body.match(/^(.+?) ((?:gets?|ha(?:s|ve)|loses?|is|are) .+)$/i))) continue;
+        const subj = m[1].trim(); let clause = m[2], c2, scope = '', group = null;
+        if (!cond && (c2 = clause.match(/^(.+?) (?:for )?as long as (.+)$/i))) { clause = c2[1]; cond = c2[2]; }
+        else if (!cond && (c2 = clause.match(/^(.+?) during (your turn|turns other than yours)$/i))) { clause = c2[1]; cond = /^your/i.test(c2[2]) ? "it's your turn" : "it's not your turn"; }
+        if (/^(?:~|this (?:creature|permanent|artifact|land|vehicle|enchantment|equipment|aura|planeswalker))$/i.test(subj)) scope = 'self';
+        else if (/^(?:equipped|enchanted) (?:creature|permanent|land|artifact|planeswalker|enchantment)$/i.test(subj)) scope = 'host';
+        else if (/^it$/i.test(subj) && /\b(?:equipped|enchanted) (?:creature|permanent|land|artifact)\b/i.test(cond)) scope = 'host';
+        else if (/^(?:you|your|each player|each opponent|players?|opponents?|target|that|those|it|they|he|she|spells?|cards?|its controller|the|an?|one|another|if|when|whenever)\b/i.test(subj)) continue;
+        else { group = groupSpec(subj); if (!group) continue; scope = 'team'; }
+        const g = grantClause(clause, qs); if (!g) continue;
+        if (cond) g.cond = cond.toLowerCase().trim();
+        if (scope === 'team') { g.group = group; team.push(g); } else if (scope === 'host') host.push(g); else self.push(g);
+        got++;
+        const left = g.rest.filter(r => !(scope === 'host' && HANDLED.test(r)));
+        // an ability in quotes that has to be activated is not put on the menu of what gets it
+        const dead = g.abil.some(a => isTrigLine(a) ? !trigWatched(a) : !/^[^:.]+: /.test(a));      // a quoted ability that is neither a trigger the game watches nor one to activate
+        if (left.length || dead || (g.cond && !grantCondKnown(g.cond)) || (g.each && !eachKnown(g.each)) || (g.xa && amountOf(g.xa, 0, null, null, true) == null)) part++;
+      }
+      if (got) status.set(line, got === n && !part ? 'ok' : 'part');
     }
-    // "Creatures you control of the chosen type get +1/+1." (Vanquisher's Banner)  "…of the chosen color…" (Caged Sun)
-    for (const m of t.matchAll(/(?:^|\n)(other )?creatures you control of the chosen (type|color) ((?:get|have)[^.\n]*)\./gi)) { const g = grantClause(m[3]); if (g) team.push({ other: !!m[1], chosenOf: m[2].toLowerCase(), ...g }); }
-    for (const m of t.matchAll(/(?:equipped|enchanted) creature ((?:gets|has|loses)[^.\n]*)\./gi)) {
-      const lose = ((m[1].match(/\bloses ([a-z ,]+?)(?: and | until|$)/i) || [])[1] || '').split(/,\s*|\s+and\s+/).map(s => s.trim().toLowerCase()).filter(k => KEYWORDS.includes(k));
-      const g = grantClause(m[1].replace(/\s*(?:and )?loses [a-z ,]+$/i, '')) || (lose.length ? { pt: [0, 0], kw: [], each: '' } : null);
-      if (g) host.push({ ...g, lose });
+    // Power and toughness the card works out for itself (printed as */*, */5 …)
+    let cda = null;
+    for (const line of trigLines(card)) {
+      let m;
+      if ((m = line.match(/^(?:~|this creature)'s power and toughness are each equal to (.+?)\.?$/i))) cda = { p: m[1], t: m[1], plus: 0 };
+      else if ((m = line.match(/^(?:~|this creature)'s power is equal to (.+?)(?: and its toughness is equal to that number plus (\d+))?\.?$/i))) cda = { p: m[1], t: m[2] ? m[1] : null, plus: +m[2] || 0 };
+      else if ((m = line.match(/^(?:~|this creature)'s toughness is equal to (.+?)\.?$/i))) cda = { p: null, t: m[1], plus: 0 };
+      else continue;
+      const known = [cda.p, cda.t].filter(Boolean).every(a => starAmount(a, 0, null, true) != null);
+      status.set(line, known ? 'ok' : 'part'); if (!known) cda.unknown = true;
     }
-    // "This creature has hexproof as long as it's untapped."  "This creature gets +2/+2 as long as you control an artifact."
-    const self = [];
-    for (const l of trigLines(card)) {
-      const m = l.match(/^(?:~|this creature) ((?:gets|has) [^.]*?) as long as (it's untapped|it's tapped|it's attacking|it's blocking|you control [^.]+?)\.?$/i);
-      if (!m) continue;
-      const g = grantClause(m[1]); if (g) self.push({ ...g, cond: m[2].toLowerCase() });
-    }
-    return { team, host, self };
+    return { team, host, self, status, cda };
   });
 }
-// Does creature x (controlled by p) belong to the group a team bonus names?
-function inGroup(g, x, p) {
-  if (!g.adj && !g.sub && !g.plain) return true;
-  const type = typeOf(x);
-  if (g.adj === 'commander' && !x.cmdr) return false;
-  if (g.adj === 'equipped' && !G.players.some(q => q.z.battlefield.some(y => y.att === x.uid && /\bEquipment\b/.test(y.card.type || '')))) return false;
-  if (g.adj === 'enchanted' && !G.players.some(q => q.z.battlefield.some(y => y.att === x.uid && /\bAura\b/.test(y.card.type || '')))) return false;
-  if (g.adj === 'legendary' && !/\bLegendary\b/.test(type)) return false;
-  if (g.adj === 'nontoken' && x.token) return false;
-  if (g.adj === 'token' && !x.token) return false;
-  if (g.adj === 'attacking' && x.atkP == null) return false;
-  if (g.sub && ![].concat(g.sub).some(w => isSub(x, w))) return false;
-  if (g.plain && String(faceText(x.card, false)).replace(/\([^)]*\)/g, '').trim()) return false;
-  return true;
+// "the number of artifacts you control", "2 plus the number of lands you control", "twice the number of …", "your life total"
+function starAmount(raw, p, src, dry) {
+  let t = String(raw).trim(), m, add = 0, mul = 1;
+  if ((m = t.match(new RegExp(`^${NW} plus (.+)$`, 'i')))) { add = num(m[1]); t = m[2]; }
+  if ((m = t.match(/^twice (.+)$/i))) { mul = 2; t = m[1]; }
+  const v = amountOf(t, p, src, null, dry);
+  return v == null ? null : add + mul * v;
 }
 let selfBusy = false;
 // Working out bonuses is asked for thousands of times while one screen is drawn or one bot decision is made. While
@@ -3255,28 +3386,78 @@ function bonuses(x, p) {
   return v;
 }
 const withBonusCache = fn => function () { BON.on++; try { return fn.apply(this, arguments); } finally { BON.on--; if (!BON.on) BON.map.clear(); } };
+// A */* creature whose star the game could not work out: it must not die for having 0 toughness
+const starUnknown = (x, p) => /\*/.test(String(x.card.pt || '').split('/')[1] || '') && !x.bonP && (() => { const st = bonuses(x, p).star; return !st || st[1] == null || !!st[2]; })();
+let bonDepth = 0;
 function bonusesNow(x, p) {
-  const out = { a: 0, b: 0, kw: new Set(), lose: new Set() };
-  const add = (g, src, sp) => {
-    const n = g.each ? countEach(g.each, src, x, sp) : 1;
-    if (n != null) { out.a += g.pt[0] * n; out.b += g.pt[1] * n; }
-    g.kw.forEach(k => out.kw.add(k));
-    (g.lose || []).forEach(k => out.lose.add(k));
+  const out = { a: 0, b: 0, kw: new Set(), lose: new Set(), prot: [], ward: 0, base: null, loseAll: false, star: null };
+  const add = (g, y, yp) => {
+    const vary = g.cond || g.each || g.xa;
+    if (vary && bonDepth > 1) return;                        // a bonus that hangs on a bonus that hangs on a bonus: stop there
+    let n = 1, X = 0;
+    if (vary) {
+      const was = selfBusy; bonDepth++; selfBusy = true;       // what is counted may look at other creatures: don't go round in circles
+      try {
+        if (g.cond && !grantOn(g.cond, x, p, y, yp)) return;
+        if (g.each) { n = countEach(g.each, y, x, yp); if (n == null) n = countPhrase(g.each, yp, y); if (n == null) n = 0; }
+        if (g.xa) X = amountOf(g.xa, yp, y, null) || 0;
+      } finally { bonDepth--; selfBusy = was; }
+    }
+    out.a += (g.pt[0] + g.px[0] * X) * n; out.b += (g.pt[1] + g.px[1] * X) * n;
+    for (const k of g.kw) out.kw.add(k);
+    for (const k of g.lose) out.lose.add(k);
+    for (const q of g.prot) { const v = q === 'the chosen color' ? (y.chosenCol || '') : q === 'the chosen player' ? (y.chosenP != null ? 'player:' + y.chosenP : '') : q; if (v) out.prot.push(v); }
+    if (g.ward) out.ward += g.ward;
+    if (g.base) out.base = g.base;
+    if (g.loseAll) out.loseAll = true;
   };
-  if (isCreature(x)) for (const y of G.players[p].z.battlefield) if (!y.faceDown) for (const g of cardGrants(y.card).team) if (!(g.other && y === x) && inGroup(g, x, p) && (!g.chosenOf || (g.chosenOf === 'type' ? !!y.chosen && isSub(x, y.chosen) : !!y.chosenCol && !x.faceDown && colorsOf(x.card).has(COLOR_WORD[y.chosenCol])))) add(g, y, p);
-  if (!x.faceDown && !selfBusy) for (const g of cardGrants(x.card).self || []) {
-    const c = g.cond; let on = false;
-    selfBusy = true;                                           // the condition may look at other creatures: don't go round in circles
-    try { on = c === "it's untapped" ? !x.tapped : c === "it's tapped" ? !!x.tapped : c === "it's attacking" ? x.atkP != null : c === "it's blocking" ? x.blk != null : condCheck(c, p, x, null) === true; } finally { selfBusy = false; }
-    if (on) add(g, x, p);
+  G.players.forEach((pl, q) => { for (const y of pl.z.battlefield) {
+    if (y.faceDown || lostAll(y)) continue;
+    const gr = cardGrants(y.card);
+    for (const g of gr.team) if (inGroupX(g.group, x, p, y, q)) add(g, y, q);
+    if (y.att === x.uid) for (const g of gr.host) add(g, y, q);
+  } });
+  if (!x.faceDown && !lostAll(x)) for (const g of cardGrants(x.card).self) add(g, x, p);
+  const cda = x.faceDown ? null : cardGrants(x.card).cda;      // works in every zone and even without its other abilities (rule 604.3)
+  if (cda && bonDepth < 2) {
+    const was = selfBusy; bonDepth++; selfBusy = true;
+    try { const pv = cda.p ? starAmount(cda.p, p, x) : null, tv = cda.t ? starAmount(cda.t, p, x) : null; out.star = [pv, tv == null ? null : tv + cda.plus, !!cda.unknown]; } finally { bonDepth--; selfBusy = was; }
   }
-  G.players.forEach((pl, q) => { for (const y of pl.z.battlefield) if (y.att === x.uid && !y.faceDown) cardGrants(y.card).host.forEach(g => add(g, y, q)); });
   return out;
+}
+/* Abilities given in quotes ("Equipped creature has "Whenever this creature attacks, draw a card.""), and permanents
+   that lost their own abilities (Frogify). Worked out once each time the game changes. cardNow(x) is the card as it
+   reads right now: its own text (unless lost) plus what it has been given. */
+const GIVEN = { seq: -2, g: null, map: new Map() }, NOWCARD = new Map();
+function givenTo(x) {
+  if (!G || !G.rules) return null;
+  if (GIVEN.seq !== G.seq || GIVEN.g !== G) {
+    GIVEN.seq = G.seq; GIVEN.g = G; GIVEN.map.clear();
+    const srcs = [];
+    G.players.forEach((pl, q) => pl.z.battlefield.forEach(y => { if (y.faceDown) return; const gr = cardGrants(y.card); if (gr.team.some(g => g.abil.length || g.loseAll) || gr.host.some(g => g.abil.length || g.loseAll)) srcs.push([y, q, gr]); }));
+    if (srcs.length) G.players.forEach((pl, p) => pl.z.battlefield.forEach(x => {
+      let lines = null, lost = false;
+      for (const [y, q, gr] of srcs) {
+        if (y.att === x.uid) for (const g of gr.host) if ((g.abil.length || g.loseAll) && (!g.cond || grantOn(g.cond, x, p, y, q))) { if (g.abil.length) (lines = lines || []).push(...g.abil); if (g.loseAll) lost = true; }
+        for (const g of gr.team) if ((g.abil.length || g.loseAll) && inGroupX(g.group, x, p, y, q) && (!g.cond || grantOn(g.cond, x, p, y, q))) { if (g.abil.length) (lines = lines || []).push(...g.abil); if (g.loseAll) lost = true; }
+      }
+      if (lines || lost) GIVEN.map.set(x.uid, { lines: lines || [], lost });
+    }));
+  }
+  return GIVEN.map.get(x.uid) || null;
+}
+const lostAll = x => { const gv = givenTo(x); return !!(gv && gv.lost); };
+function cardNow(x) {
+  const gv = givenTo(x); if (!gv) return x.card;
+  const key = x.card.id + '~g' + strHash(gv.lines.join('\n') + (gv.lost ? '!' : ''));
+  let c = NOWCARD.get(key);
+  if (!c) { c = { ...x.card, id: key, name: x.card.name.split(' // ')[0], type: (x.card.type || '').split(' // ')[0], text: [gv.lost ? '' : faceText(x.card, false), ...gv.lines].filter(Boolean).join('\n') }; NOWCARD.set(key, c); }
+  return c;
 }
 // Everything a permanent has right now (p = its controller)
 function kws(x, p) {
-  const s = new Set(x.faceDown ? [] : printedKeywords(x.card, !!(x.flipped && x.card.back)));
   const bo = bonuses(x, p);
+  const s = new Set(x.faceDown || bo.loseAll ? [] : printedKeywords(x.card, !!(x.flipped && x.card.back)));
   bo.kw.forEach(k => s.add(k));
   bo.lose.forEach(k => s.delete(k));                           // "Equipped creature … loses flying"
   (x.kwP || []).forEach(k => s.add(k)); (x.kwT || []).forEach(k => s.add(k));
@@ -3302,8 +3483,7 @@ function protections(x, p) {
   const own = faceText(x.card, !!(x.flipped && x.card.back)).split('\n').filter(l => !/[.:]/.test(l.replace(/\([^)]*\)/g, ''))).join('\n');
   const out = protQualities(own, /protection from ([^\n]+)/gi);
   if (x.protT) out.push(...x.protT);                          // "gains protection from the color of your choice until end of turn"
-  for (const pl of G.players) for (const y of pl.z.battlefield) if (y.att === x.uid && !y.faceDown) out.push(...protQualities(y.card.text, /(?:equipped|enchanted) creature (?:gets [^.\n]*? and )?has [^.\n]*?protection from ([^.\n]+)\./gi));
-  if (isCreature(x)) for (const y of G.players[p].z.battlefield) if (!y.faceDown) out.push(...protQualities(y.card.text, /(?:^|\n)creatures you control have [^.\n]*?protection from ([^.\n]+)\./gi));
+  out.push(...bonuses(x, p).prot);                           // from what is attached to it, from its team, or from a line of its own
   return out;
 }
 // Is permanent t (controlled by tp) protected from source s? Returns the quality that matched, or ''
@@ -3311,6 +3491,7 @@ function protectedFrom(t, tp, s) {
   const cols = colorsOf(s.card), type = typeOf(s);
   for (const q of protections(t, tp)) {
     if (q === 'everything') return q;
+    if (/^player:\d+$/.test(q)) { const sf = findInst(s.uid); if (sf && sf.p === +q.slice(7)) return 'that player'; continue; }
     if (COLOR_WORD[q] && cols.has(COLOR_WORD[q])) return q;
     if (/^(each|all) colors?$/.test(q) && cols.size) return 'its colour';
     if (q === 'multicolored' && cols.size > 1) return q;
@@ -3324,9 +3505,10 @@ function protectedFrom(t, tp, s) {
 }
 function pt(x, p) {
   const printed = x.faceDown ? '2/2' : (x.flipped && x.card.bpt) || x.card.pt || '';
-  const [a, b] = String(printed).split('/').map(v => parseInt(v, 10) || 0);
-  const c = x.counters || {}, d = (c['+1/+1'] || 0) - (c['-1/-1'] || 0);
   const bo = bonuses(x, p), P = x.bonP || [0, 0], T = x.bonT || [0, 0];
+  let [a, b] = bo.base && !x.faceDown ? bo.base : String(printed).split('/').map(v => parseInt(v, 10) || 0);     // "has base power and toughness 1/1"
+  if (bo.star && !(bo.base && !x.faceDown)) { if (bo.star[0] != null) a = bo.star[0]; if (bo.star[1] != null) b = bo.star[1]; }      // */*: the card says what the star is
+  const c = x.counters || {}, d = (c['+1/+1'] || 0) - (c['-1/-1'] || 0);
   return [a + d + bo.a + P[0] + T[0], (b || 0) + d + bo.b + P[1] + T[1]];
 }
 
@@ -3335,7 +3517,7 @@ function poolOf(pl) { return pl.pool || (pl.pool = { W: 0, U: 0, B: 0, R: 0, G: 
 const manaStr = s => [...s].map(c => `{${c}}`).join('');
 // How many of a player's lands and mana rocks are still untapped: [ready, total]
 function manaReady(p) {
-  const src = G.players[p].z.battlefield.filter(x => !x.faceDown && manaAbilities(x.card).some(a => !a.extra || a.vary));
+  const src = G.players[p].z.battlefield.filter(x => !x.faceDown && manaAbilities(cardNow(x)).some(a => !a.extra || a.vary));
   return [src.filter(x => canUseTap(x, p)).length, src.length];
 }
 function poolHTML(pl) {
@@ -3437,7 +3619,7 @@ const canUseTap = (x, p) => !x.tapped && !(isCreature(x) && x.sick && !kws(x, p)
 async function tapForMana(x, p) {
   if (!canUseTap(x, p)) return toast(`${x.card.name} is summoning sick and can't tap for mana yet`);
   const seen = new Map();
-  for (const a of manaAbilities(x.card)) for (const o of a.opts) {
+  for (const a of manaAbilities(cardNow(x))) for (const o of a.opts) {
     const old = seen.get(o);
     if (!old || (old.extra && !a.extra) || (!!old.extra === !!a.extra && a.pain < old.pain)) seen.set(o, a);
   }
@@ -3472,7 +3654,7 @@ function planPayment(p, cost) {
   const pl = G.players[p], pool = { W: 0, U: 0, B: 0, R: 0, G: 0, C: 0, ...(pl.pool || {}) };
   const sources = pl.z.battlefield.filter(x => !x.faceDown && canUseTap(x, p)).map(x => {
     const best = new Map();                                   // each kind of mana it can make, at its lowest damage
-    for (const a of manaAbilities(x.card)) if (!a.extra && !a.vary) for (const o of a.opts) if (!best.has(o) || best.get(o) > a.pain) best.set(o, a.pain);
+    for (const a of manaAbilities(cardNow(x))) if (!a.extra && !a.vary) for (const o of a.opts) if (!best.has(o) || best.get(o) > a.pain) best.set(o, a.pain);
     return { x, opts: [...best].map(([o, pain]) => ({ o, pain })).sort((a, b) => a.pain - b.pain) };
   }).filter(s => s.opts.length).sort((a, b) => a.opts.length - b.opts.length || a.opts[0].o.length - b.opts[0].o.length);
   const use = [];
@@ -3521,16 +3703,22 @@ function landLimit(p) {
 const stackItems = () => ((G && G.stk) || []).map(u => findInst(u)).filter(f => f && f.zone === 'stack');
 // Counts for "you control two or more other lands", "an opponent controls seven or more lands", "a Swamp or a Mountain"
 function countControlled(p, what, not) {
-  const w = what.trim().toLowerCase().replace(/^other /, ''), basic = /^basic /.test(w);
-  const word = w.replace(/^basic /, '').replace(/ies$/, 'y').replace(/([^s])s$/, '$1');
-  return G.players[p].z.battlefield.filter(y => y !== not && !y.faceDown && (!basic || /\bBasic\b/.test(y.card.type || '')) && (word === 'permanent' || typeIs((y.card.type || '').split(' // ')[0], word))).length;
+  const words = what.trim().toLowerCase().replace(/^(?:other|another) /, '').split(/\s+/).filter(w => w !== 'permanent' && w !== 'permanents');
+  // "lands" → land, "allies" → ally, but Plains stays Plains
+  const one = w => /^(plains|elves|dwarves|wolves|werewolves)$/.test(w) ? ({ elves: 'elf', dwarves: 'dwarf', wolves: 'wolf', werewolves: 'werewolf' }[w] || w) : w.replace(/ies$/, 'y').replace(/([^su])s$/, '$1');
+  const fits = y => words.every(w => COLOR_WORD[w] ? colorsOf(y.card).has(COLOR_WORD[w]) : w === 'colorless' ? !colorsOf(y.card).size : w === 'multicolored' ? colorsOf(y.card).size > 1
+    : w === 'token' || w === 'tokens' ? !!y.token : w === 'nontoken' ? !y.token : /^non-?/.test(w) ? !typeIs(typeOf(y), one(w.replace(/^non-?/, ''))) : typeIs(typeOf(y), one(w)));
+  return G.players[p].z.battlefield.filter(y => y !== not && !y.faceDown && fits(y)).length;
 }
 // "This land enters tapped", "…unless you control two or more other lands", "…you may pay 2 life. If you don't, it enters tapped"
 function entersTapped(x, p, t) {
-  const m = t.match(/[^.\n]*\benters(?: the battlefield)? tapped[^.\n]*/i);
-  if (!m) return;
-  const pl = G.players[p], nm = x.card.name, sent = m[0].trim();
-  const life = t.match(/you may pay (\d+) life\. If you don't, [^.\n]*enters(?: the battlefield)? tapped/i);
+  const pl = G.players[p], nm = x.card.name, ME = '(?:~|it|this [a-z]+)';
+  // Only sentences about this permanent count. "Whenever a permanent you control enters tapped, untap it" (Amulet of
+  // Vigor) and "The token enters tapped and attacking" say nothing about how the card itself enters.
+  const sents = [];
+  for (const l of trigLines(x.card)) { if (isTrigLine(l) || /^[^:.]+: /.test(l)) continue; for (const q of l.split(/(?<=\.)\s+/)) sents.push(q.trim().replace(/\.$/, '')); }
+  const whole = sents.join('. ') + '.';
+  const life = whole.match(new RegExp(`you may pay (\\d+) life\\. if you don't, ${ME} enters(?: the battlefield)? tapped`, 'i'));
   if (life) {                                                // Watery Grave and friends
     const n = +life[1];
     x.tapped = true;
@@ -3539,26 +3727,78 @@ function entersTapped(x, p, t) {
     else if (canControl(p)) Promise.resolve(confirmBox(`${nm}: pay ${n} life to have it enter untapped? If you don't, it enters tapped.`)).then(yes => { if (yes) pay(); else { log(`${nm} enters tapped (${pl.name} doesn't pay ${n} life)`); render(); } });
     return;
   }
-  const rev = t.match(/you may reveal an? (\w+) or (\w+) card from your hand\. If you don't, [^.\n]*enters(?: the battlefield)? tapped/i);
+  const inHand = w => pl.z.hand.find(y => y !== x && typeIs((y.card.type || '').split(' // ')[0], w));
+  const rev = whole.match(new RegExp(`you may reveal an? (\\w+)(?: or (\\w+))? card from your hand\\. if you don't, ${ME} enters(?: the battlefield)? tapped`, 'i'));
   if (rev) {
-    const has = pl.z.hand.find(y => typeIs(y.card.type || '', rev[1]) || typeIs(y.card.type || '', rev[2]));
-    if (has) log(`${nm} enters untapped (${pl.name} reveals ${has.card.name})`, 't'); else { x.tapped = true; log(`${nm} enters tapped (no ${rev[1]} or ${rev[2]} card to reveal)`); }
+    const has = inHand(rev[1]) || (rev[2] && inHand(rev[2]));
+    if (has) log(`${nm} enters untapped (${pl.name} reveals ${has.card.name})`, 't'); else { x.tapped = true; log(`${nm} enters tapped (no ${rev[1]}${rev[2] ? ' or ' + rev[2] : ''} card to reveal)`); }
     return;
   }
-  const u = sent.match(/\bunless (.+)$/i);
-  if (!u && !/\bif\b|\bmay\b/i.test(sent)) { x.tapped = true; return log(`${nm} enters tapped`); }
-  let fine = null, c;                                        // fine = the "unless" part is true, so it enters untapped
-  if (u) {
-    const cond = u[1].trim();
-    if ((c = cond.match(new RegExp(`^you have ${NW} or more opponents$`, 'i')))) fine = opponentsOf(p).filter(i => !G.players[i].lost).length >= num(c[1]);
-    else if ((c = cond.match(new RegExp(`^you control ${NW} or (more|fewer) (.+)$`, 'i')))) { const k = countControlled(p, c[3], x); fine = c[2].toLowerCase() === 'more' ? k >= num(c[1]) : k <= num(c[1]); }
-    else if ((c = cond.match(/^you control an? ([\w ]+?)(?: or an? ([\w ]+))?$/i))) fine = countControlled(p, c[1], x) + (c[2] ? countControlled(p, c[2], x) : 0) > 0;
-    else if ((c = cond.match(new RegExp(`^(?:a player|an opponent) has ${NW} or (less|more) life$`, 'i')))) fine = G.players.some(q => !q.lost && (c[2] === 'less' ? q.life <= num(c[1]) : q.life >= num(c[1])));
+  const revOr = whole.match(new RegExp(`${ME} enters(?: the battlefield)? tapped unless you revealed an? (\\w+) card this way or you control an? (\\w+)`, 'i'));      // Temple of the Dragon Queen
+  if (revOr) {
+    const has = inHand(revOr[1]), ctl = countControlled(p, revOr[2], x) > 0;
+    if (has || ctl) log(`${nm} enters untapped (${has ? `${pl.name} reveals ${has.card.name}` : `${pl.name} controls a ${revOr[2]}`})`, 't'); else { x.tapped = true; log(`${nm} enters tapped (no ${revOr[1]} to reveal or in play)`); }
+    return;
   }
-  if (fine === true) return log(`${nm} enters untapped (${oneLine(u[1], 90)})`);
-  x.tapped = true;
-  if (fine === false) log(`${nm} enters tapped (not true: ${oneLine(u[1], 90)})`);
-  else log(`${nm} enters tapped. Check: ${oneLine(sent, 160)} — if it should be untapped, ${handHint()}`, 't');
+  // Is a condition true? null = the game can't tell
+  const truth = cond => {
+    cond = cond.trim(); let c;
+    if ((c = cond.match(new RegExp(`^you have ${NW} or more opponents$`, 'i')))) return opponentsOf(p).filter(i => !G.players[i].lost).length >= num(c[1]);
+    if ((c = cond.match(new RegExp(`^you control ${NW} or (more|fewer) (.+)$`, 'i')))) { const k = countControlled(p, c[3], x); return c[2].toLowerCase() === 'more' ? k >= num(c[1]) : k <= num(c[1]); }
+    if ((c = cond.match(new RegExp(`^(your opponents|an opponent) controls? ${NW} or (more|fewer) (.+)$`, 'i')))) {
+      const ks = opponentsOf(p).filter(i => !G.players[i].lost).map(i => countControlled(i, c[4], x)), k = /^your/i.test(c[1]) ? ks.reduce((a, b) => a + b, 0) : null, hit = v => c[3].toLowerCase() === 'more' ? v >= num(c[2]) : v <= num(c[2]);
+      return k != null ? hit(k) : ks.some(hit);
+    }
+    if ((c = cond.match(/^you control (an? .+)$/i))) {       // "a Plains or an Island", "a Mount or Vehicle", "a legendary green creature", "a basic land"
+      const alts = c[1].split(/,\s*(?:or\s+)?|\s+or\s+/).map(a => a.trim().replace(/^an? /i, '')).filter(Boolean);
+      if (alts.some(a => !/^[\w' -]+$/.test(a))) return null;
+      return alts.some(a => countControlled(p, a, x) > 0);
+    }
+    if ((c = cond.match(new RegExp(`^(?:a player|an opponent) has ${NW} or (less|more) life$`, 'i')))) return G.players.some((q, i) => !q.lost && (/^an opponent/i.test(cond) ? i !== p : true) && (c[2] === 'less' ? q.life <= num(c[1]) : q.life >= num(c[1])));
+    if ((c = cond.match(/^it's your ((?:first|second|third|fourth|fifth)(?:, (?:or )?(?:first|second|third|fourth|fifth))*) turn of the game$/i))) return c[1].toLowerCase().split(/, (?:or )?/).includes(['', 'first', 'second', 'third', 'fourth', 'fifth'][G.turn] || '');
+    return null;
+  };
+  for (const sent of sents) {
+    let m, tapped = null, why = '';
+    if (new RegExp(`^${ME} enters(?: the battlefield)? tapped(?: (?:and )?with .+)?$`, 'i').test(sent)) tapped = true;
+    else if ((m = sent.match(new RegExp(`^${ME} enters(?: the battlefield)? tapped unless (.+)$`, 'i')))) { const v = truth(m[1]); tapped = v == null ? null : !v; why = m[1]; }
+    else if ((m = sent.match(new RegExp(`^if (.+), ${ME} enters(?: the battlefield)? tapped$`, 'i'))) || (m = sent.match(new RegExp(`^${ME} enters(?: the battlefield)? tapped if (.+)$`, 'i')))) { tapped = truth(m[1]); why = m[1]; }
+    else continue;
+    if (tapped === false) return log(`${nm} enters untapped (${oneLine(sent, 110)})`);
+    x.tapped = true;
+    if (tapped === true) return log(why ? `${nm} enters tapped (${oneLine(sent, 110)})` : `${nm} enters tapped`);
+    return log(`${nm} enters tapped. Check: ${oneLine(sent, 160)} — if it should be untapped, ${handHint()}`, 't');
+  }
+}
+/* "This creature enters with X +1/+1 counters on it", "…with two charge counters on it", "If this creature was kicked,
+   it enters with three +1/+1 counters on it", "…with a divinity counter on it if you cast it from your hand",
+   "…with a +1/+1 counter on it for each creature card in your graveyard", "…with a number of +1/+1 counters on it
+   equal to your devotion to green". x.ent says how it came to be entering (cast with which X, kicked, from where). */
+function entersWithCounters(x, p) {
+  const ME = '(?:~|it|this [a-z]+)', ent = x.ent || {};
+  for (const l of trigLines(x.card)) {
+    if (isTrigLine(l) || /^[^:.]+: /.test(l)) continue;
+    for (const q of l.split(/(?<=\.)\s+/)) {
+      const sent = q.trim().replace(/\.$/, '');
+      const m = sent.match(new RegExp(`^(if ${ME} was kicked, )?${ME} enters(?: the battlefield)?(?: tapped(?: and)?)? with (?:${NW}|(a number of)) ([a-z+/1-]+) counters? on (?:it|him|her|them)(?: equal to (.+?)| for each (.+?))?( if you cast it(?: from your hand)?)?(?:, where x is (.+))?$`, 'i'));
+      if (!m) continue;
+      const kind = m[4].toLowerCase(), isX = /^x$/i.test(m[2] || '');
+      if (kind === 'additional') continue;                   // "enters with an additional +1/+1 counter" is about something that adds to another count
+      if (m[1] && !ent.kicked) continue;                      // only if it was kicked
+      if (m[7] && !(ent.cast && (!/hand/i.test(m[7]) || ent.from === 'hand'))) { log(`${x.card.name} was not cast${/hand/i.test(m[7]) ? ' from your hand' : ''}: no ${kind} counter`); continue; }
+      let n = null;
+      if (m[5]) n = amountOf(m[5], p, x, null);
+      else if (m[8]) n = amountOf(m[8], p, x, null);
+      else if (isX) n = ent.xv != null ? +ent.xv || 0 : 0;
+      else if (!m[3]) n = num(m[2]);
+      if (m[6] && n != null) { const k = countPhrase(m[6], p, x); n = k == null ? null : n * k; }
+      if (m[3] && !m[5]) n = null;
+      if (n == null) { log(`Check — ${x.card.name}: ${oneLine(sent, 150)} · put the counters on it yourselves (right-click the card)`, 't'); continue; }
+      if (n <= 0) { if (isX) log(`${x.card.name} enters with no ${kind} counters (X is 0)`); continue; }
+      x.counters = x.counters || {}; x.counters[kind] = (x.counters[kind] || 0) + n;
+      log(`${x.card.name} enters with ${n} ${kind} counter${n > 1 ? 's' : ''}`);
+    }
+  }
 }
 // What a spell costs less: "This spell costs {6} less to cast if…", "…for each…", "Dragon spells you cast cost {1} less to cast"
 function costCut(card, p, tg, quiet) {
@@ -3692,9 +3932,8 @@ function enterBattlefield(x) {
   }
   const gm = t.match(/(?:^|\n)(?:graft|modular) (\d+)/i);          // Graft N / Modular N: enters with N +1/+1 counters
   if (gm) { x.counters['+1/+1'] = (x.counters['+1/+1'] || 0) + +gm[1]; log(`${x.card.name} enters with ${gm[1]} +1/+1 counter${+gm[1] > 1 ? 's' : ''}`); }
-  const wc = t.match(new RegExp(`\\benters(?: the battlefield)?(?: tapped)? with ${NW} ([a-z+/1-]+) counters? on (?:it|him|her|them)(?! for each)`, 'i'));     // "enters with two charge counters on it"
-  if (wc && !/additional/i.test(wc[0])) { const k = wc[2].toLowerCase(), n = num(wc[1]); x.counters = x.counters || {}; x.counters[k] = (x.counters[k] || 0) + n; log(`${x.card.name} enters with ${n} ${k} counter${n > 1 ? 's' : ''}`); }
-  if (f && !(fire(x, f.p, 'etb') + keywordEtb(x, f.p)) && /(?:^|\n)(?:[A-Z][a-z' ]+ — )?(?:when|as) [^.\n]{0,60}\benters\b/i.test(t) && !(x.chosen || x.chosenMode || x.chosenCol)) log(`Trigger check: ${x.card.name} has an "enters" ability`, 't');
+  if (f) entersWithCounters(x, f.p);
+  if (f && !(fire(x, f.p, 'etb') + keywordEtb(x, f.p)) && /*detect*//(?:^|\n)(?:[A-Z][a-z' ]+ — )?(?:when|as) [^.\n]{0,60}\benters\b/i.test(t) && !(x.chosen || x.chosenMode || x.chosenCol || x.chosenAny != null)) log(`Trigger check: ${x.card.name} has an "enters" ability`, 't');
   if (f && !x.tapped) fire(x, f.p, 'etbUp');
   if (f) watchEnter(x, f.p);
   if (f) unwatchedNote(x, f.p);
@@ -3715,7 +3954,7 @@ const KEYWORD_ETB = [
 // The ability lines of one permanent on the battlefield: like trigLines, but with what was chosen as it entered
 // filled in ("the chosen type" → Dragon; of "• Khans — …" / "• Dragons — …" only the chosen one stays).
 function linesOf(y) {
-  const base = trigLines(y.card);
+  const base = trigLines(cardNow(y));
   if (!y.chosen && !y.chosenMode) return base;
   const out = [];
   for (let l of base) {
@@ -3891,7 +4130,7 @@ function topCard(p) {
     if (y.faceDown) continue;
     for (const l of linesOf(y)) {
       if (/^you may look at the top card of your library any time|^play with the top card of your library revealed/i.test(l)) look = true;
-      if (/pay life equal to|rather than pay/i.test(l)) continue;                    // Bolas's Citadel pays with life: left to the players
+      if (/*detect*//pay life equal to|rather than pay/i.test(l)) continue;                    // Bolas's Citadel pays with life: left to the players
       if (/^you may play lands and cast spells from the top of your library/i.test(l)) play = true;
       else if (/^you may play lands from the top of your library/i.test(l)) { if (land) play = true; }
       else if ((m = l.match(/^you may cast (.+?) spells from the top of your library/i))) { if (!land && m[1].split(/\s+/).every(w => spellMatches(w, entry) === true)) play = true; }
@@ -3912,7 +4151,8 @@ function chooseOnEnter(x, p, t) {
     if (human) Promise.resolve(askText(`${x.card.name}: choose a creature type`, x.chosen)).then(v => { const cur = findInst(x.uid); v = String(v || '').trim(); if (!cur || !v || v.toLowerCase() === String(cur.x.chosen).toLowerCase()) return; cur.x.chosen = v[0].toUpperCase() + v.slice(1); log(`${x.card.name}: ${pl.name} chooses ${cur.x.chosen}`, 't'); render(); });
   }
   if (/\bas (?:~|this \w+|[^,.\n]{1,40}) enters(?: the battlefield)?, choose a color/i.test(t)) {      // Caged Sun, Gauntlet of Power
-    const words = Object.keys(COLOR_WORD).filter(w => 'WUBRG'.includes(COLOR_WORD[w])), count = new Map(words.map(w => [w, 0]));
+    const notCol = ((t.match(/choose a color other than (white|blue|black|red|green)/i) || [])[1] || '').toLowerCase();      // "choose a color other than blue"
+    const words = Object.keys(COLOR_WORD).filter(w => 'WUBRG'.includes(COLOR_WORD[w]) && w !== notCol), count = new Map(words.map(w => [w, 0]));
     for (const z of ['battlefield', 'hand', 'library', 'command']) for (const y of pl.z[z]) { if (y === x) continue; for (const w of words) if (colorsOf(y.card).has(COLOR_WORD[w])) count.set(w, count.get(w) + 1); }
     x.chosenCol = [...count.entries()].sort((a, b) => b[1] - a[1])[0][0];
     if (human) Promise.resolve(pickOption(`${x.card.name}: choose a color`, words.map(w => w[0].toUpperCase() + w.slice(1) + (w === x.chosenCol ? ' <span class="dim">(most of your cards)</span>' : '')))).then(i => { const cur = findInst(x.uid); if (!cur) return; if (i != null) cur.x.chosenCol = words[i]; log(`${x.card.name}: ${pl.name} chooses ${cur.x.chosenCol}`, 't'); render(); });
@@ -3923,6 +4163,31 @@ function chooseOnEnter(x, p, t) {
     x.chosenMode = mm[1];
     if (human) Promise.resolve(pickOption(`${x.card.name}: choose`, [mm[1], mm[2]].map(esc))).then(i => { const cur = findInst(x.uid); if (!cur) return; cur.x.chosenMode = i === 1 ? mm[2] : mm[1]; log(`${x.card.name}: ${pl.name} chooses ${cur.x.chosenMode}`, 't'); render(); });
     else log(`${x.card.name}: ${pl.name} chooses ${x.chosenMode}`, 't');
+  }
+  // Any other choice a card asks for as it enters — a player, an opponent, a number, a card type, a card name, a basic
+  // land type, odd or even: it is asked and written in the log. What the card does with it is the players' to apply,
+  // unless a rule of the game reads it (protection from the chosen player).
+  const gm = (x.chosen || x.chosenCol || x.chosenMode) ? null : t.match(/\b[Aa]s (?:~|this \w+|[^,.\n]{1,40}) enters(?: the battlefield)?, (?:you may )?choose ([^.\n]+)\./);
+  if (gm) {
+    const what = gm[1].trim(), lw = what.toLowerCase(), nm = x.card.name;
+    const set = v => { const cur = findInst(x.uid); if (!cur) return; cur.x.chosenAny = v; log(`${nm}: ${pl.name} chooses ${v}`, 't'); render(); };
+    if (/^(an opponent|a player|another player)$/.test(lw)) {
+      const cands = (lw === 'a player' ? G.players.map((_, i) => i) : opponentsOf(p)).filter(i => !G.players[i].lost);
+      if (cands.length) {
+        x.chosenP = cands[0]; x.chosenAny = G.players[cands[0]].name;
+        if (human && cands.length > 1) Promise.resolve(pickPlayer(`${nm}: choose ${what}`, cands, cands[0])).then(i => { const cur = findInst(x.uid); if (!cur) return; if (i != null && G.players[i]) cur.x.chosenP = i; set(G.players[cur.x.chosenP].name); });
+        else log(`${nm}: ${pl.name} chooses ${x.chosenAny}`, 't');
+      }
+    } else {
+      const lists = { 'a card type': ['Creature', 'Artifact', 'Enchantment', 'Instant', 'Sorcery', 'Land', 'Planeswalker', 'Battle', 'Kindred'], 'a nonland card type': ['Creature', 'Artifact', 'Enchantment', 'Instant', 'Sorcery', 'Planeswalker', 'Battle', 'Kindred'],
+        'a basic land type': ['Plains', 'Island', 'Swamp', 'Mountain', 'Forest'], 'odd or even': ['odd', 'even'] };
+      const two = what.match(/^([A-Za-z]+) or ([A-Za-z]+)$/), opts = lists[lw] || (two && !/^an?$/i.test(two[1]) ? [two[1], two[2]] : null);
+      x.chosenAny = opts ? opts[0] : '';
+      if (opts && human) Promise.resolve(pickOption(`${nm}: choose ${what}`, opts.map(esc))).then(i => set(opts[i == null ? 0 : i]));
+      else if (opts) log(`${nm}: ${pl.name} chooses ${opts[0]}`, 't');
+      else if (human) Promise.resolve(askText(`${nm}: choose ${what}`, '')).then(v => { v = String(v || '').trim(); if (v) set(v); else log(`${nm}: ${pl.name} still has to choose ${what}`, 't'); });
+      else log(`${nm}: ${pl.name} has to choose ${what}`, 't');
+    }
   }
 }
 function gainedLife(p, amount) {
@@ -4179,24 +4444,25 @@ function staticReaders() {
   // Code that reads what a spell or ability DOES, what an ability costs, or only names keywords is not code that applies
   // a lasting ability, so the patterns written there don't count.
   const skip = [];
-  for (const fn of ['parseSentence', 'effectProgram', 'runProgram', 'resolveAbility', 'abilitiesOf', 'parseAbilityCost', 'extraCostParse', 'costThing', 'abOnlyWhy', 'countPhrase', 'countClause', 'amountOf', 'spellText', 'manaAbilities', 'parseAdd', 'unreadLines', 'unreadNote', 'staticRead', 'staticReaders', 'trigWatched', 'isTrigLine', 'trigEffectOf', 'doSearch', 'searchFilter', 'digFilter']) {
+  for (const fn of ['parseSentence', 'effectProgram', 'runProgram', 'resolveAbility', 'abilitiesOf', 'parseAbilityCost', 'extraCostParse', 'costThing', 'abOnlyWhy', 'countPhrase', 'countClause', 'amountOf', 'spellText', 'manaAbilities', 'parseAdd', 'unreadLines', 'unreadNote', 'staticRead', 'staticReaders', 'trigWatched', 'isTrigLine', 'trigEffectOf', 'doSearch', 'searchFilter', 'digFilter', 'grantClause', 'groupSpec', 'cardGrants', 'bonusesNow', 'grantOn', 'inGroupX', 'givenTo', 'cardNow', 'cardFilter', 'lookRewrite', 'parseSpec', 'castQual', 'trigLines', 'entersTapped', 'entersWithCounters', 'starAmount', 'fire', 'castTriggers', 'stepTriggers', 'hostUpkeep', 'leftTriggers', 'condCheck', 'fitsPhrase', 'spellMatches', ...[...src.matchAll(/\n(?:async )?function (watch\w*)\(/g)].map(m => m[1])]) {
     const i = src.search(new RegExp('\\n(?:async )?function ' + fn + '\\(')); if (i < 0) continue;
     const j = src.indexOf('\n}\n', i); skip.push([i, j < 0 ? src.length : j]);
   }
-  for (const m of src.matchAll(/\nconst (?:COST_KW|KW_OWN|KW_NO_GAME|isKwLine|kwKnown|RULE_KW|TRIG|CAST_RE) = [^\n]*(?:\n  [^\n]*)*/g)) skip.push([m.index, m.index + m[0].length]);
+  for (const m of src.matchAll(/\nconst (?:COST_KW|KW_OWN|KW_NO_GAME|isKwLine|kwKnown|RULE_KW|TRIG|CAST_RE|GRANT_STATE|GRANT_CTR|GRANT_IS|GROUP_ADJ|KW_EXPAND|grantCondKnown|isSpec) = [^\n]*(?:\n  [^\n]*)*/g)) skip.push([m.index, m.index + m[0].length]);
   const skipped = i => skip.some(([a, b]) => i >= a && i <= b);
-  const take = body => {
+  const take = (body, flags) => {
     if (body.length < 14 || body.length > 1200) return;
     if (body.replace(/\\[a-zA-Z]/g, ' ').replace(/[^a-zA-Z' ]+/g, ' ').split(/\s+/).filter(w => w.length >= 4).length < 2) return;      // it has to spell out words of rules text
-    let re; try { re = new RegExp(body, 'i'); } catch (e) { return; }
+    // the pattern keeps its own letter case: one written for "Zombies you control" must not be credited with "artifact creatures you control"
+    let re; try { re = new RegExp(body, /i/.test(flags || '') ? 'i' : ''); } catch (e) { return; }
     if (re.test('') || re.test('xyzzy plugh') || re.test('<div class="row">')) return;
     out.push({ re, anchored: /^\^|\(\?:\^\|\\n\)/.test(body) });
   };
-  for (const m of src.matchAll(/\/((?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^\/\\\n\[*])(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^\/\\\n\[])*)\/[gimsuy]{0,4}/g)) if (!skipped(m.index)) take(m[1]);
+  for (const m of src.matchAll(/\/((?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^\/\\\n\[*])(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^\/\\\n\[])*)\/([gimsuy]{0,4})/g)) if (!skipped(m.index) && src.slice(Math.max(0, m.index - 10), m.index) !== '/*detect*/') take(m[1], m[2]);
   // patterns built from pieces: new RegExp(`…${NW}…`)
-  for (const m of src.matchAll(/new RegExp\(`((?:\\.|[^`\\])*)`/g)) {
+  for (const m of src.matchAll(/new RegExp\(`((?:\\.|[^`\\])*)`(?:, '([a-z]*)')?/g)) {
     let ok = true; const body = m[1].replace(/\$\{(\w+)\}/g, (t, n) => { if (KNOWN[n] == null) ok = false; return KNOWN[n]; }).replace(/\\\\/g, '\\');
-    if (ok && !/\$\{/.test(body) && !skipped(m.index)) take(body);
+    if (ok && !/\$\{/.test(body) && !skipped(m.index)) take(body, m[2] || '');
   }
   return STATIC_READERS = out;
 }
@@ -4205,7 +4471,10 @@ function staticRead(line, card) {
   const name = card.name.split(' // ')[0], vs = [line, line.replace(/~/g, name), line.replace(/~/g, 'this creature')];
   if (KW_NO_GAME.test(line)) return true;
   if (/^(?:~|this creature) can't be blocked\.$/i.test(line)) return true;                         // printedKeywords
-  for (const r of staticReaders()) for (const v of vs) { const m = v.match(r.re); if (m && (r.anchored || m[0].length >= v.length * 0.5)) return true; }
+  // entersTapped and entersWithCounters: they read the line or say "Check:" when the condition is beyond them
+  if (/^(?:if .+, )?(?:~|it|this [a-z]+) enters(?: the battlefield)? tapped\b/i.test(line) || /^as (?:~|this [a-z]+) enters(?: the battlefield)?, you may (?:pay \d+ life|reveal an? \w+(?: or \w+)? card from your hand)\. if you don't, (?:~|it|this [a-z]+) enters(?: the battlefield)? tapped\.?$/i.test(line)) return true;
+  if (/^(?:if (?:~|it|this [a-z]+) was kicked, )?(?:~|it|this [a-z]+) enters(?: the battlefield)?(?: tapped(?: and)?)? with .+ counters? on (?:it|him|her|them)\b/i.test(line) && !/additional/i.test(line)) return true;
+  for (const r of staticReaders()) for (const v of vs) { const m = v.match(r.re) || (r.re.flags.includes('i') ? null : v.toLowerCase().match(r.re)); if (m && (r.anchored || m[0].length >= v.length * 0.6)) return true; }
   return false;
 }
 // What of this card the game leaves to the players: [{ kind: 'keyword' | 'static', text }]
@@ -4216,9 +4485,9 @@ function unreadLines(card, lines) {
       if (isKwLine(l)) { for (const part of l.split(/[,;]\s*/)) if (!kwKnown(part)) out.push({ kind: 'keyword', text: part.trim() }); continue; }
       if (spell || isTrigLine(l) || /^•/.test(l)) continue;                                           // said when it resolves or when it should trigger
       if (/^[^:.]+: .+$/.test(l) && (/\{|^(sacrifice|pay|discard|remove|exile|tap|return|put|reveal)\b/i.test(l.split(':')[0]) || /^[+−–-]?(\d+|X)$/.test(l.split(':')[0]))) continue;      // an ability to use
-      if (/^(?:other |each other )?(?:[a-z]+ )?creatures you control (?:get|have)\b/i.test(l) && g.team.length) continue;
-      if (/^(?:equipped|enchanted) creature (?:gets|has|loses)\b/i.test(l) && g.host.length && !/\b(?:can't|doesn't|must|attacks)\b/i.test(l)) continue;
-      if ((g.self || []).length && /^(?:~|this creature) (?:gets|has) .* as long as /i.test(l)) continue;
+      const gs = g.status.get(l);
+      if (gs === 'ok') continue;
+      if (gs === 'part') { out.push({ kind: 'static', text: l, part: true }); continue; }
       if (!staticRead(l, card)) out.push({ kind: 'static', text: l });
     }
     return out;
@@ -4227,7 +4496,8 @@ function unreadLines(card, lines) {
 function unreadNote(card, p, lines) {
   if (!G.rules) return;
   const un = unreadLines(card, lines); if (!un.length) return;
-  const kw = un.filter(u => u.kind === 'keyword').map(u => u.text), st = un.filter(u => u.kind === 'static').map(u => oneLine(nameIt(u.text, card), 170));
+  const kw = un.filter(u => u.kind === 'keyword').map(u => u.text), st = un.filter(u => u.kind === 'static' && !u.part).map(u => oneLine(nameIt(u.text, card), 170));
+  for (const u of un) if (u.part) log(`Only partly done by the game — ${card.name} (${G.players[p].name}): ${oneLine(nameIt(u.text, card), 170)} · the power, toughness and keywords it gives are applied; see to the rest yourselves`, 't');
   if (kw.length) log(`Not done by the game — ${card.name} (${G.players[p].name}): ${kw.join(', ')} · the game has no rules for ${kw.length > 1 ? 'these keywords' : 'this keyword'}, so apply ${kw.length > 1 ? 'them' : 'it'} yourselves`, 't');
   for (const t of st) log(`Not done by the game — ${card.name} (${G.players[p].name}): ${t} · apply it yourselves`, 't');
 }
@@ -4451,7 +4721,7 @@ function leaveBattlefield(x, stays) {
   delete x.atk; delete x.atkP; delete x.atkTapped; delete x.atkPend; delete x.blk;
   if (stays) { x.sick = true; return; }
   x.lkCtr = G.rules ? { ...x.counters } : undefined;       // what it looked like as it left: "a creature with a +1/+1 counter on it dies"
-  for (const k of ['atk1', 'dmg', 'dt', 'bonP', 'bonT', 'kwP', 'kwT', 'att', 'sick', 'orphan', 'legOK', 'kwW', 'loyT', 'chosen', 'chosenCol', 'chosenMode', 'onceT', 'protT', 'crewT', 'mt', 'attackedT', 'omHit', 'omEnt', 'omDis', 'lossT']) delete x[k];
+  for (const k of ['atk1', 'dmg', 'dt', 'bonP', 'bonT', 'kwP', 'kwT', 'att', 'sick', 'orphan', 'legOK', 'kwW', 'loyT', 'chosen', 'chosenCol', 'chosenMode', 'onceT', 'protT', 'crewT', 'mt', 'attackedT', 'omHit', 'omEnt', 'omDis', 'lossT', 'wasKicked', 'wasX', 'regen', 'renowned', 'chosenAny', 'chosenP', 'starNote']) delete x[k];
   if (x.noCr) { x.wasNoCr = true; delete x.noCr; }
   for (const pl of G.players) for (const y of pl.z.battlefield) {
     if (y.att === x.uid) { delete y.att; y.wasAtt = x.uid; if (/\bAura\b/.test(y.card.type || '') && !/\bbestow\b/i.test(y.card.text || '')) y.orphan = true; }   // rule 704.5m, applied by checkState
@@ -4559,7 +4829,8 @@ function checkState() {
         const type = x.card.type || '';
         if (isCreature(x)) {
           const tough = pt(x, p)[1];
-          if (tough <= 0) dead.push([x, 'has 0 toughness']);
+          if (tough <= 0 && starUnknown(x, p)) { if (!x.starNote) { x.starNote = true; log(`Check — ${x.card.name}: its toughness is set by its own text in a way the game can't work out, so it is not put into the graveyard for having 0 · set it yourselves (right-click → lasting bonus)`, 't'); } }
+          else if (tough <= 0) dead.push([x, 'has 0 toughness']);
           else if (((x.dmg || 0) >= tough || x.dt) && !kws(x, p).has('indestructible')) dead.push([x, x.dt && (x.dmg || 0) < tough ? 'is destroyed (deathtouch)' : 'is destroyed (lethal damage)']);
         } else if (/\bPlaneswalker\b/.test(type) && x.counters.loyalty === 0) dead.push([x, 'has no loyalty left']);
       }));
@@ -4860,7 +5131,7 @@ document.addEventListener('contextmenu', e => {
       items.push(['-']);
       if (isCreature(x)) items.push(['⚔ Combat damage to a player…', 'cdmg']);
       if (isCreature(x) && hasMyriad(x, p)) items.push(['⚔ Attack with myriad…', 'myriad']);
-      if (hasText(x, /each (other )?opponent|each player|target player|any target/i)) items.push(['Damage / drain players…', 'pe']);
+      if (hasText(x, /*detect*//each (other )?opponent|each player|target player|any target/i)) items.push(['Damage / drain players…', 'pe']);
     }
     G.players.forEach((pl, j) => { if (j !== p) items.push([`Give control to ${pl.name}`, 'give:' + j]); });
     items.push(['-']);
@@ -5277,7 +5548,7 @@ async function chooseTargets(prog, p, src, name, pol) {
 const wardTax = (tg, p) => (tg || []).reduce((s, t) => {
   if (!t || t.k !== 'perm' || t.p === p) return s;
   const f = findInst(t.uid); if (!f || f.x.faceDown || !kws(f.x, f.p).has('ward')) return s;
-  return s + (+((f.x.card.text || '').match(/ward \{(\d+)\}/i) || [])[1] || 0);
+  return s + (+((lostAll(f.x) ? '' : textOf(f.x.card)).match(/(?:^|\n)ward \{(\d+)\}/i) || [])[1] || 0) + bonuses(f.x, f.p).ward;
 }, 0);
 
 /* ---------- Reading an effect into steps ---------- */
@@ -6585,7 +6856,7 @@ async function resolveAbility(f) {
       if (tg && tg.length) targetsChosen(q, tg, false);
       if (tg === null) { log(`${name} (${owner}): no target was chosen${prog.T.every(sp => !candidates(sp, q, src || f.x).length) ? ' because there is no legal one' : ''}, so it does nothing`, 't'); skip = true; }
     } else if (prog.T.length && tg.some(Boolean) && prog.T.every((sp, i) => !tg[i] || !tgAlive(tg[i], sp, q, src || f.x))) { log(`${name}: its targets are gone, so it does nothing (rule 608.2b)`, 't'); skip = true; }
-    if (!skip) await runProgram(prog, { p: q, src, srcUid: a.src, name, x: a.x || 0, tg, it: a.ctx ? a.ctx.ent : null, hitP: a.ctx ? a.ctx.hitP : null });
+    if (!skip) await runProgram(prog, { p: q, src, srcUid: a.src, name, x: a.x || (a.kind === 'trig' && src && src.wasX) || 0, kicked: !!(src && src.wasKicked), tg, it: a.ctx ? a.ctx.ent : null, hitP: a.ctx ? a.ctx.hitP : null });
   }
   removeFromStack(f.x.uid);
 }
@@ -6619,9 +6890,10 @@ async function resolveTop(counter) {
       const host = /\bAura\b/.test(type) && x.tg ? x.tg[0] : null;
       if (host && !tgAlive(host, parseSpec((faceText(c, false).match(/(?:^|\n)Enchant ([^\n(]+)/i) || [])[1] || 'permanent'), f.p, x)) { log(`${c.name}: what it would enchant is gone, so it goes to the graveyard (rule 608.3b)`, 't'); finish(x.cmdr ? 'command' : 'graveyard'); }
       else {
-        log(`${c.name} resolves`, 't'); clean();
+        log(`${c.name} resolves`, 't');
+        const ent = { cast: true, xv: x.xv, kicked: !!x.kicked, from: x.castFrom }; clean();
         const evoked = !!x.evoked; delete x.evoked;
-        moveInst(uid, f.p, 'battlefield');
+        x.ent = ent; if (ent.kicked) x.wasKicked = true; if (ent.xv) x.wasX = ent.xv; moveInst(uid, f.p, 'battlefield'); delete x.ent; delete x.castFrom;
         if (evoked && G.rules) { const cur = findInst(uid); if (cur && cur.zone === 'battlefield') pushAbility(cur.x, cur.p, 'Sacrifice ~.', { kind: 'trig', ctx: {} }); }      // rule 702.74a
         if (host && host.k === 'perm') { x.att = host.uid; delete x.orphan; log(`${c.name} is attached to ${tgName(host)}`); }
       }
@@ -6764,7 +7036,7 @@ async function playCard(f0, opt = {}) {
     prog = effectProgram(altSel && altSel.kind === 'overload' ? says.replace(/\btarget\b/gi, 'each') : says);      // rule 702.96a
   } else if (/\bAura\b/.test(type)) {
     const m = faceText(c, false).match(/(?:^|\n)Enchant ([^\n(]+)/i);
-    if (m) { prog = { T: [{ ...parseSpec(m[1].trim()), opt: false }], steps: [], manual: [] }; pol = /gets? -\d|can't attack|can't block|doesn't untap|loses? all|loses? flying|is goaded/i.test(c.text || '') ? -1 : 1; }
+    if (m) { prog = { T: [{ ...parseSpec(m[1].trim()), opt: false }], steps: [], manual: [] }; pol = /*detect*//gets? -\d|can't attack|can't block|doesn't untap|loses? all|loses? flying|is goaded/i.test(c.text || '') ? -1 : 1; }
   }
   const cost = parseCost(opt.alt != null ? opt.alt : altSel ? altSel.mana : c.mana);
   let note = (opt.alt != null ? opt.alt : altSel ? altSel.mana : c.mana) || 'no mana cost', xv = 0, kicked = false;
@@ -6867,6 +7139,7 @@ async function playCard(f0, opt = {}) {
   if (ad.discard) await chooseDiscard(caster, ad.discard, false, `${c.name} (additional cost)`);
   if (ad.life) { pl.life -= ad.life; log(`${pl.name} pays ${ad.life} life (additional cost of ${c.name}; life → ${pl.life})`, 't'); }
   onStackPush(caster);
+  { const cf = findInst(uid); if (cf) cf.x.castFrom = fromZone; }
   if (pl.bot || (G.online && NET && NET.me !== caster)) toast(`${pl.name} casts ${c.name}${tgNote} · paid ${note} with ${paid}`, 3200);
   if (G.rules) {
     if (fromZone === 'exile') watchExilePlay(caster);
@@ -7114,7 +7387,7 @@ function ctxExtra(items, f) {
   const { x, zone, p } = f, c = x.card;
   if (x.faceDown || !canControl(p)) return;
   const add = [], type = (c.type || '').split(' // ')[0];
-  abilitiesOf(c).forEach((ab, i) => { if (ab.zone === zone) add.push([`⚡ ${nameIt(ab.label, c)}`, 'x:ab:' + i]); });
+  abilitiesOf(zone === 'battlefield' ? cardNow(x) : c).forEach((ab, i) => { if (ab.zone === zone) add.push([`⚡ ${nameIt(ab.label, c)}`, 'x:ab:' + i]); });
   if ((zone === 'hand' || zone === 'command') && !/\bLand\b/.test(type)) add.push(['Cast for a different cost…', 'x:alt']);
   if (zone === 'graveyard' && flashbackCost(c)) add.push([`Cast with flashback ${flashbackCost(c)}`, 'x:fb']);
   if (zone === 'graveyard' && /\bLand\b/.test(type) && G.rules && gyLands(p)) add.push(['▶ Play this land from your graveyard', 'x:play']);
@@ -7125,7 +7398,7 @@ function ctxExtra(items, f) {
 }
 async function ctxExtraAct(a, f) {
   const c = f.x.card;
-  if (a.startsWith('x:ab:')) return activate(f, abilitiesOf(c)[+a.slice(5)]);
+  if (a.startsWith('x:ab:')) return activate(f, abilitiesOf(f.zone === 'battlefield' ? cardNow(f.x) : c)[+a.slice(5)]);
   if (a === 'x:fb') return playCard(f, { alt: flashbackCost(c), fb: true });
   if (a === 'x:play') return playCard(f);
   if (a.startsWith('x:tr:')) { const l = linesOf(f.x)[+a.slice(5)]; if (l) { log(`${G.players[f.p].name} says ${c.name} triggers`, 't'); await runTrigger(f.x, f.p, trigEffectOf(l)); } return; }
@@ -7173,7 +7446,7 @@ function nextPhase() {
     if (!at.length) { log('No attackers'); G.phase = 'main2'; stepTriggers('main2Mine', 'main2Any'); }
     else {
       G.phase = 'block'; delete G.blkDone; delete G.blkGo;
-      const trig = at.filter(a => !(fire(a.x, a.p, 'attack') + watchAttack(a.x, a.p)) && /\bwhenever [^.\n]{0,80}\battacks?\b/i.test(a.x.card.text || '')).map(a => a.x.card.name);
+      const trig = at.filter(a => !(fire(a.x, a.p, 'attack') + watchAttack(a.x, a.p)) && /*detect*//\bwhenever [^.\n]{0,80}\battacks?\b/i.test(a.x.card.text || '')).map(a => a.x.card.name);
       watchAttackDecl(at);
       if (trig.length) log(`Trigger check (attack): ${[...new Set(trig)].join(', ')}`, 't');
       if (at.length === 1) {                                 // Exalted (rule 702.83): a creature attacking alone gets +1/+1 for each instance
@@ -7181,7 +7454,7 @@ function nextPhase() {
         if (ex) { a.x.bonT = [(a.x.bonT ? a.x.bonT[0] : 0) + ex, (a.x.bonT ? a.x.bonT[1] : 0) + ex]; log(`Exalted: ${a.x.card.name} attacks alone and gets +${ex}/+${ex} until end of turn`, 't'); }
       }
       for (const a of at) {
-        const m = (a.x.card.text || '').replace(/\([^)]*\)/g, '').match(/[^.\n]*\bcan't be blocked (?:except|by|unless|as long)[^.\n]*\./i);
+        const m = (a.x.card.text || '').replace(/\([^)]*\)/g, '').match(/*detect*//[^.\n]*\bcan't be blocked (?:except|by|unless|as long)[^.\n]*\./i);
         if (m && !a.x.faceDown) log(`Check (blocking): ${a.x.card.name}: ${oneLine(m[0].trim())}`, 't');
       }
       log('Combat: declare blockers', 't');
@@ -8141,10 +8414,10 @@ function abUsable(x, p, ab) {
 }
 function usableNow(x, p) {
   if (x.faceDown) return false;
-  return abilitiesOf(x.card).some(ab => abUsable(x, p, ab));
+  return abilitiesOf(cardNow(x)).some(ab => abUsable(x, p, ab));
 }
 // Which of a permanent's abilities a click would offer, in printed order
-const usableAbilities = (x, p) => x.faceDown ? [] : abilitiesOf(x.card).filter(ab => abUsable(x, p, ab));
+const usableAbilities = (x, p) => x.faceDown ? [] : abilitiesOf(cardNow(x)).filter(ab => abUsable(x, p, ab));
 /* Using an ability the way Arena does: click the permanent. One ability that can be used goes off at
    once; with more than one, it asks which. (Before this, a click said "right-click it" and the
    abilities were only in the right-click menu, which is still there and still lists every one of

@@ -105,8 +105,10 @@ window.addEventListener('load', () => setTimeout(async () => {
     ok('…and it grows with a second enchantment', pt(knight, 0).join('/') === '4/4', pt(knight, 0).join('/'));
     const rage = put(mk('Auramancer Blade', 'Artifact — Equipment', '{2}', 'Equipped creature gets +2/+0 for each Aura and Equipment attached to it.\nEquip {2}'), 0, { att: knight.uid });
     ok('"+2/+0 for each Aura and Equipment attached to it" (two things attached)', pt(knight, 0).join('/') === '8/4', pt(knight, 0).join('/'));
-    put(mk('Mystery', 'Enchantment — Aura', '{W}', 'Enchant creature\nEnchanted creature gets +1/+1 for each card in your hand.'), 0, { att: knight.uid });
+    put(mk('Mystery', 'Enchantment — Aura', '{W}', 'Enchant creature\nEnchanted creature gets +1/+1 for each song the bards sing of it.'), 0, { att: knight.uid });
     ok('a count the game can\'t do adds nothing rather than something wrong', pt(knight, 0)[1] === 5, pt(knight, 0).join('/'));
+    put(mk('Handful', 'Enchantment — Aura', '{W}', 'Enchant creature\nEnchanted creature gets +1/+1 for each card in your hand.'), 0, { att: knight.uid });
+    ok('"+1/+1 for each card in your hand" is counted', pt(knight, 0)[1] === 6 + G.players[0].z.hand.length, pt(knight, 0).join('/') + ' hand ' + G.players[0].z.hand.length);
     const cub = put(mk('Cub', 'Creature — Cat', '{W}', '', '1/1'), 0, { counters: { lifelink: 1, flying: 1 } });
     ok('a lifelink counter gives lifelink (and a flying counter flying)', kws(cub, 0).has('lifelink') && kws(cub, 0).has('flying'));
     const lc = G.players[0].life; await attack(cub, 1);
