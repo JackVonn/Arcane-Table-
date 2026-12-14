@@ -6849,22 +6849,41 @@ function avOf(pl) {
   return p && !pl.bot && !G.online && p.name === pl.name ? p.av : pl.bot ? '✨' : '';
 }
 const AVATARS = ['🧙', '🐉', '🐱', '🦊', '🐺', '🦁', '🐸', '🦉', '🧝', '🧛', '🤖', '👑', '🔥', '❄️', '🌿', '💀', '⚔️', '🛡️', '🌙', '⭐', '🐍', '🦄', '🐻', '🎲'];
+/* Two tabs of one browser share everything saved, so both would be the same profile and a room would
+   seat them as one player. A tab opened with ?player=2 in the address keeps its own choice of profile
+   (and its own signed-out identity), so two tabs can be two people with the same decks to hand.
+   It is for trying an online game on one computer; players on their own devices never need it. */
+const TAB_AS = (() => { try { return (new URLSearchParams(location.search).get('player') || '').replace(/\W/g, '').slice(0, 8); } catch { return ''; } })();
+const CUR_KEY = 'at-cur-' + TAB_AS;
 let PROF = { list: [], cur: null };
+const PROF_SEEN = new Set();             // profiles this tab has had in front of it, so it can tell "deleted here" from "made in another tab"
 function profLoad() {
   try { const j = JSON.parse(localStorage.getItem('at-profiles') || 'null'); if (j && Array.isArray(j.list)) PROF = { list: j.list, cur: j.cur || null }; } catch { }
+  if (TAB_AS) { try { PROF.cur = sessionStorage.getItem(CUR_KEY) || null; } catch { PROF.cur = null; } }
   if (!PROF.list.some(p => p.id === PROF.cur)) PROF.cur = null;
+  PROF.list.forEach(p => PROF_SEEN.add(p.id));
 }
-function profSave() { try { localStorage.setItem('at-profiles', JSON.stringify(PROF)); } catch { } }
+function profSave() {
+  try {
+    let stored = null; try { stored = JSON.parse(localStorage.getItem('at-profiles') || 'null'); } catch { }
+    // a profile made in another tab since this one loaded is kept, not overwritten by this tab's older list
+    if (stored && Array.isArray(stored.list)) for (const q of stored.list) if (q && !PROF_SEEN.has(q.id) && !PROF.list.some(p => p.id === q.id)) PROF.list.push(q);
+    PROF.list.forEach(p => PROF_SEEN.add(p.id));
+    if (TAB_AS) { sessionStorage.setItem(CUR_KEY, PROF.cur || ''); localStorage.setItem('at-profiles', JSON.stringify({ list: PROF.list, cur: stored ? stored.cur || null : null })); }
+    else localStorage.setItem('at-profiles', JSON.stringify(PROF));
+  } catch { }
+}
 const me = () => PROF.list.find(p => p.id === PROF.cur) || null;
 const pinHash = (pin, salt) => strHash(salt + '|' + pin) + strHash(pin + '#' + salt + '#' + pin.length);
 // The id rooms know this browser by: the signed-in profile's, or (signed out) an id for the browser itself
 function deviceId() {
-  try { let c = localStorage.getItem('at-cid'); if (!c) { c = uidGen() + uidGen(); localStorage.setItem('at-cid', c); } return c; }
+  try { const k = 'at-cid' + (TAB_AS ? '-' + TAB_AS : ''); let c = localStorage.getItem(k); if (!c) { c = uidGen() + uidGen(); localStorage.setItem(k, c); } return c; }
   catch { return (window.__cid = window.__cid || uidGen() + uidGen()); }
 }
 function clientId() { const p = me(); return p ? p.cid : deviceId(); }
-function myName() { const p = me(); if (p) return p.name; try { return localStorage.getItem('at-name') || 'Player'; } catch { return 'Player'; } }
-function rememberName(n) { if (!me()) try { localStorage.setItem('at-name', n); } catch { } }
+const NAME_KEY = 'at-name' + (TAB_AS ? '-' + TAB_AS : '');
+function myName() { const p = me(); if (p) return p.name; try { return localStorage.getItem(NAME_KEY) || (TAB_AS ? 'Player ' + TAB_AS : 'Player'); } catch { return 'Player'; } }
+function rememberName(n) { if (!me()) try { localStorage.setItem(NAME_KEY, n); } catch { } }
 function profStats(p) { const s = p.stats || {}; return `${s.wins || 0} win${s.wins === 1 ? '' : 's'} in ${s.games || 0} game${s.games === 1 ? '' : 's'}`; }
 function renderProfChip() {
   const p = me(), el = $('#profChip');
