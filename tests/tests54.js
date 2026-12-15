@@ -174,8 +174,9 @@ window.addEventListener('load', () => setTimeout(async () => {
     Cards.add([reenact, ricochet]);
     start(); give(bear, 1, 'graveyard'); x = await cast(reenact, 0);
     ok('"Exile target card… Copy it": the spell does not copy itself; that part is left to the players', !stackItems().length && where(x) === 'graveyard' && said(/do this part by hand: Copy it/i) && effectProgram(reenact.text).manual.length > 0, `${stackItems().length} ${where(x)} ${G.log.slice(-6).map(e => e.msg).join(' // ')} :: ${JSON.stringify(effectProgram(reenact.text).manual)}`);
-    start(); want = [{ p: 1 }]; x = await hold(bolt, 0); await hold(ricochet, 0); await settle();
-    ok('"Then copy that spell" after a part the game cannot do: also left to the players', !stackItems().length && P(1).life === 37, `${stackItems().length} ${P(1).life}`);
+    // Wild Ricochet: the targets are left as they are here, and the spell is copied; both hit the same player
+    start(); want = [{ p: 1 }]; x = await hold(bolt, 0); yes = false; await hold(ricochet, 0); await settle(); yes = true;
+    ok('"Then copy that spell" after "choose new targets for target spell": that spell is copied', !stackItems().length && P(1).life === 34 && !said(/do this part by hand/i) && effectProgram(ricochet.text).manual.length === 0, `${stackItems().length} ${P(1).life} ${G.log.slice(-6).map(e => e.msg).join(' // ')}`);
 
     // ---------- coins ----------
     const rnd = Math.random;

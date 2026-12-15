@@ -123,16 +123,18 @@ window.addEventListener('load', () => setTimeout(() => {
     const norm = s => String(s).toLowerCase().replace(/\{[^}]+\}/g, '{m}').replace(/\b\d+\b/g, 'N').replace(/\b(two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|twenty)\b/g, 'N').replace(/[+-]N\/[+-]N/g, '±N/±N').replace(/(\{m\})+/g, '{m}').slice(0, 120);
     const cards = real.filter(c => !/\bBasic\b/.test(c.type || '') || (c.text || '').length > 30);
 
-    if (Q === 'decks' || /^has-/.test(Q) || /^deck-[urgbw]$/.test(Q)) {
+    // pop-1-500 : every card ranked 1 to 500 that has something unread, most played first
+    if (Q === 'decks' || /^has-/.test(Q) || /^deck-[urgbw]$/.test(Q) || /^pop-\d+-\d+$/.test(Q)) {
       const want = /^has-/.test(Q) ? Q.slice(4).replace(/_/g, ' ').toLowerCase() : null, dk = /^deck-/.test(Q) ? Q.slice(5) : '';
+      const pop = Q.match(/^pop-(\d+)-(\d+)$/);
       let n = 0, shown = 0;
-      for (const c of cards) {
-        if (!want && !inDeck.has(c.name)) continue;
+      for (const c of pop ? cards.filter(c => c.rank >= +pop[1] && c.rank <= +pop[2]).sort((a, b) => a.rank - b.rank) : cards) {
+        if (!want && !pop && !inDeck.has(c.name)) continue;
         if (dk && !inDeck.get(c.name).includes(dk)) continue;
         const rows = auditCard(c).filter(r => BAD(r.tag));
         if (want && !rows.some(r => (r.line + ' ' + r.why).toLowerCase().includes(want))) continue;
         n++; if (!rows.length) continue;
-        if (++shown > 400) break;
+        if (++shown > (pop ? 4000 : 400)) break;
         out.push(`${c.name} [${inDeck.get(c.name) || (c.rank || '')}] ${(c.type || '').split(' // ')[0]} ${c.mana || ''} ${c.pt || ''}`, ...rows.map(r => `  ${r.tag} ${r.line}${r.why && r.why !== r.line ? '   <= ' + r.why : ''}`));
       }
       out.unshift(`cards looked at: ${n}, with something unread: ${shown}`);
