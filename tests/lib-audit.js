@@ -27,9 +27,16 @@ window.addEventListener('load', () => setTimeout(() => {
       if (re.test('') || re.test('xyzzy plugh') || re.test('<div class="row">')) continue;
       READERS.push({ re, anchored: /^\^|\(\?:\^\|\\n\)/.test(body), body });
     }
+    // The game takes the full stop off a sentence before it reads it, and reads a line sentence by sentence: so does this.
     const readBy = (line, name) => {
-      const variants = [line, line.replace(/~/g, name), line.replace(/~/g, 'this creature')];
-      for (const r of READERS) for (const v of variants) { const m = v.match(r.re); if (m && (r.anchored || m[0].length >= v.length * 0.5)) return r.body; }
+      const tryV = l => {
+        const variants = [l, l + '.', l.replace(/~/g, name), l.replace(/~/g, 'this creature')];
+        for (const r of READERS) for (const v of variants) { const m = v.match(r.re); if (m && (r.anchored || m[0].length >= v.length * 0.5)) return r.body; }
+        return '';
+      };
+      const base = line.replace(/\.$/, ''), whole = tryV(base); if (whole) return whole;
+      const sents = base.split(/\.\s+/);
+      if (sents.length > 1) { const rs = sents.map(tryV); if (rs.every(Boolean)) return rs[0]; }
       return '';
     };
     const KNOWN_KW = /^(flying|reach|first strike|double strike|trample|deathtouch|lifelink|vigilance|haste|menace|defender|indestructible|hexproof|shroud|flash|infect|wither|toxic \d+|shadow|horsemanship|skulk|ward \{\d+\}|protection from .+|prowess|myriad|fear|intimidate|(island|swamp|mountain|forest|plains)walk)$/i;
