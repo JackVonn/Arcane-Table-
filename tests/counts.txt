@@ -31,7 +31,7 @@ tests37.js 30
 tests38.js 59
 tests39.js 44
 tests4.js 7
-tests40.js 34
+tests40.js 35
 tests41.js 1
 tests42.js 33
 tests43.js 48

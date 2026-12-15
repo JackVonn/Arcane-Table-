@@ -148,7 +148,8 @@ window.addEventListener('load', () => setTimeout(async () => {
     G.active = 0; G.phase = 'main1'; render(); await wait(50);
     ok('back on my turn it is gold again', !nb2.disabled && getComputedStyle(nb2).backgroundColor !== greyBg && /Go to combat/.test(nb2.textContent));
     const sp = inst(mk('Zap', 'Instant'), 0); G.players[0].z.stack.push(sp); (G.stk = G.stk || []).push(sp.uid); render(); await wait(50);
-    ok('while something is on the stack it is grey and says who has priority or that it is resolving', nb2.disabled && /has priority|Resolving/.test(nb2.textContent), nb2.textContent);
+    const pr = prioSeat();
+    ok('while something is on the stack it passes priority if it is mine, else it is grey and says who has priority', pr >= 0 && canControl(pr) ? !nb2.disabled && nb2.dataset.act === 'pass' && /Pass priority/.test(nb2.textContent) : nb2.disabled && /has priority|Resolving/.test(nb2.textContent), `${pr} ${nb2.textContent}`);
     removeFromStack(sp.uid); render(); await wait(50);
 
     // --- one button on the table; the rest is in the game menu; tabs are put away during a match ---

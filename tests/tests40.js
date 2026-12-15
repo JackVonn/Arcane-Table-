@@ -89,10 +89,13 @@ window.addEventListener('load', () => setTimeout(async () => {
       const moved = await until(() => phase() === 'damage' || phase() === 'main2', 2000);
       ok(label, moved === shouldMoveOn, `ended at ${phase()}`);
     };
-    await combat(bear, [], 'the block step is skipped when the defender has nothing to block with', true);
-    await combat(bear, [[island, {}]], 'and when the defender has only a land', true);
-    await combat(bear, [[bear, { tapped: true }]], 'and when their only creature is tapped', true);
-    await combat(flyer, [[bear, {}]], 'and when a flyer attacks into ground creatures (no legal block)', true);
+    // every defending person says they are done blocking, even with nothing to block with
+    await combat(bear, [], 'the block step waits for the defender even when they have nothing to block with', false);
+    await combat(bear, [[island, {}]], 'and when the defender has only a land', false);
+    await combat(bear, [[bear, { tapped: true }]], 'and when their only creature is tapped', false);
+    await combat(flyer, [[bear, {}]], 'and when a flyer attacks into ground creatures (no legal block)', false);
+    blockDone(1); await until(() => phase() === 'damage' || phase() === 'main2', 2000);
+    ok('…once the defender is done blocking, it moves on by itself', phase() === 'damage' || phase() === 'main2', phase());
     await combat(bear, [[bear, {}]], 'but it waits when the defender really could block', false);
     await combat(flyer, [[flyer, {}]], 'and waits when the blocker can reach it', false);
     // against a bot there is nobody at this screen to ask: the bot driver does the blocking
