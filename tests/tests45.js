@@ -21,7 +21,7 @@ window.addEventListener('load', () => setTimeout(async () => {
     const bander = mk('Benalish Hero', 'Creature — Human Soldier', '{W}', 'Banding (Any creatures with banding, and up to one without, can attack in a band. Bands are blocked as a group.)', '1/1', 1);
     const flyer = mk('Serra Angel', 'Creature — Angel', '{3}{W}{W}', 'Flying, vigilance', '4/4', 5);
     const anthem = mk('Glorious Anthem', 'Enchantment', '{1}{W}{W}', 'Creatures you control get +1/+1.', '', 3);
-    const arbiter = mk('Blood Sun Moon', 'Artifact Creature — Construct', '{4}', 'Nonbasic lands are Mountains.\nAll lands are Islands in addition to their other types.', '1/5', 4);      // Silent Arbiter stood here until its rules were written
+    const arbiter = mk('Baloth Winnower', 'Artifact Creature — Construct', '{4}', "Combat damage can't be prevented.\nYour opponents can't block with creatures with even mana values.", '1/5', 4);      // Silent Arbiter, then Blood Moon, stood here until their rules were written
     const partner = mk('Test Partner', 'Legendary Creature — Human', '{1}', 'Partner (You can have two commanders if both have partner.)', '1/1', 1);
     const trick = mk('Sudden Shock', 'Instant', '', "Splice onto Arcane {1}{R} (As you cast an Arcane spell, you may reveal this card from your hand and pay its splice cost. If you do, add this card's effects to that spell.)\nSudden Shock deals 2 damage to any target.");
     // --- costs ---
@@ -79,7 +79,7 @@ window.addEventListener('load', () => setTimeout(async () => {
     await cast(anthem);
     ok('a lasting ability the game applies is not announced (Glorious Anthem)', !said(/Not done by the game — Glorious Anthem/) && unreadLines(anthem).length === 0, JSON.stringify(unreadLines(anthem)));
     await cast(arbiter);
-    ok('a lasting ability no code looks at is announced, once per line (land types)', G.log.filter(e => /Not done by the game — Blood Sun Moon/.test(e.msg)).length === 2 && said(/Nonbasic lands are Mountains\. · apply it yourselves/), G.log.filter(e => /Blood Sun Moon/.test(e.msg)).map(e => e.msg).join(' | '));
+    ok('a lasting ability no code looks at is announced, once per line', G.log.filter(e => /Not done by the game — Baloth Winnower/.test(e.msg)).length === 2 && said(/Combat damage can't be prevented\. · apply it yourselves/), G.log.filter(e => /Baloth Winnower/.test(e.msg)).map(e => e.msg).join(' | '));
     await cast(partner);
     ok('deck-building words are not announced (partner)', !said(/Not done by the game — Test Partner/));
     await cast(trick, 0, { p: 1 });

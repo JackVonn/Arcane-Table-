@@ -188,7 +188,7 @@ window.addEventListener('load', () => setTimeout(async () => {
     ok('Coat of Arms is reported: the game can\'t count what it counts', un(coat).length === 1, un(coat).join(' | '));
     ok('Glorious Anthem, Elesh Norn, Nim Lasher, Padeem\'s grant, Avacyn are not reported', !un(anthem).length && !un(norn).length && !un(lasher).length && !un(avacyn).length && !un(padeem).some(t => /hexproof/.test(t)), [un(anthem), un(norn), un(lasher), un(avacyn), un(padeem)].map(a => a.join('|')).join(' ## '));
     ok('Caduceus is reported as partly done (the quoted prevention is not applied)', un(caduceus).some(t => /^PART /.test(t) && /Prevent all damage/.test(t)), un(caduceus).join(' | '));
-    ok('Frogify is reported as partly done (colour and type are not changed)', un(frogify).some(t => /^PART /.test(t)), un(frogify).join(' | '));
+    ok('Frogify is not reported: its colour and type are changed too now', !un(frogify).length, un(frogify).join(' | '));
     ok('Pacifism is not reported', !un(paci).length, un(paci).join(' | '));
   } catch (e) { ok('threw', false, (e && (e.stack || e.message)) || String(e)); }
   const pre = document.createElement('pre'); pre.id = 'testout';

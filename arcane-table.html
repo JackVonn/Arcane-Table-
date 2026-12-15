@@ -2396,6 +2396,7 @@ function ciHTML(x, hidden = false, bp = -1) {
     if (x.suspected) badges += '<div class="atkb att" title="Suspected: it has menace and can\'t block">🔎 suspected</div>';
     if (x.detain) badges += `<div class="atkb att" title="Detained until ${G.players[x.detain.by] ? esc(G.players[x.detain.by].name) : 'that player'}'s next turn: it can't attack or block and its activated abilities can't be activated">⛓ detained</div>`;
     if (!x.faceDown && /\bClass\b/.test(String((x.base || x.card).type || '').split(' // ')[0])) badges += `<div class="atkb att" title="Class level: it has what is printed up to this level">Lv ${+x.level || 1}</div>`;
+    if (x.card.ovT && !x.faceDown) badges += `<div class="atkb att" title="What it is right now: ${esc(x.card.type)}${isCreature(x) && bp >= 0 ? ' ' + pt(x, bp).join('/') : ''}">◈ ${esc(String(x.card.type).replace(/^.* — /, '').slice(0, 22) || String(x.card.type).slice(0, 22))}</div>`;
     if (x.enc && x.enc.length) badges += `<div class="atkb att" title="Encoded on it (cipher): ${esc(x.enc.map(u => { const g = findInst(u); return g ? g.x.card.name : ''; }).filter(Boolean).join(', '))}. When it deals combat damage to a player, its controller may cast a copy for nothing.">✎ encoded</div>`;
     if (x.prep) badges += '<div class="atkb att" title="Prepared: its controller may cast a copy of the spell printed beside it (right-click). Doing so unprepares it.">✎ prepared</div>';
     if (x.counters.defense != null && isBattle(x)) { const pr = battleProt({ x, p: bp }); badges += `<div class="atkb att" title="A battle. ${pr >= 0 ? esc(G.players[pr].name) + ' protects it; anyone else may attack it' : ''}. When its last defense counter is gone it is defeated.">⛨ ${pr >= 0 ? esc(G.players[pr].name) : ''}</div>`; }
@@ -3577,6 +3578,8 @@ function grantClause(clause, qs = []) {
   if (/until end of turn|\binstead\b|\bthis turn\b/i.test(c)) return null;
   if (/\bunless\b/i.test(c) && !/can't (?:attack|block|be blocked)[^,]* unless /i.test(c)) return null;
   if ((m = c.match(/,? where x is (.+)$/i))) { g.xa = m[1].trim(); c = c.slice(0, m.index); }
+  let onlyNow = false;                                       // "…and it loses all other abilities, card types, and creature types" (Darksteel Mutation)
+  c = c.replace(/,? and (?:it )?loses all other (abilities, card types, and creature types|card types and abilities|abilities and card types|card types and creature types|card types|abilities)$/i, (t0, w) => { if (/abilities/i.test(w)) g.loseAll = true; if (/card types/i.test(w)) onlyNow = true; return ''; });
   for (const part0 of c.split(/(?:,? and |, )(?=(?:gets?|ha(?:s|ve)|loses?|is|are|can't|can|doesn't|don't|attacks?|blocks?|must|assigns?)\b)/i)) {
     const part = part0.trim();
     if ((m = part.match(/^gets? ([+-])(\d+|x)\/([+-])(\d+|x)(?: for each (.+))?$/i))) {
@@ -3587,6 +3590,11 @@ function grantClause(clause, qs = []) {
       continue;
     }
     if ((m = part.match(/^ha(?:s|ve) base power and toughness (\d+)\/(\d+)$/i))) { g.base = [+m[1], +m[2]]; continue; }
+    if (/^is goaded$/i.test(part)) { g.goad = true; continue; }
+    if ((m = part.match(/^(?:is|are) (.+)$/i))) {             // what it is now: types, colours, base power and toughness
+      const be = beClause(m[1], qs, /^are/i.test(part), onlyNow);
+      if (be) { if (be.d) (g.be = g.be || []).push(be.d); if (be.pt) g.base = be.pt; g.kw.push(...be.kw); g.abil.push(...be.abil); continue; }
+    }
     if ((m = part.match(/^(?:is|are) (?:an? )?[A-Za-z ,-]*?with base power and toughness (\d+)\/(\d+)$/i))) { g.base = [+m[1], +m[2]]; g.rest.push('its new colour and types'); continue; }
     if ((m = part.match(/^ha(?:s|ve) (.+)$/i))) {
       for (const w0 of m[1].split(/,\s*(?:and\s+)?(?!from\b)|\s+and\s+(?!from\b)/)) {
@@ -3605,7 +3613,7 @@ function grantClause(clause, qs = []) {
     g.rest.push(part);
   }
   if ((g.px[0] || g.px[1]) && !g.xa) return null;            // "+X/+X" with nothing saying what X is
-  return (g.pt[0] || g.pt[1] || g.px[0] || g.px[1] || g.kw.length || g.lose.length || g.abil.length || g.prot.length || g.loseAll || g.base) ? g : null;
+  return (g.pt[0] || g.pt[1] || g.px[0] || g.px[1] || g.kw.length || g.lose.length || g.abil.length || g.prot.length || g.loseAll || g.base || g.be || g.goad) ? g : null;
 }
 /* ---------- Who may attack, who may block ----------
    "This creature can't block." · "Creatures without flying can't attack." (Moat) · "Enchanted creature can't attack or
@@ -3763,7 +3771,8 @@ function cardGrants(card) {
           if (g) { g.group = PAIR_GROUP; team.push(g); status.set(line, g.rest.length || g.abil.some(a => isTrigLine(a) ? !trigWatched(a) : !/^[^:.]+: /.test(a)) ? 'part' : 'ok'); continue; }
         }
       }
-      const qs = [], l = line.replace(/"([^"]*)"/g, (t, q) => { qs.push(q.trim().replace(/,$/, '.')); return '§' + (qs.length - 1) + '§'; });
+      const qs = [], l = line.replace(/"([^"]*)"/g, (t, q) => { qs.push(q.trim().replace(/,$/, '.')); return '§' + (qs.length - 1) + '§'; })
+        .replace(/\b((?:is|are) [^.]*?)\. (?:it's|they're) still (?:an? )?(lands?|planeswalkers?|artifacts?|enchantments?)\b/i, "$1 that's still a $2");      // "…is a 2/2 Elemental creature. It's still a land."
       let got = 0, part = 0, n = 0;
       for (const sent0 of l.split(/(?<=\.)\s+/)) {
         const sent = sent0.trim().replace(/\.$/, ''); if (!sent) continue; n++;
@@ -3778,7 +3787,7 @@ function cardGrants(card) {
         if (!cond && (c2 = clause.match(/^(.+?) (?:for )?as long as (.+)$/i))) { clause = c2[1]; cond = c2[2]; }
         else if (!cond && (c2 = clause.match(/^(.+?) during (your turn|turns other than yours)$/i))) { clause = c2[1]; cond = /^your/i.test(c2[2]) ? "it's your turn" : "it's not your turn"; }
         if (/^(?:~|this (?:creature|permanent|artifact|land|vehicle|enchantment|equipment|aura|planeswalker))$/i.test(subj)) scope = 'self';
-        else if (/^(?:equipped|enchanted) (?:creature|permanent|land|artifact|planeswalker|enchantment)$/i.test(subj)) scope = 'host';
+        else if (/^(?:equipped|enchanted) (?:creature|permanent|land|artifact|planeswalker|enchantment|mountain|forest|island|swamp|plains|vehicle|equipment)$/i.test(subj)) scope = 'host';
         else if (/^it$/i.test(subj) && /\b(?:equipped|enchanted) (?:creature|permanent|land|artifact)\b/i.test(cond)) scope = 'host';
         else if (/^(?:you|your|each player|each opponent|players?|opponents?|target|that|those|it|they|he|she|spells?|cards?|its controller|the|an?|one|another|if|when|whenever)\b/i.test(subj)) continue;
         else { group = groupSpec(subj); if (!group) continue; scope = 'team'; }
@@ -3868,6 +3877,7 @@ function bonusesNow(x, p) {
     const was = selfBusy; bonDepth++; selfBusy = true;
     try { const pv = cda.p ? starAmount(cda.p, p, x) : null, tv = cda.t ? starAmount(cda.t, p, x) : null; out.star = [pv, tv == null ? null : tv + cda.plus, !!cda.unknown]; } finally { bonDepth--; selfBusy = was; }
   }
+  if (noAbNow(x)) out.loseAll = true;
   return out;
 }
 /* Abilities given in quotes ("Equipped creature has "Whenever this creature attacks, draw a card.""), and permanents
@@ -3881,7 +3891,7 @@ function givenTo(x) {
     const srcs = [];
     G.players.forEach((pl, q) => pl.z.battlefield.forEach(y => { if (y.faceDown) return; const gr = cardGrants(y.card); if (gr.team.some(g => g.abil.length || g.loseAll) || gr.host.some(g => g.abil.length || g.loseAll)) srcs.push([y, q, gr]); }));
     G.players.forEach((pl, p) => pl.z.battlefield.forEach(x => {
-      let lines = (x.abT && x.abT.length) || (x.abP && x.abP.length) ? [...(x.abT || []), ...(x.abP || [])] : null, lost = false;      // abT: until end of turn; abP: for as long as it stays      // abT: abilities it has until end of turn
+      let lines = (x.abT && x.abT.length) || (x.abP && x.abP.length) ? [...(x.abT || []), ...(x.abP || [])] : null, lost = noAbNow(x);      // abT: until end of turn; abP: for as long as it stays      // abT: abilities it has until end of turn
       for (const [y, q, gr] of srcs) {
         if (y.att === x.uid) for (const g of gr.host) if ((g.abil.length || g.loseAll) && (!g.cond || grantOn(g.cond, x, p, y, q))) { if (g.abil.length) (lines = lines || []).push(...g.abil); if (g.loseAll) lost = true; }
         for (const g of gr.team) if ((g.abil.length || g.loseAll) && inGroupX(g.group, x, p, y, q) && (!g.cond || grantOn(g.cond, x, p, y, q))) { if (g.abil.length) (lines = lines || []).push(...g.abil); if (g.loseAll) lost = true; }
@@ -5359,7 +5369,7 @@ function unreadLines(card, lines) {
   return memoize(card, 'unread' + strHash((lines || []).join('|')), () => {
     const out = [], type = (card.type || '').split(' // ')[0], spell = /\b(Instant|Sorcery)\b/.test(type), g = cardGrants(card); let g2 = null;
     for (const l of lines || trigLines(card)) {
-      if (isKwLine(l)) { for (const part of l.split(/[,;]\s*/)) if (!kwKnown(part)) out.push({ kind: 'keyword', text: part.trim() }); continue; }
+      if (isKwLine(l)) { for (const part of (/^enchant /i.test(l) ? [l] : l.split(/[,;]\s*/))) if (!kwKnown(part)) out.push({ kind: 'keyword', text: part.trim() }); continue; }      // "Enchant creature, land, or planeswalker" is one keyword
       if (spell || isTrigLine(l) || /^•/.test(l)) continue;                                           // said when it resolves or when it should trigger
       if (/^[^:.]+: .+$/.test(l) && (/\{|^(sacrifice|pay|discard|remove|exile|tap|return|put|reveal)\b/i.test(l.split(':')[0]) || /^[+−–-]?(\d+|X)$/.test(l.split(':')[0]))) continue;      // an ability to use
       let gs = g.status.get(l);
@@ -5852,13 +5862,66 @@ function cloneEnter(x, p) {
   const g = pick ? findInst(pick.uid) : null;
   if (!g || g.zone !== spec.what.zone) return false;
   const own = x.card;
-  x.cl = cloneCard(own, g.x.card, spec, (x.base || x.card).id);
+  x.cl = cloneCard(own, bandCardNow(g.x, 'copy'), spec, (x.base || x.card).id);
   x.clCtr = spec.mods.filter(m => m.k === 'ctr');
   if (spec.tapped) x.tapped = true;                           // "You may have this land enter tapped as a copy of any land on the battlefield." (Vesuva)
   log(`${own.name} enters as a copy of ${g.x.card.name}${spec.ok ? '' : ' — what it has "except" is left to the players'}`, 't');
   return true;
 }
-function bandSync(x) {
+/* What a permanent has been made into (rule 613, layers 4 and 5, in a small way). "This land becomes a 3/3 green
+   Elemental creature until end of turn. It's still a land." "Nonbasic lands are Mountains." "Enchanted creature loses
+   all abilities and is a green Elk creature with base power and toughness 3/3." Each such change is a small record:
+     only  — the card types it has now, replacing the ones it had      add — card types it has as well
+     sub   — subtypes it gains      subSet — 'all' | 'creature' | 'land': the subtypes of that kind it had are gone first
+             ('land' also takes its abilities and leaves it the mana ability of its new land type: rule 305.7)
+     sup   — supertypes it gains    pt — its base power/toughness      col / colAdd — its colours now / colours as well
+     every — every creature type
+   x.be holds the ones effects gave it ({ t: '' or the turn it ends, d: record }), x.ovS (a JSON list) the ones lasting
+   rules of other cards give it right now. The permanent shows a card built from its own with those applied; its own
+   card stays underneath in x.base, like the other face of a transformed card. */
+const OV_TYPES = ['Artifact', 'Battle', 'Creature', 'Enchantment', 'Land', 'Planeswalker', 'Kindred', 'Tribal'];
+const OV_LAND_SUBS = /^(?:Plains|Island|Swamp|Mountain|Forest|Desert|Gate|Lair|Locus|Mine|Power-Plant|Tower|Urza's|Cave|Sphere|Town|Planet)$/;
+const OV_OBJ_SUBS = /^(?:Equipment|Vehicle|Treasure|Food|Clue|Blood|Map|Powerstone|Fortification|Contraption|Junk|Gold|Incubator|Attraction|Spacecraft|Lander|Mutagen|Aura|Saga|Class|Case|Room|Role|Shrine|Curse|Cartouche|Background|Rune|Shard|Stone|Bobblehead)$/;
+const OV_COL = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G', colorless: '' };
+function overCard(c, key) {
+  return memoize(c, 'ov-' + key, () => {
+    try {
+      const list = JSON.parse(key); if (!Array.isArray(list) || !list.length) return c;
+      const [head, sub = ''] = String(c.type || '').split(' // ')[0].split(' — '), text0 = faceText(c, false), arr = v => Array.isArray(v) ? v.map(String) : [];
+      let sup = head.split(' ').filter(w => w && !OV_TYPES.includes(w)), types = head.split(' ').filter(w => OV_TYPES.includes(w)), subs = sub.split(' ').filter(Boolean);
+      let pt = c.pt, text = text0, col = null;
+      for (const d of list) {
+        if (!d || typeof d !== 'object') continue;
+        if (d.only) { types = arr(d.only).filter(t => OV_TYPES.includes(t)); }
+        for (const t of arr(d.add)) if (OV_TYPES.includes(t) && !types.includes(t)) types.push(t);
+        if (d.subSet === 'all') subs = [];
+        else if (d.subSet === 'creature') subs = subs.filter(w => OV_LAND_SUBS.test(w) || OV_OBJ_SUBS.test(w));
+        if (d.subSet === 'land' || d.wipe) { subs = subs.filter(w => !OV_LAND_SUBS.test(w)); text = ''; }
+        for (const w of arr(d.sub)) if (/^[A-Za-z'-]+$/.test(w) && !subs.includes(w)) { subs.push(w); if (LAND_COLOR[w] && types.includes('Land')) text = (text ? text + '\n' : '') + `{T}: Add {${LAND_COLOR[w]}}.`; }
+        for (const w of arr(d.sup)) if (/^(?:Legendary|Snow)$/.test(w) && !sup.includes(w)) sup.push(w);
+        if (d.pt && /^\d+\/\d+$/.test(String(d.pt))) pt = String(d.pt);
+        if (d.col != null) col = String(d.col).replace(/[^WUBRG]/g, '');
+        else if (d.colAdd) col = [...new Set(((col != null ? col : [...colorsOf(c)].join('')) + String(d.colAdd).replace(/[^WUBRG]/g, '')).split(''))].join('');
+        if (d.every && !/(?:^|\n)changeling\b/i.test(text)) text = (text ? text + '\n' : '') + 'Changeling';
+      }
+      const type = [...sup, ...types].join(' ') + (subs.length ? ' — ' + subs.join(' ') : '');
+      const out = { ...c, id: c.id + '~ov' + strHash(key), type, pt, band: c.band || c.id, ovT: true };
+      if (text !== text0) out.text = text;
+      if (col != null) out.colSet = col;
+      return out;
+    } catch (e) { return c; }
+  });
+}
+// The changes that apply to a permanent, as one key ('' = none). how: 'plain' leaves out what lasting rules of other cards
+// make of it, 'copy' leaves out everything (a copy does not copy what a permanent was turned into: rule 707.2)
+function overKey(x, how) {
+  if (how === 'copy' || x.faceDown) return '';
+  let l = [];
+  if (x.ovS && how !== 'plain') { try { const v = JSON.parse(x.ovS); if (Array.isArray(v)) l = v; } catch (e) { /* not ours */ } }
+  if (Array.isArray(x.be)) l = [...l, ...x.be.map(e => e && e.d).filter(Boolean)];
+  return l.length ? JSON.stringify(l) : '';
+}
+function bandCardNow(x, how) {
   const base = x.base || x.card;
   let c = base;
   if (x.faceDown) c = base.fd ? base : x.fdK === 'disguise' || x.fdK === 'cloak' ? FACEDOWN_WARD : FACEDOWN;
@@ -5867,8 +5930,99 @@ function bandSync(x) {
   else if (x.flipped && twoSided(base)) c = faceCard(base, 1);     // its other face is up
   else if (x.doors && isRoom(base)) c = roomCard(base, x.doors[0], x.doors[1]);
   else { const b = bandsOf(base); if (b) c = bandCard(base, b.cls ? (x.level || 1) : (x.counters || {})[b.level ? 'level' : 'charge'] || 0); }
+  const k = overKey(x, how); if (k) c = overCard(c, k);
+  return c;
+}
+function bandSync(x) {
+  const base = x.base || x.card, c = bandCardNow(x);
   if (c === base) { if (x.base) { x.card = base; delete x.base; } return; }
   if (x.card !== c) { x.base = base; x.card = c; }
+}
+// "a 3/3 green Elemental creature with trample", "green Elk creature with base power and toughness 3/3", "Mountains",
+// "every basic land type in addition to their other types", "legendary", "an artifact in addition to its other types":
+// the change it describes ({ d, kw, abil, pt }), or null when a word of it is not understood
+const ovSingle = w => /^(?:Plains|Cyclops|Sphinx|Pegasus|Octopus|Fungus|Homunculus|Nautilus|Orochi|Kithkin|Merfolk|Treefolk|Urza's)$/.test(w) ? w : ({ Elves: 'Elf', Dwarves: 'Dwarf', Wolves: 'Wolf', Werewolves: 'Werewolf', Mice: 'Mouse' }[w] || w.replace(/ies$/, 'y').replace(/([^su])s$/, '$1'));
+function beClause(raw, qs, plural, forceOnly) {
+  let t = String(raw).trim().replace(/\.$/, ''), m, retain = false, retainCol = false, bpt = null;
+  const d = {}, kw = [], abil = [];
+  for (let k = 0; k < 2; k++) {
+    if ((m = t.match(/,? in addition to (?:its|their|his|her) other (types|colors|creature types|land types|colors and types|types and colors|card types)$/i))) { retain = true; if (/colors/i.test(m[1])) retainCol = true; t = t.slice(0, m.index); }
+    if ((m = t.match(/,? (?:that's|that are|and is|and are) still (?:an? )?(?:lands?|planeswalkers?|artifacts?|enchantments?|vehicles?)$/i))) { retain = true; t = t.slice(0, m.index); }
+  }
+  if ((m = t.match(/ with base power and toughness (\d+)\/(\d+)$/i))) { bpt = [+m[1], +m[2]]; t = t.slice(0, m.index); }
+  if ((m = t.match(/ with (.+)$/i))) {
+    for (const w0 of m[1].split(/,\s*(?:and\s+)?|\s+and\s+/)) {
+      const w = w0.trim(), lw = w.toLowerCase(); let u;
+      if (!w) continue;
+      if ((u = w.match(/^§(\d+)§$/)) && qs && qs[+u[1]]) abil.push(/[.!?]$/.test(qs[+u[1]]) ? qs[+u[1]] : qs[+u[1]] + '.');
+      else if (lw === 'all creature types') d.every = true;
+      else if ((u = lw.match(/^base power and toughness (\d+)\/(\d+)$/))) bpt = [+u[1], +u[2]];
+      else if (KEYWORDS.includes(lw) && lw !== 'protection' && lw !== 'ward') kw.push(lw);
+      else return null;
+    }
+    t = t.slice(0, m.index);
+  }
+  t = t.replace(/^an? /i, '').trim();
+  const types = [], subs = [], sup = []; let col = null;
+  if (/^every basic land type$/i.test(t)) subs.push('Plains', 'Island', 'Swamp', 'Mountain', 'Forest');
+  else if (/^every creature type$/i.test(t)) d.every = true;
+  else {
+    const words = t.split(/\s+/).filter(Boolean);
+    for (let i = 0; i < words.length; i++) {
+      const w = words[i], lw = w.toLowerCase();
+      if (/^\d+\/\d+$/.test(w)) bpt = w.split('/').map(Number);
+      else if (lw === 'and' || lw === ',') continue;
+      else if (OV_COL[lw] != null) col = (col || '') + OV_COL[lw];
+      else if (/^(?:artifact|creature|enchantment|land|planeswalker)s?$/.test(w)) types.push(lw[0].toUpperCase() + lw.slice(1).replace(/s$/, ''));
+      else if (/^(?:legendary|snow)$/.test(w)) sup.push(lw[0].toUpperCase() + lw.slice(1));
+      else if (/^[A-Z][A-Za-z'-]+$/.test(w)) subs.push(plural && i === words.length - 1 ? ovSingle(w) : w);
+      else return null;
+    }
+  }
+  const landy = subs.length > 0 && subs.every(w => LAND_COLOR[w]);
+  if (types.length) {
+    if (forceOnly) d.only = types;
+    else if (retain || (types.includes('Artifact') && types.includes('Creature'))) d.add = types;      // "becomes an artifact creature" keeps what it was (rule 205.1b)
+    else d.only = types;
+  }
+  if (subs.length) d.sub = subs;
+  if (d.only) { d.subSet = 'all'; if (landy && d.only.includes('Land')) d.wipe = true; }
+  else if (subs.length && !retain) d.subSet = landy ? 'land' : 'creature';
+  else if (forceOnly && subs.length) d.subSet = 'creature';
+  if (sup.length) d.sup = sup;
+  if (col != null) { if (retainCol) d.colAdd = col; else d.col = col; }
+  if (!Object.keys(d).length && !kw.length && !abil.length && !bpt) return null;
+  return { d: Object.keys(d).length ? d : null, kw, abil, pt: bpt };
+}
+const noAbNow = x => !!x.noAb && (x.noAb === 'ever' || x.noAb === turnKey());
+// What the lasting rules on the table make of each permanent right now: "Nonbasic lands are Mountains.", an Aura that makes
+// a land a creature, an Aura that goads. Run whenever the game is checked; goes round again while it still changes things
+// (a land that became a Mountain no longer says what it used to say).
+function typeSync() {
+  for (let pass = 0; pass < 3; pass++) {
+    const ov = new Map(), goads = new Map(), plain = new Map();
+    const add = (x, l) => { let v = ov.get(x.uid); if (!v) ov.set(x.uid, v = []); v.push(...l); };
+    const P0 = x => { if (!x.ovS) return x; let v = plain.get(x.uid); if (!v) { v = Object.assign(Object.create(x), { card: bandCardNow(x, 'plain') }); plain.set(x.uid, v); } return v; };
+    G.players.forEach((pl, q) => { for (const y of pl.z.battlefield) {
+      if (y.faceDown) continue;
+      const gr = cardGrants(y.card);
+      if (!memoize(y.card, 'hasBe', () => [...gr.team, ...gr.host, ...gr.self].some(g => g.be || g.goad))) continue;
+      if (lostAll(y)) continue;
+      for (const g of gr.self) if (g.be && (!g.cond || grantOn(g.cond, y, q, y, q))) add(y, g.be);
+      if (y.att != null) { const h = findInst(y.att); if (h && h.zone === 'battlefield') for (const g of gr.host) if ((g.be || g.goad) && (!g.cond || grantOn(g.cond, h.x, h.p, y, q))) { if (g.be) add(h.x, g.be); if (g.goad) goads.set(h.x.uid, { by: q, st: y.uid }); } }
+      for (const g of gr.team) if (g.be) G.players.forEach((pl2, p2) => { for (const x of pl2.z.battlefield) if (!x.faceDown && inGroupX(g.group, P0(x), p2, y, q) && (!g.cond || grantOn(g.cond, x, p2, y, q))) add(x, g.be); });
+    } });
+    let changed = false;
+    for (const pl of G.players) for (const x of pl.z.battlefield) {
+      const l = ov.get(x.uid), k = l ? JSON.stringify(l) : '';
+      if ((x.ovS || '') !== k) { if (k) x.ovS = k; else delete x.ovS; changed = true; bandSync(x); }
+      const gd = goads.get(x.uid);
+      if (gd) { if (!x.goad || x.goad.st != null) x.goad = { by: gd.by, until: G.turn + 99, st: gd.st }; }
+      else if (x.goad && x.goad.st != null) delete x.goad;
+    }
+    if (!changed) break;
+    SAYS.map.clear(); GIVEN.seq = -2; BON.map.clear();
+  }
 }
 const faceUpNow = x => { x.faceDown = false; delete x.fdK; delete x.view; if (x.base) { x.card = x.base; delete x.base; } };
 // A permanent turns over to its other face (transform, convert, flip). Counters, damage and what is attached stay.
@@ -6270,7 +6424,7 @@ function leaveBattlefield(x, stays) {
   if (stays) { x.sick = true; return; }
   x.lkCtr = G.rules ? { ...x.counters } : undefined;       // what it looked like as it left: "a creature with a +1/+1 counter on it dies"
   if (x.att != null) x.lkAtt = x.att; else delete x.lkAtt;  // what it was attached to as it left (Animate Dead)
-  for (const k of ['atk1', 'dmg', 'dt', 'bonP', 'bonT', 'kwP', 'kwT', 'abT', 'tribute', 'prep', 'doors', 'level', 'pair', 'raN', 'suspected', 'detain', 'abP', 'prevAll', 'prevN', 'noDmg', 'noDmgC', 'prot', 'defeated', 'crafted', 'att', 'sick', 'orphan', 'becameAura', 'exh', 'solved', 'saddledT', 'saddledBy', 'devoured', 'mustAtk', 'legOK', 'kwW', 'loyT', 'chosen', 'chosenCol', 'chosenMode', 'onceT', 'protT', 'crewT', 'mt', 'attackedT', 'omHit', 'omEnt', 'omDis', 'lossT', 'wasKicked', 'wasX', 'regen', 'renowned', 'chosenAny', 'chosenP', 'starNote', 'tapSeen', 'omAt', 'omLv', 'omGv', 'omSac', 'omGy', 'omTap', 'gainT', 'monstrous', 'frozen', 'pin', 'stay', 'dieExile', 'wasCf', 'kickN', 'impend', 'unbl', 'ctlWas', 'lureT', 'mbbT', 'xBlkT']) delete x[k];
+  for (const k of ['atk1', 'dmg', 'dt', 'bonP', 'bonT', 'kwP', 'kwT', 'abT', 'tribute', 'prep', 'doors', 'level', 'pair', 'raN', 'suspected', 'detain', 'abP', 'prevAll', 'prevN', 'noDmg', 'noDmgC', 'prot', 'defeated', 'crafted', 'att', 'sick', 'orphan', 'becameAura', 'exh', 'solved', 'saddledT', 'saddledBy', 'devoured', 'mustAtk', 'legOK', 'kwW', 'loyT', 'chosen', 'chosenCol', 'chosenMode', 'onceT', 'protT', 'crewT', 'mt', 'attackedT', 'omHit', 'omEnt', 'omDis', 'lossT', 'wasKicked', 'wasX', 'regen', 'renowned', 'chosenAny', 'chosenP', 'starNote', 'tapSeen', 'omAt', 'omLv', 'omGv', 'omSac', 'omGy', 'omTap', 'gainT', 'monstrous', 'frozen', 'pin', 'stay', 'dieExile', 'wasCf', 'kickN', 'impend', 'unbl', 'ctlWas', 'lureT', 'mbbT', 'xBlkT', 'be', 'ovS', 'noAb']) delete x[k];
   if (x.noCr) { x.wasNoCr = true; delete x.noCr; }
   delete x.noCrDev; delete x.defFree; delete x.cl; delete x.clCtr; delete x.stOn; delete x.enc;
   for (const pl of G.players) for (const y of pl.z.battlefield) {
@@ -6464,6 +6618,7 @@ function checkState() {
   sbaBusy = true;
   try {
     for (const pl of G.players) for (const x of pl.z.battlefield) bandSync(x);      // levelers and Spacecraft: the band they have reached
+    if (G.rules) typeSync();
     for (const pl of G.players) for (const z of ['hand', 'graveyard', 'exile', 'library', 'command']) for (const x of pl.z[z]) if ((x.base || x.view || x.faceDown) && !x.casting) faceUpNow(x);
     if (G.rules) dayCheck();
     if (G.rules) {                                           // "You control enchanted creature." (Control Magic, Take Possession, Annex)
@@ -7184,7 +7339,7 @@ TRIG.dies = new RegExp(`^when(?:ever)? ${SELF} (?:enters or )?(?:dies|is put int
 
 // A card's colours: its mana cost, or the colour a token was created with
 function colorsOf(card) {
-  return memoize(card, 'col3', () => /(?:^|\n)devoid\b/i.test(card.text || '') ? new Set() : new Set((String(card.mana || '').split(' // ')[0].toUpperCase() + (card.col || '')).match(/[WUBRG]/g) || []));
+  return memoize(card, 'col3', () => card.colSet != null ? new Set(String(card.colSet).match(/[WUBRG]/g) || []) : /(?:^|\n)devoid\b/i.test(card.text || '') ? new Set() : new Set((String(card.mana || '').split(' // ')[0].toUpperCase() + (card.col || '')).match(/[WUBRG]/g) || []));
 }
 
 /* ---------- Who or what can be targeted ---------- */
@@ -7409,9 +7564,9 @@ const wardTax = (tg, p) => (tg || []).reduce((s, t) => {
 }, 0);
 
 /* ---------- Reading an effect into steps ---------- */
-const IT_RE = /^(it|that creature|that permanent|that artifact|that enchantment|that land|them|they|those creatures|those tokens|that token)$/i;
+const IT_RE = /^(it|that creature|that permanent|that artifact|that enchantment|that land|them|they|those creatures|those tokens|that token|those lands|those artifacts|those permanents)$/i;
 const SELF_RE = /^(~|this creature|this permanent|this artifact|this enchantment|this land|this spell|this aura|this equipment|this saga|this vehicle|this token|this class|this case|this room|this planeswalker|this battle|this spacecraft)$/i;
-const HOST_RE = /^(enchanted|equipped) (creature|permanent|land|artifact)$/i;
+const HOST_RE = /^(enchanted|equipped) (creature|permanent|land|artifact|forest|island|mountain|swamp|plains)$/i;
 const TOKEN_CARDS = {
   treasure: ['Token Artifact — Treasure', '{T}, Sacrifice this artifact: Add one mana of any color.'],
   food: ['Token Artifact — Food', '{2}, {T}, Sacrifice this artifact: You gain 3 life.'],
@@ -7937,6 +8092,26 @@ function parseSentence(s, T) {
   if (/^demonstrate$/i.test(s)) return one({ op: 'demonstrate' });
   if ((m = s.match(/^(.+?) endures? (\d+|x)$/i))) { const u = subj(m[1]); if (u) return one({ op: 'endure', n: m[2], ...u }); }
   if ((m = s.match(/^create an? (cursed|monster|royal|sorcerer|wicked|young hero|virtuous) role token attached to (.+)$/i)) && refOK(m[2])) return one({ op: 'role', role: m[1].toLowerCase(), ...ref(m[2]) });
+  // "This land becomes a 3/3 green Elemental creature with trample until end of turn. It's still a land."  "Target artifact or
+  // creature loses all abilities and becomes a green Elk creature with base power and toughness 3/3."  "…loses all abilities until end of turn."
+  if (/*detect*//\bbecomes?\b|\bloses? all abilities\b/i.test(s) && !/\bwhere x is\b|\bcopy\b/i.test(s)) {
+    let t = s, eot = false, noAb = false, u, who = '', be = null, ask = '';
+    const qs = []; t = t.replace(/"([^"]*)"/g, (z, q) => { qs.push(q.trim().replace(/,$/, '.')); return '§' + (qs.length - 1) + '§'; });
+    if (/*detect*//^until end of turn, /i.test(t)) { eot = true; t = t.replace(/*detect*//^until end of turn, /i, ''); }
+    t = t.replace(/*detect*// until end of turn(?= that's still|$)/i, () => { eot = true; return ''; });
+    if ((u = t.match(/*detect*//^(.+?) loses? all abilities(?: and (.+))?$/i))) { noAb = true; t = u[2] ? u[1] + ' ' + u[2] : u[1] + ' §'; }
+    if ((u = t.match(/*detect*//^have (.+?) become (.+)$/i)) || (u = t.match(/*detect*//^(.+?) becomes? (.+)$/i))) {
+      const ch = u[2].match(/*detect*//^the (color|color or colors|basic land type|creature type) of your choice$/i);
+      if (ch) { ask = /color/i.test(ch[1]) ? 'col' : /land/i.test(ch[1]) ? 'land' : 'type'; be = { d: null, kw: [], abil: [], pt: null }; who = u[1]; }
+      else { be = beClause(u[2], qs, /*detect*//^(?:all|each)\b|s you control$|^those\b|^they$/i.test(u[1]) && !/*detect*//^each\b/i.test(u[1])); if (be) who = u[1]; }
+    }
+    else if (noAb && (u = t.match(/*detect*//^(.+?) ha(?:s|ve) base power and toughness (\d+)\/(\d+)$/i))) { who = u[1]; be = { d: null, kw: [], abil: [], pt: [+u[2], +u[3]] }; }
+    else if (noAb && (u = t.match(/*detect*//^(.+?) §$/))) { who = u[1]; be = { d: null, kw: [], abil: [], pt: null }; }
+    if (who && be && (mass(who) || refOK(who))) {
+      const d = be.d || be.pt ? { ...(be.d || {}), ...(be.pt ? { pt: be.pt.join('/') } : {}) } : null;
+      return one({ op: 'become', d, kw: be.kw, abil: be.abil, ask, eot, noAb, ...subj(who) });
+    }
+  }
   if ((m = s.match(/^support (\d+)$/i))) return parseSentence(+m[1] === 1 ? 'put a +1/+1 counter on up to one other target creature' : `put a +1/+1 counter on each of up to ${numWord(m[1])} other target creatures`, T);
   if ((m = s.match(/^investigate (twice|three times|four times)$/i))) return one({ op: 'token', n: /twice/i.test(m[1]) ? 'two' : m[1].split(' ')[0].toLowerCase(), tapped: false, named: 'clue', who: { w: 'you' } });
   if ((m = s.match(/^(?:it|they|that token|those tokens|the tokens?|each of (?:them|those tokens)) (?:has|have|gains?) ((?:"[^"]+"(?:,? and |, )?)+)\.?$/i))) return one({ op: 'abP', txt: [...m[1].matchAll(/"([^"]+)"/g)].map(u => u[1].trim().replace(/,$/, '.').replace(/\bthis token\b/gi, '~')) });
@@ -8159,6 +8334,7 @@ function effectProgram(text) {
       .replace(/you may cast target (instant|sorcery|instant or sorcery) card from your graveyard without paying its mana cost\. if that spell would be put into (?:your|a) graveyard(?: this turn)?, exile it instead\.?/ig, '§gycast:$1.')
       .replace(/defending player reveals the top card of their library\. if it's a land card, that player puts it into their hand\.?/ig, '§guide.')
       .replace(/\b(gets? [+-]\d+\/[+-]\d+ until end of turn) and (must be blocked this turn if able|can block an additional creature this turn|can block any number of creatures this turn)/ig, '$1. It $2')
+      .replace(/\b(becomes? [^.\n]*?)\. (?:it's|they're) still (?:an? )?(lands?|planeswalkers?|artifacts?|enchantments?)\b/ig, "$1 that's still a $2")
       .replace(/look at the top card of your library\. if it's an? (\w+) creature card, you may reveal it and put it into your hand\.?/ig, '§looktop:$1')
       .replace(/look at the top (two|three|four|five|six|seven) cards of your library\. put one of them into your hand and the rest on the bottom of your library in (?:any|a random) order\.?/ig, '§dig:$1')
       // "Look at the top five cards of your library. You may reveal a creature card from among them and put it into your hand. Put the rest on the bottom…"
@@ -9097,6 +9273,36 @@ async function runProgram(prog, c) {
       case 'mill': seats(s.who).forEach(i => millCards(i, n, c.name)); break;
       case 'laterDies': break;                               // set up before the first step, see the top of runProgram
       case 'poison': seats(s.who).forEach(i => { const q = G.players[i]; q.poison += n; say(`${q.name} gets ${n} poison counter${n === 1 ? '' : 's'} (poison → ${q.poison})`); }); break;
+      case 'become': {                                         // what a permanent is from now on, or until end of turn
+        const fs = perms(s), until = s.eot ? turnKey() : 'ever'; let d = s.d;
+        if (s.ask && !fs.length) break;
+        if (s.ask === 'col') {                                 // "…becomes the color of your choice"
+          const cols = Object.keys(COLOR_WORD); let col = cols[0];
+          if (human) { const i = await pickOption(`${c.name}: which color?`, cols.map(w => w[0].toUpperCase() + w.slice(1))); if (i != null && cols[i]) col = cols[i]; }
+          d = { col: COLOR_WORD[col] };
+        } else if (s.ask === 'land') {                         // "…becomes the basic land type of your choice"
+          const ts = Object.keys(LAND_COLOR); let k = 0;
+          if (human) { const i = await pickOption(`${c.name}: which basic land type?`, ts); if (i != null && ts[i]) k = i; }
+          d = { sub: [ts[k]], subSet: 'land' };
+        } else if (s.ask === 'type') {                         // "…becomes the creature type of your choice"
+          let w = human ? String(await askText(`${c.name}: which creature type?`, 'Elf') || '').trim() : 'Elf';
+          if (!/^[A-Za-z][A-Za-z'-]{0,24}$/.test(w)) { say('no creature type was named: nothing changes'); break; }
+          d = { sub: [w[0].toUpperCase() + w.slice(1).toLowerCase()], subSet: 'creature' };
+        }
+        for (const f of fs) {
+          const x = f.x;
+          if (s.noAb && x.noAb !== 'ever') x.noAb = until;
+          if (d) x.be = [...(Array.isArray(x.be) ? x.be : []), { t: s.eot ? until : '', d }];
+          if (s.kw && s.kw.length) { if (s.eot) x.kwT = [...new Set([...(x.kwT || []), ...s.kw])]; else x.kwP = [...new Set([...(x.kwP || []), ...s.kw])]; }
+          if (s.abil && s.abil.length) { if (s.eot) x.abT = [...(x.abT || []), ...s.abil]; else x.abP = [...(x.abP || []), ...s.abil]; }
+          bandSync(x);
+        }
+        if (fs.length) {
+          const what = f => d ? `${s.noAb ? 'loses all abilities and ' : ''}is now ${f.x.card.type}${isCreature(f.x) && f.x.card.pt ? ' ' + f.x.card.pt : ''}${s.kw && s.kw.length ? ' with ' + s.kw.join(', ') : ''}` : 'loses all abilities';
+          if (fs.length > 3) say(`${fs.length} permanents: each ${what(fs[0])}${s.eot ? ' until end of turn' : ''}`);
+          else for (const f of fs) say(`${(f.x.base || f.x.card).name.split(' // ')[0]} ${what(f)}${s.eot ? ' until end of turn' : ''}`);
+        }
+      } break;
       case 'pump': {
         const mult = s.each ? (countPhrase(s.each, c.p, c.src) || 0) : 1, a = sgn(s.a) * mult, b = sgn(s.b) * mult, fs = perms(s);
         if (s.dur === 'while') {                               // lasts for as long as the source stays where it is
@@ -11178,7 +11384,9 @@ function endTurn() {
     G.players.forEach((pl, i) => {
       if (pl.pool) pl.pool = null;
       if (pl.landsPlayed) pl.landsPlayed = 0;
-      pl.z.battlefield.forEach(x => { delete x.regen; delete x.dmg; delete x.dt; delete x.bonT; delete x.kwT; delete x.abT; delete x.protT; delete x.crewT; delete x.attackedT; delete x.mt; if (x.ctrlBack != null) back.push(x); });
+      pl.z.battlefield.forEach(x => { delete x.regen; delete x.dmg; delete x.dt; delete x.bonT; delete x.kwT; delete x.abT; delete x.protT; delete x.crewT; delete x.attackedT; delete x.mt; if (x.ctrlBack != null) back.push(x);
+        if (x.noAb && x.noAb !== 'ever') delete x.noAb;
+        if (Array.isArray(x.be)) { x.be = x.be.filter(e => e && !e.t); if (!x.be.length) delete x.be; bandSync(x); } });
     });
     for (const x of back) {                               // "gain control until end of turn" wears off
       const to = x.ctrlBack; delete x.ctrlBack;
