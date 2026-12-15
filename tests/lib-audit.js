@@ -45,7 +45,7 @@ window.addEventListener('load', () => setTimeout(() => {
     const kwInCode = w => { if (!w) return true; if (!kwCache.has(w)) kwCache.set(w, new RegExp("[\\^/|(' \"`:]" + w.replace(/[^a-z' ]/g, '').replace(/ /g, '[ \\\\]+') + "\\b").test(src)); return kwCache.get(w); };
     const PARSED = new Map(); let curCard = '', curPop = false;
     const HEADS = new Map(); const STAT = new Map();
-    const progOf = e => { try { const pr = effectProgram(e.replace(/\bthat (much|many)\b/gi, '2')); if (Q === 'parsed') for (const st of pr.steps) { if (st.op === 'manual') continue; const { text, ...rest } = st; const k = st.op + '\t' + norm(text || ''); const v = PARSED.get(k) || { n: 0, pop: 0, eg: curCard, js: JSON.stringify(rest, (kk, vv) => vv instanceof RegExp ? String(vv) : vv).slice(0, 400), T: JSON.stringify((pr.T || []).map(t => t.raw || t)).slice(0, 160) }; v.n++; if (curPop) v.pop++; PARSED.set(k, v); } return pr; } catch (er) { return { manual: ['(error) ' + er.message], steps: [] }; } };
+    const progOf = e => { try { let pr = effectProgram(e); if (pr.manual.length && /\bthat (much|many)\b/i.test(e)) { const p2 = effectProgram(e.replace(/\bthat (much|many)\b/gi, '2')); if (p2.manual.length < pr.manual.length) pr = p2; } if (Q === 'parsed') for (const st of pr.steps) { if (st.op === 'manual') continue; const { text, ...rest } = st; const k = st.op + '\t' + norm(text || ''); const v = PARSED.get(k) || { n: 0, pop: 0, eg: curCard, js: JSON.stringify(rest, (kk, vv) => vv instanceof RegExp ? String(vv) : vv).slice(0, 400), T: JSON.stringify((pr.T || []).map(t => t.raw || t)).slice(0, 160) }; v.n++; if (curPop) v.pop++; PARSED.set(k, v); } return pr; } catch (er) { return { manual: ['(error) ' + er.message], steps: [] }; } };
 
     // One card → [{ tag, line, why }]. Tags ending in a space or ~ are understood; the others are not.
     // A card with two parts is read only when both parts are: the other face, the other half, the adventure.
@@ -66,7 +66,7 @@ window.addEventListener('load', () => setTimeout(() => {
       let lines; try { lines = linesOf({ card, chosen: /the chosen type/i.test(card.text || '') ? 'Elf' : undefined }); } catch (e) { add('!!', '(reading the card)', e.message); return rows; }
       let st = null, abs = [], mana = [], grants = { team: [], host: [], self: [], status: new Map() };
       try { st = spell ? spellText(card) : null; abs = abilitiesOf(card); mana = manaAbilities(card); grants = cardGrants(card); } catch (e) { add('!!', '(reading the card)', e.message); return rows; }
-      const name = card.name.split(' // ')[0]; let g2 = null;
+      const name = card.name.split(' // ')[0]; let g2 = null, whole = null;
       for (const l of lines) {
         if (!/[.:]/.test(l) && l.length <= 90 && !/^•/.test(l)) {                       // a keyword line
           if (/^choose (one|two|three|one or both|one or more|any number|up to \w+)\b/i.test(l)) { add('S ', l); continue; }
@@ -78,7 +78,11 @@ window.addEventListener('load', () => setTimeout(() => {
         if (spell) {
           if (/^choose (one|two|three|one or both|one or more|any number|up to \w+)\b/i.test(l)) { add('S ', l); continue; }
           const body = l.replace(/^•\s*/, '');
-          if (st.pre.includes(l) || (st.modes || []).includes(body)) { const pr = progOf(body); if (pr.manual.length) pr.manual.forEach(mm => add('Sm', mm, l)); else add('S ', l); continue; }
+          if (st.pre.includes(l) || (st.modes || []).includes(body)) {
+            const pr = progOf(body);
+            if (pr.manual.length && st.pre.includes(l) && st.pre.length > 1) { whole = whole || progOf(st.pre.join('\n')); const left = pr.manual.filter(mm => whole.manual.includes(mm)); if (!whole.manual.length || !left.length && whole.manual.every(mm => !l.includes(mm))) { add('S ', l); continue; } }
+            if (pr.manual.length) pr.manual.forEach(mm => add('Sm', mm, l)); else add('S ', l); continue;
+          }
           if (/^•/.test(l)) { add('Sm', body, 'a mode the spell does not offer'); continue; }
           add('S ', l); continue;
         }
