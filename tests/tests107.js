@@ -1,5 +1,5 @@
 // An ability you could use stops auto-pass (a Treasure's mana ability too); after the blocks the attacking player passes to damage,
-// then each defending player; Leave room by Start game for the host and at the bottom for the others
+// then each defending player; Leave room by Start game for the host and at the bottom for the others; the internet link shows once it works
 //   bash run.sh tests107.js
 window.addEventListener('load', () => setTimeout(async () => {
   const out = [];
@@ -139,6 +139,22 @@ window.addEventListener('load', () => setTimeout(async () => {
     const rows2 = [...$$('#setup .row')];
     ok('someone who has not taken a seat yet has Leave room at the bottom too', !!$('#jBack') && /Leave room/.test($('#jBack').textContent) && rows2[rows2.length - 1].contains($('#jBack')));
     netLeave(); netModify = realModify;
+
+    // ---------- the internet link shows only once Cloudflare has switched it on ----------
+    G = null; toasts.length = 0;
+    let INFO = { lan: [], public: 'https://some-new-words.trycloudflare.com', publicReady: false, isHost: true, hasTunnelProgram: true, build: 'b1' };
+    const realInfo = getInfo; getInfo = async () => (serverInfo = INFO);
+    NET = { room: 'WAIT01', base: '', cid: 'c1', v: 1, data: { lobby: JSON.parse(JSON.stringify(lob)), game: null }, me: -1, busy: true, dirty: false, timer: 0 };
+    await renderLobby();
+    ok('a link Cloudflare has not switched on yet is not shown', ![...$$('#setup input[readonly]')].some(i => /some-new-words/.test(i.value)) && !!$('#jLinkWait') && /still switching the link on/.test($('#jLinkWait').textContent), $('#setup').textContent.slice(0, 200));
+    ok('…and the button to make one is not offered again meanwhile', !$('#jTunnel'));
+    INFO = { ...INFO, publicReady: true }; await wait(4600);
+    ok('once it works, it shows up by itself', [...$$('#setup input[readonly]')].some(i => i.value === 'https://some-new-words.trycloudflare.com/' + (location.pathname.replace(/^\//, '') || 'arcane-table.html') + '#room=WAIT01') && !$('#jLinkWait'), [...$$('#setup input[readonly]')].map(i => i.value).join(' | '));
+    ok('…with a note that it works now', toasts.some(t => /internet link works now/.test(t)), toasts.join(' | '));
+    INFO = { lan: [], public: 'https://older-server.trycloudflare.com', isHost: true };
+    clearTimeout(linkWaitTimer); await renderLobby();
+    ok('a game server that does not say whether the link works shows it as before', [...$$('#setup input[readonly]')].some(i => /older-server/.test(i.value)));
+    clearTimeout(linkWaitTimer); getInfo = realInfo; serverInfo = null; netLeave();
   } catch (e) { out.push('THREW ' + (e && e.stack || e)); }
   const pre = document.createElement('pre'); pre.id = 'testout';
   pre.textContent = out.join('\n') + '\n' + (window.__errs || []).map(e => 'ERROR ' + e).join('\n') + '\nEND';

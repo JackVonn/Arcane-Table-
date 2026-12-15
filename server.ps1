@@ -356,12 +356,28 @@ function Get-Build {
     $script:Build
   } catch { '' }
 }
+# A new Cloudflare link can take minutes before its address is found anywhere: until then nobody can open it. It counts
+# as working once public DNS servers know it (asked at most every 4 seconds; once it is found it stays working).
+$script:PublicReady = $false; $script:ReadyAt = [DateTime]::MinValue
+function Test-PublicReady {
+  if (-not $script:PublicUrl) { return $false }
+  if ($script:PublicReady) { return $true }
+  if (([DateTime]::UtcNow - $script:ReadyAt).TotalSeconds -lt 4) { return $false }
+  $script:ReadyAt = [DateTime]::UtcNow
+  $h = ([Uri]$script:PublicUrl).Host
+  if (Get-Command Resolve-DnsName -ErrorAction SilentlyContinue) {
+    foreach ($srv in '1.1.1.1', '8.8.8.8') {
+      try { if (@(Resolve-DnsName -Name $h -Server $srv -Type A -DnsOnly -QuickTimeout -ErrorAction Stop | Where-Object { $_.IPAddress }).Count) { $script:PublicReady = $true; break } } catch {}
+    }
+  } else { try { if (@([Net.Dns]::GetHostAddresses($h)).Count) { $script:PublicReady = $true } } catch {} }
+  $script:PublicReady
+}
 function Invoke-Info($req, $res) {
   $lan = if ($script:LanOk) { @(Get-LanIps | ForEach-Object { "http://$($_):$Port" }) } else { @() }
   $q = { param($s) '"' + ($s -replace '\\', '\\' -replace '"', '\"') + '"' }
   if ($script:PublicUrl -and $script:tunnel -and $script:tunnel.HasExited) { $script:PublicUrl = $null }      # the tunnel stopped
   $json = '{"lan":[' + (($lan | ForEach-Object { & $q $_ }) -join ',') + '],"lanOk":' + ([bool]$script:LanOk).ToString().ToLower() +
-          ',"public":' + $(if ($script:PublicUrl) { & $q $script:PublicUrl } else { 'null' }) + ',"internetAsked":' + ([bool]$Internet).ToString().ToLower() +
+          ',"public":' + $(if ($script:PublicUrl) { & $q $script:PublicUrl } else { 'null' }) + ',"publicReady":' + ([bool](Test-PublicReady)).ToString().ToLower() + ',"internetAsked":' + ([bool]$Internet).ToString().ToLower() +
           ',"isHost":' + ([bool](Test-HostRequest $req)).ToString().ToLower() + ',"hasTunnelProgram":' + ([bool](Get-Cloudflared)).ToString().ToLower() +
           ',"build":"' + (Get-Build) + '","workers":' + [string]$script:WorkerCount + ',"cardTtl":' + [string]$ApiTtl +
           ',"waiting":' + $(if (Get-CoolOff) { 'true' } else { 'false' }) + '}'
@@ -394,7 +410,7 @@ function Get-CloudflaredDownload {
 }
 function Start-Tunnel {
   if ($script:PublicUrl -and $script:tunnel -and -not $script:tunnel.HasExited) { return $script:PublicUrl }
-  $script:PublicUrl = $null
+  $script:PublicUrl = $null; $script:PublicReady = $false
   if ($script:tunnel -and -not $script:tunnel.HasExited) { Stop-Process -Id $script:tunnel.Id -Force -ErrorAction SilentlyContinue }
   $cf = Get-Cloudflared
   if (-not $cf) { return $null }

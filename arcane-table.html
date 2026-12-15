@@ -14651,7 +14651,7 @@ async function netCreate() {
 }
 // A seat whose game is a different version from the host's (both known)
 function buildOff(x, seats, lob) { const h = seats.find(y => y.cid === lob.host); return !!(x && h && x !== h && typeof x.build === 'string' && typeof h.build === 'string' && x.build && h.build && x.build !== h.build); }
-let tunnelBusy = false;
+let tunnelBusy = false, linkWaitTimer = 0, linkWasWaiting = false;
 async function renderLobby() {
   $('#table').style.display = 'none'; const s = $('#setup'); s.style.display = 'flex';
   const d = NET.data || {}, lob = d.lobby;
@@ -14663,9 +14663,15 @@ async function renderLobby() {
   const page = location.pathname.replace(/^\//, '') || 'arcane-table.html';
   const here = location.hostname === 'localhost' || location.hostname === '127.0.0.1' ? null : location.origin;
   const links = [], rb = roomBase();
+  // A new Cloudflare link can take minutes before anyone can open it: it is shown only once it works
+  const linkWait = !rb && !!info.public && info.publicReady === false;
+  clearTimeout(linkWaitTimer);
+  if (linkWait) linkWaitTimer = setTimeout(() => { serverInfo = null; if (NET && !G) renderLobby(); }, 4000);
+  else if (linkWasWaiting && info.public) toast('The internet link works now: send it to your friends', 5000);
+  linkWasWaiting = linkWait;
   if (rb) links.push(['Invite link', `${rb}/arcane-table.html#room=${NET.room}`]);
   else {
-    if (info.public) links.push(['From anywhere (internet)', `${info.public}/${page}#room=${NET.room}`]);
+    if (info.public && !linkWait) links.push(['From anywhere (internet)', `${info.public}/${page}#room=${NET.room}`]);
     if (here && here !== info.public) links.push(['This link', `${here}/${page}#room=${NET.room}`]);
     (Array.isArray(info.lan) ? info.lan : []).forEach(o => links.push(['Same Wi-Fi', `${o}/${page}#room=${NET.room}`]));
   }
@@ -14679,6 +14685,7 @@ async function renderLobby() {
       <span class="dim" style="font-size:12px;flex:1">friends with Arcane Table type it, or paste the invite link, under "Got a room code or invite link?" on their Play screen</span></div>
     <div><b>Invite link</b> <span class="dim">send this to your friends: they open it, pick a deck and press Join</span></div>
     ${links.map(([l, u], i) => `<div class="row"><span class="dim" style="width:170px">${l}</span><input readonly value="${esc(u)}" style="flex:1" onclick="this.select()"><button data-copy="${esc(u)}" class="${i ? '' : 'primary'}">Copy</button></div>`).join('')}
+    ${linkWait ? `<div class="row" id="jLinkWait"><span class="dim" style="width:170px">From anywhere (internet)</span><span style="flex:1;color:var(--gold)">⏳ Cloudflare is still switching the link on. It shows up here once it works, usually within a few minutes. Don't send it before then: it won't open yet.</span></div>` : ''}
     ${getLink}
     ${!links.length && !getLink ? `<div class="dim">Only the host's computer can reach this room right now. The host can press "Open to online players" on their screen.</div>` : ''}
     ${!rb && !info.public && info.isHost && !(Array.isArray(info.lan) && info.lan.length) ? '<small class="dim">Friends on your own Wi-Fi can also join without the internet link: run <b>Allow friends on my Wi-Fi.bat</b> once, then restart the game.</small>' : ''}
@@ -14702,7 +14709,7 @@ async function renderLobby() {
     tunnelBusy = true; renderLobby();
     try {
       const r = await fetch('/tunnel/start', { method: 'POST' }), j = await r.json();
-      if (j.public) toast('Invite link is ready', 3000); else toast(j.error || 'The link could not be opened', 6000);
+      if (j.public) toast('Link made. Cloudflare is switching it on: it shows up here once it works', 4500); else toast(j.error || 'The link could not be opened', 6000);
     } catch (e) { toast('The link could not be opened: ' + e.message, 6000); }
     tunnelBusy = false; serverInfo = null;
     if (NET && !G) renderLobby();
