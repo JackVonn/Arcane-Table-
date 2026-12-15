@@ -78,4 +78,5 @@ tests8.js 9
 tests80.js 42
 tests81.js 28
 tests82.js 25
+tests83.js 54
 tests9.js 16
