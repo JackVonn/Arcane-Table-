@@ -68,7 +68,8 @@ window.addEventListener('load', () => setTimeout(async () => {
     t1 = give(shock, 0); mana(0, 'R'); await playAny(findInst(t1.uid)); await wait(60); render();
     ok('a spell you cast waits on the stack', stackItems().length === 1, stackItems().length);
     ok('with the rules engine on there is no "Resolve now" and no "Counter" for your own spell', !stackBtns().includes('resolve') && !stackBtns().includes('counter') && !/Resolve now|>Counter</.test($('#stackBox').innerHTML), stackBtns().join());
-    ok('…passing priority is how it resolves', stackBtns().includes('pass'), stackBtns().join());
+    ok('…passing priority is how it resolves: the next-step button passes it', $('#nextBtn').dataset.act === 'pass' && /Pass priority/.test($('#nextBtn').textContent) && !stackBtns().length, $('#nextBtn').textContent + ' :: ' + stackBtns().join());
+    ok('…and there is no "Pass until end of turn"', !document.querySelector('[data-act="yield"]'));
     await settle(); await wait(60);
     ok('…and it resolved normally', P(1).life === 38 && stackItems().length === 0, `${P(1).life} ${stackItems().length}`);
     $('#autoPass').checked = true;

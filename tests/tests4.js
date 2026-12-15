@@ -23,7 +23,7 @@ window.addEventListener('load', () => setTimeout(async () => {
     $('#autoPass').checked = false;
     await playCard(findInst(b.uid));
     const sb = $('#stackBox').textContent;
-    ok('stack box shows the spell, its target and who has priority', /Bolt/.test(sb) && /→ P1/.test(sb) && /Priority: P1/.test(sb) && /Pass priority/.test(sb), sb.slice(0, 220));
+    ok('stack box shows the spell, its target and who has priority', /Bolt/.test(sb) && /→ P1/.test(sb) && /Priority: P1/.test(sb) && /Pass priority/.test($('#nextBtn').textContent), sb.slice(0, 220) + ' :: ' + $('#nextBtn').textContent);
     document.querySelector('[data-act="pass"]').click(); await new Promise(r => setTimeout(r, 300));
     ok('Pass button passes for the seat with priority', (G.passed || []).includes(1), JSON.stringify(G.passed));
     await new Promise(r => setTimeout(r, 2500));

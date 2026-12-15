@@ -41,9 +41,8 @@ window.addEventListener('load', () => setTimeout(async () => {
     picks = ['Target Bear']; await playCard(findInst(zap.uid)); await wait(500); drawArrows();
     const svg = document.getElementById('arrowLayer');
     ok('a spell on the stack draws a gold arrow to its target', !!svg && svg.querySelectorAll('path[stroke="#ffd166"]').length === 1, svg ? svg.innerHTML.length : 'no layer');
-    ok('the stack offers "Pass until end of turn"', !!document.querySelector('#stackBox [data-act="yield"]'));
-    const ys = prioSeat(); document.querySelector('#stackBox [data-act="yield"]').click(); await wait(300);
-    ok('pressing it passes and remembers it for this turn', ys >= 0 && G.yield && G.yield[ys] === turnKey() && !canRespond(ys));
+    ok('there is no "Pass until end of turn"', !document.querySelector('[data-act="yield"]'));
+    ok('passing priority is the next-step button', $('#nextBtn').dataset.act === 'pass' && /Pass priority/.test($('#nextBtn').textContent), $('#nextBtn').textContent);
     G.passed = [0, 1]; await settle();
     $('#autoPass').checked = true;
     drawArrows();

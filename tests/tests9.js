@@ -90,7 +90,11 @@ window.addEventListener('load', () => setTimeout(async () => {
       $('#jStart').click();
       ok('Start game deals the game to both players', await until(() => G && G.online && G.players.length === 2 && NET.me === 0), G ? G.players.length : 'no game');
       ok('profile pictures show on the table', /Ana/.test($('#bfSeats').textContent) && G.players[0].av === me().av);
-      netLeave();
+      const room = NET.room; await wait(800);
+      await netForfeitLeave();
+      ok('leaving a game that is going on forfeits it', !NET && !G);
+      const after = await (await fetch('/room/' + room + '?v=0')).json(), gg = after.data && after.data.game && after.data.game.g;
+      ok('…the room hears it: that player has lost, by forfeit, and the other one wins', !!gg && gg.players[0].lost === true && gg.players[0].forfeit === true && gg.over === true && gg.log.some(e => /Ana forfeits/.test(e.msg)), gg ? JSON.stringify(gg.players.map(q => [q.name, q.lost, q.forfeit])) + ' ' + gg.over : JSON.stringify(after).slice(0, 200));
     }
     try { localStorage.removeItem('at-profiles'); } catch { }
   } catch (e) { out.push('EXCEPTION ' + e.message + '\n' + (e.stack || '')); }

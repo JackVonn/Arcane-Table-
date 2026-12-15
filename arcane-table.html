@@ -367,10 +367,6 @@ label{color:var(--dim)}
 .stkc.top .ci{outline-color:var(--gold)}
 .stkc .who{position:absolute;left:0;right:0;bottom:-2px;text-align:center;font-size:10px;background:#000c;border-radius:0 0 6px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 3px}
 .stkinfo{background:#000d;border:1px solid var(--accent);border-radius:8px;padding:6px 9px;font-size:12px;max-width:270px;text-align:right;line-height:1.35}
-.stkbtns{display:flex;flex-direction:column;gap:5px;align-items:stretch;min-width:190px}
-.stkbtns button{font-size:13px;padding:6px 10px}
-.stkbtns .row2{display:flex;gap:5px}
-.stkbtns .row2 button{flex:1;font-size:11px;padding:3px 6px}
 .rtext{white-space:pre-wrap;background:#0e1117;border:1px solid var(--line);border-radius:6px;padding:8px}
 .rul{max-height:38vh;overflow:auto;display:flex;flex-direction:column;gap:8px;font-size:13px}
 .rul small{color:var(--gold)}
@@ -2463,8 +2459,9 @@ function ciHTML(x, hidden = false, bp = -1) {
       if (x.sick && !k.has('haste')) cls += ' sick';
     }
     if (x.atkP != null) cls += ' atking' + (x.atkPend ? ' atkpend' : '');
-    if (x.blk != null) cls += ' blking';
-    if (x.blk != null) { const as = blocksOf(x).map(u => findInst(u)).filter(Boolean).map(a => a.x.card.name); if (as.length) badges += `<div class="atkb blk" title="Blocking ${esc(as.join(', '))}">🛡 ${esc(as[0])}${as.length > 1 ? ' +' + (as.length - 1) : ''}</div>`; }
+    const hid = x.blk != null && blkSecret(bp);
+    if (x.blk != null && !hid) cls += ' blking';
+    if (x.blk != null && !hid) { const as = blocksOf(x).map(u => findInst(u)).filter(Boolean).map(a => a.x.card.name); if (as.length) badges += `<div class="atkb blk" title="Blocking ${esc(as.join(', '))}">🛡 ${esc(as[0])}${as.length > 1 ? ' +' + (as.length - 1) : ''}</div>`; }
     if (x.att != null) { const h = findInst(x.att); if (h) badges += `<div class="atkb att atto" title="Attached to ${esc(h.x.card.name)}">↪ ${esc(h.x.card.name)}</div>`; }
     if (x.attP != null && G.players[x.attP]) badges += `<div class="atkb att" title="Enchants ${esc(G.players[x.attP].name)}">↪ ${esc(G.players[x.attP].name)}</div>`;
     if (x.uid === selBlk) cls += ' sel';
@@ -2529,7 +2526,7 @@ function render() {
     const piled = (() => { const gs = new Map(); for (const x of lands) { const k = alone(x) ? x.card.name + (x.tapped ? '|t' : '|u') : 'u' + x.uid; if (!gs.has(k)) gs.set(k, []); gs.get(k).push(x); } return [...gs.values()].map(g => g.length > 1 ? `<div class="lstack" title="${g.length} × ${esc(g[0].card.name)}${g[0].tapped ? ' (tapped)' : ''}">${g.map(x => ciHTML(x, false, i)).join('')}<span class="lcount">×${g.length}</span></div>` : bfCardHTML(g[0], i, AM)).join(''); })();
     const other = bf.filter(x => !lands.includes(x));
     return `<div class="pboard ${i === G.active ? 'active' : ''}" data-p="${i}">
-      <div class="phead">${avOf(pl) ? avHTML(avOf(pl), 24) + ' ' : ''}${presenceDot(pl.cid)}<b>${esc(pl.name)}</b>${i === G.active ? '<span class="tag">TURN</span>' : ''}${pl.bot ? '<span class="tag" style="background:var(--accent)">BOT</span>' : ''}${pl.lost ? '<span class="tag" style="background:var(--red);color:#fff">OUT</span>' : ''}
+      <div class="phead">${avOf(pl) ? avHTML(avOf(pl), 24) + ' ' : ''}${presenceDot(pl.cid)}<b>${esc(pl.name)}</b>${i === G.active ? '<span class="tag">TURN</span>' : ''}${pl.bot ? '<span class="tag" style="background:var(--accent)">BOT</span>' : ''}${pl.lost ? `<span class="tag" style="background:var(--red);color:#fff">${pl.forfeit ? 'FORFEIT' : 'OUT'}</span>` : ''}
         ${G.rules ? poolHTML(pl) : ''}
         <span class="life ${pl.life <= 5 ? 'low' : ''}" title="Shift-click for ±5"><button class="bh" data-act="life" data-d="-1">−</button><span class="lv" data-life="${i}">${pl.life}</span><button class="bh" data-act="life" data-d="1">+</button></span>
         <span class="poison ${pl.poison ? '' : 'bh'}" title="Poison counters: 10 and that player loses">☠<button class="bh" data-act="poison" data-d="-1">−</button>${pl.poison}<button class="bh" data-act="poison" data-d="1">+</button></span>
@@ -2843,7 +2840,7 @@ function bfSeatsHTML(focus) {
       ${slot('exile', ex.length ? ciHTML(ex[ex.length - 1]) : '', ex.length, `${esc(pl.name)}: exile. Click to look.`, true)}
       ${slot('command', pl.z.command.map(x => ciHTML(x)).join(''), null, `${esc(pl.name)}: command zone. Double-click a commander to cast it.`, false)}
       <div class="wlife ${i === focus ? 'focus' : ''}" data-life="${i}" data-act="focus" title="${esc(pl.name)}: click to show or hide the full board, with the life, draw and mulligan buttons" style="left:-72px;top:-167px;width:144px;height:144px;font-size:58px"><div>${pl.life}${pl.poison ? `<small>☠${pl.poison}</small>` : ''}</div></div>
-      <div class="bfname" style="left:0;top:40px">${avOf(pl) ? avHTML(avOf(pl), 24) + " " : ""}${presenceDot(pl.cid)}${esc(pl.name)}${pl.bot ? ' 🤖' : ''}${pl.lost ? ' · OUT' : ''} · ✋${pl.z.hand.length}${G.rules ? ' · ⛰' + manaReady(i).join('/') : ''}</div>
+      <div class="bfname" style="left:0;top:40px">${avOf(pl) ? avHTML(avOf(pl), 24) + " " : ""}${presenceDot(pl.cid)}${esc(pl.name)}${pl.bot ? ' 🤖' : ''}${pl.lost ? (pl.forfeit ? ' · FORFEIT' : ' · OUT') : ''} · ✋${pl.z.hand.length}${G.rules ? ' · ⛰' + manaReady(i).join('/') : ''}</div>
     </div>`;
   }).join('');
 }
@@ -2915,7 +2912,7 @@ function splitRender(boardHTML) {
   // drawn first the way it last looked, then moved to how it should be now, so a change of turn glides instead of jumping
   const was = SPLIT.shown === undefined || !opps.includes(SPLIT.shown === null ? opps[0] : SPLIT.shown) || opps.length < 2 ? f : SPLIT.shown;
   $('#boards').innerHTML = `<div class="splitTop">${opps.map(i => { const pl = G.players[i]; return `<div class="opp ${was == null ? '' : was === i ? 'big' : 'mini'}" data-opp="${i}">` +
-    `<div class="oppTab ${i === G.active ? 'turn' : ''} ${pl.lost ? 'out' : ''}" title="Point here to see ${esc(pl.name)}'s board">${esc(pl.name)}${pl.bot ? ' 🤖' : ''}${i === G.active ? ' · TURN' : ''}<span class="ol ${pl.life <= 5 ? 'low' : ''}">${pl.lost ? 'OUT' : '♥ ' + pl.life}</span></div>` +
+    `<div class="oppTab ${i === G.active ? 'turn' : ''} ${pl.lost ? 'out' : ''}" title="Point here to see ${esc(pl.name)}'s board">${esc(pl.name)}${pl.bot ? ' 🤖' : ''}${i === G.active ? ' · TURN' : ''}<span class="ol ${pl.life <= 5 ? 'low' : ''}">${pl.lost ? (pl.forfeit ? 'FORFEIT' : 'OUT') : '♥ ' + pl.life}</span></div>` +
     oppTopHTML(i) + boardHTML(pl, i) + `</div>`; }).join('')}</div><div class="splitBot">${G.players[me] ? myLifeHTML(me) + boardHTML(G.players[me], me) : ''}</div>`;
   if (was !== f) { void $('#boards').offsetWidth; splitApply(); } else SPLIT.shown = f;
 }
@@ -2932,7 +2929,7 @@ function oppTopHTML(i) {
   const backs = Array.from({ length: shown }, (_, k) => { const t = shown > 1 ? (k / (shown - 1)) * 2 - 1 : 0; return `<div class="ci" style="transform:translateY(${(-t * t * dip).toFixed(1)}px) rotate(${(-t * spread / 2).toFixed(2)}deg)"><div class="cback"></div></div>`; }).join('');
   const cmds = pl.z.command.map(x => `<div class="ci cmdr" data-prev="${esc(x.card.id)}" title="${esc(pl.name)}'s commander, waiting in the command zone">${faceHTML(x.card, false)}</div>`).join('');
   return `<div class="oppHand" style="--ostep:${step.toFixed(1)}px" title="${esc(pl.name)} has ${n} card${n === 1 ? '' : 's'} in hand">${cmds}${backs}</div>` +
-    `<div class="oppLife ${i === G.active ? 'turn' : ''} ${pl.life <= 5 ? 'low' : ''}" data-p="${i}"><span class="on">${esc(pl.name)}${pl.bot ? ' 🤖' : ''}</span><span class="lv" data-life="${i}" title="${esc(pl.name)}'s life total${i === G.active ? ' · their turn' : ''}">${pl.lost ? 'OUT' : pl.life}</span>` +
+    `<div class="oppLife ${i === G.active ? 'turn' : ''} ${pl.life <= 5 ? 'low' : ''}" data-p="${i}"><span class="on">${esc(pl.name)}${pl.bot ? ' 🤖' : ''}</span><span class="lv" data-life="${i}" title="${esc(pl.name)}'s life total${i === G.active ? ' · their turn' : ''}">${pl.lost ? (pl.forfeit ? 'FORFEIT' : 'OUT') : pl.life}</span>` +
     (pl.poison ? `<span class="mp" title="Poison counters">☠ ${pl.poison}</span>` : '') + extrasHTML(pl, i) + cmdDmgHTML(pl) + `</div>`;
 }
 function splitApply() {
@@ -3040,7 +3037,15 @@ async function doAct(act, p, el, ev) {
     case 'endcombat': endCombat(); break;
     case 'focus': { const cur = focusP == null ? (bfOn() ? -1 : G.viewHand) : focusP; focusP = cur === p ? -1 : p; break; }   // table view: open or close a player's full board
     case 'endturn': endTurn(); break;
-    case 'nextphase': nextPhase(); break;
+    case 'nextphase': {
+      const w = blockWaiters();
+      if (w.length) {                                        // the defenders pass first
+        const mine = w.find(d => canControl(d));
+        if (mine == null) { toast(`Waiting for ${w.map(d => G.players[d].name).join(' and ')} to finish blocking`, 3000); break; }
+        blockDone(mine); break;
+      }
+      nextPhase(); break;
+    }
     case 'atkmenu': atkPick = true; break;
     case 'atkcancel': atkPick = false; atkSel = null; break;
     case 'atkpick': {
@@ -3065,8 +3070,13 @@ async function doAct(act, p, el, ev) {
     case 'coin': log(`${G.players[actor()].name} flips a coin: ${Math.random() < .5 ? 'Heads' : 'Tails'}`, 't'); break;
     case 'token': await makeToken(actor()); break;
     case 'quit':
-      if (G.online) { if (await confirmBox('Leave this online game? You can come back with the room link.')) netLeave(); return; }
-      if (await confirmBox('End this game?')) { G = null; savedGame = null; DB.del('game'); closeViewer(); renderSetup(); } return;
+      if (G.online) { if (await confirmBox(G.over ? 'Leave this online game?' : 'Leave this online game? You forfeit: you lose the game.')) await netForfeitLeave(); return; }
+      {                                                        // against bots, the one person playing forfeits; several people at one screen just stop
+        const people = G.players.map((q, i) => i).filter(i => !G.players[i].bot), me1 = people.length === 1 && !G.over && !G.players[people[0]].lost ? people[0] : -1;
+        if (!(await confirmBox(me1 >= 0 ? 'Leave this game? You forfeit: you lose the game.' : 'End this game?'))) return;
+        if (me1 >= 0 && forfeit(me1)) render();      // the loss goes on the profile's record
+        G = null; savedGame = null; DB.del('game'); closeViewer(); renderSetup();
+      } return;
     default: if (!(await doAct2(act))) return;
   }
   render();
@@ -6927,12 +6937,12 @@ function clickBlock(f) {
       if (blocksOf(b.x).length >= blockCap(b.x, b.p)) { toast(`${b.x.card.name} can't block another creature`, 3000); return render(); }
       b.x.blkX = [...(b.x.blkX || []), x.uid];
     }
-    log(`${b.x.card.name} blocks ${x.card.name}`);
+    blkSay(`${b.x.card.name} blocks ${x.card.name}`);
     return render();
   }
   if (x.blk != null) {
     if (selBlk !== x.uid && blocksOf(x).length < blockCap(x, p)) { selBlk = x.uid; toast(`${x.card.name} can block another creature: click that attacker — or click ${x.card.name} again to take its blocks back`, 4200); return render(); }
-    selBlk = null; delete x.blk; delete x.blkX; log(`${x.card.name} no longer blocks`); return render();
+    selBlk = null; delete x.blk; delete x.blkX; blkSay(`${x.card.name} no longer blocks`); return render();
   }
   if (x.tapped) return toast(`${x.card.name} is tapped and can't block`);
   selBlk = selBlk === x.uid ? null : x.uid;
@@ -7150,6 +7160,23 @@ function checkState() {
 }
 /* Rule 800.4a: when a player leaves the game, everything they own leaves with them, and anything
    they had taken control of goes back to its owner. */
+function forfeit(p) {
+  const q = G && G.players[p]; if (!q || q.lost || G.over) return false;
+  q.lost = true; q.forfeit = true; G.seq++;
+  log(`${q.name} forfeits`, 't'); toast(`${q.name} forfeits`, 4000);
+  leaveGame(p); checkState();
+  const alive = G.players.filter(pl => !pl.lost);
+  if (!G.over && G.players.length > 1 && alive.length <= 1) { G.over = true; if (alive[0]) { log(`${alive[0].name} wins the game!`, 't'); toast(`${alive[0].name} wins the game!`, 6000); } }
+  return true;
+}
+// Leaving an online game that is still going: forfeit first, and make sure the others get it before the room is left
+async function netForfeitLeave() {
+  if (G && G.online && !G.over && NET && NET.me >= 0 && forfeit(NET.me)) {
+    NET.dirty = true; render();
+    for (let i = 0; i < 50 && NET && (NET.dirty || NET.busy); i++) { if (!NET.busy) await netPush(); else await new Promise(r => setTimeout(r, 100)); }
+  }
+  netLeave();
+}
 function leaveGame(p) {
   const pl = G.players[p]; let gone = 0, back = 0;
   G.players.forEach((q, qi) => {
@@ -7245,6 +7272,22 @@ const blocksPossible = () => attackers().some(a => {
     isCreature(y) && !y.tapped && y.blk == null && !cantBlock(y, a.x.atkP, a.x, a.p));
 });
 const botDriver = () => !G.online || !!(NET && NET.data && NET.data.lobby && NET.data.lobby.host === NET.cid);
+function blockWaiters() {
+  if (!G || !G.rules || phase() !== 'block' || G.blkDone) return [];
+  const at = attackers(), ds = [...new Set(at.map(a => a.x.atkP).filter(d => d != null && G.players[d]))];
+  return ds.filter(d => { const q = G.players[d]; return !q.bot && !q.lost && !(G.blkOk || []).includes(d); });
+}
+// Defender d is done blocking. Once nobody is left to wait for, a bot that is attacking moves on by itself.
+// While defenders are still choosing, the blocks of a player this screen does not play for are not shown (they are
+// declared at the same time, rule 509.1): not on the cards, not as arrows, not in the log
+const blkSecret = p => !!G && !!G.rules && phase() === 'block' && !G.blkDone && !canControl(p) && blockWaiters().length > 0;
+const blkSecretNow = () => !!G && !!G.rules && phase() === 'block' && !G.blkDone;      // the log waits until the step closes
+function blkSay(msg) { if (blkSecretNow()) return; log(msg); }
+function blockDone(d) {
+  if (!G || phase() !== 'block' || (G.blkOk || []).includes(d)) return;
+  G.blkOk = [...(G.blkOk || []), d]; G.seq++;
+  log(`${G.players[d].name} is done blocking`, 't');
+}
 // Who dies if attacker a (controlled by ap) is blocked by b (controlled by bp)
 function fight(a, ap, b, bp) {
   const ak = kws(a, ap), bk = kws(b, bp), aP = pt(a, ap), bP = pt(b, bp);
@@ -7295,7 +7338,7 @@ function botBlocks() {
     if (!atk.length) return;
     const free = a => readyCreatures(d).filter(b => b.blk == null && !cantBlock(b, d, a.x, a.p)).sort((x, y) => cmcOf(x) - cmcOf(y));
     const blim = blockLimit();
-    const assign = (b, a) => { if (b.blk != null || (blim && blockingCount() >= blim.n)) return; b.blk = a.x.uid; log(`${b.card.name} blocks ${a.x.card.name}`); };
+    const assign = (b, a) => { if (b.blk != null || (blim && blockingCount() >= blim.n)) return; b.blk = a.x.uid; blkSay(`${b.card.name} blocks ${a.x.card.name}`); };
     // what the rules ask for comes first (rule 509.1c): lure, then "must be blocked if able"
     for (const a of atk) if (lureOn(a.x, a.p)) for (const b of free(a)) assign(b, a);
     for (const a of atk) if (!blockersOf(a.x.uid).length && mustBeBlockedOn(a.x, a.p)) {
@@ -11471,7 +11514,7 @@ async function runProgram0(prog, c) {
           for (const k of ['spent', 'tg', 'xv', 'kicked', 'modes', 'fb']) delete f.x[k];
           moveInst(f.x.uid, f.x.cmdr ? f.x.owner : f.p, f.x.cmdr ? 'command' : 'exile');
         }
-        endCombat(); emptyPools(); delete G.blkDone; delete G.blkGo;
+        endCombat(); emptyPools(); delete G.blkDone; delete G.blkOk; delete G.blkGo;
         G.phase = 'end'; G.endGo = true;                       // the turn ends by itself once this has finished
       } break;
       case 'lifeSet': for (const i of seats(s.who)) { const q = G.players[i]; if (!q || q.lost) continue; const was = q.life; if (n > was && noLifeGain(i)) { say(`${q.name} can't gain life, so their life total stays ${was}`); continue; } q.life = n; if (n < was && i === c.p) lostWay += was - n; say(`${q.name}'s life total becomes ${n} (was ${was})`); } break;
@@ -12311,7 +12354,6 @@ setInterval(priorityTick, 450);
 setInterval(() => { try { if (!G || !G.rules || G.over || tickBusy || resolving || mullPending() || gateUp() || (G.online && (!NET || NET.busy || NET.dirty)) || $('#overlay').style.display === 'flex' || stackItems().length) return; autoStepTick(); } catch (e) { console.warn(e); } }, 110);
 async function doAct2(act) {
   if (act === 'pass') { const s = prioSeat(); if (s < 0 || !canControl(s)) return false; log(`${G.players[s].name} passes priority`); passPriority(s); return true; }
-  if (act === 'yield') { const s = prioSeat(); if (s < 0 || !canControl(s)) return false; G.yield = { ...(G.yield || {}), [s]: turnKey() }; log(`${G.players[s].name} passes until the end of the turn`); passPriority(s); return true; }
   return false;
 }
 
@@ -13548,7 +13590,7 @@ function nextPhase() {
     for (const a of at) if (a.x.atkPend) { delete a.x.atkPend; a.x.tapped = true; a.x.atkTapped = true; }      // declared: now they tap
     if (!at.length) { log('No attackers'); G.phase = 'main2'; stepTriggers('main2Mine', 'main2Any'); }
     else {
-      G.phase = 'block'; delete G.blkDone; delete G.blkGo;
+      G.phase = 'block'; delete G.blkDone; delete G.blkOk; delete G.blkGo;
       const trig = at.filter(a => !causing('attack', a.x, a.p, () => fire(a.x, a.p, 'attack') + watchAttack(a.x, a.p)) && !a.x.faceDown && linesOf(a.x).some(l => ATK_LINE.test(l) && !trigWatched(l))).map(a => a.x.card.name);
       causing('attack', at[0].x, at[0].p, () => watchAttackDecl(at));
       if (trig.length) log(`Trigger check (attack): ${[...new Set(trig)].join(', ')}`, 't');
@@ -13564,6 +13606,7 @@ function nextPhase() {
       botBlocks();
     }
   } else if (cur === 'block') {
+    if (!G.blkDone) { const bl = G.players.flatMap(pl => pl.z.battlefield.filter(y => y.blk != null)); log(bl.length ? bl.map(y => `${y.card.name} blocks ${blocksOf(y).map(u => { const f = findInst(u); return f ? f.x.card.name : '?'; }).join(' and ')}`).join(' · ') : 'No blockers', 't'); }
     if (!G.blkDone) { G.blkDone = true; let nb = blockTriggers(); for (const a of attackers()) if (!blockersOf(a.x.uid).length) nb += fire(a.x, a.p, 'unblocked'); nb += watchUnblocked(); if (nb) { G.blkGo = true; render(); return; } }      // "whenever this blocks / becomes blocked" resolve before damage
     for (const a of attackers()) if (G.players[a.p].bot && blockersOf(a.x.uid).length && thruOn(a.x, a.p)) (G.thru = G.thru || {})[a.x.uid] = true;      // a bot sends it at the player
     const ask = attackers().filter(a => !G.players[a.p].bot && canControl(a.p) && (blockersOf(a.x.uid).length > 1 || (blockersOf(a.x.uid).length === 1 && thruOn(a.x, a.p))));
@@ -13571,7 +13614,7 @@ function nextPhase() {
     if (assigning) return;
     G.phase = 'damage'; combatDamageStep();
   }
-  else if (cur === 'damage') { endCombat(); delete G.blkDone; G.phase = 'main2'; stepTriggers('main2Mine', 'main2Any'); }
+  else if (cur === 'damage') { endCombat(); delete G.blkDone; delete G.blkOk; G.phase = 'main2'; stepTriggers('main2Mine', 'main2Any'); }
   else if (cur === 'main2' && G.extraCombat > 0) {            // "there is an additional combat phase": combat again, then back to a main phase
     G.extraCombat--; G.phase = 'attack'; delete G.batk; G.cbtX = turnKey(); log('Additional combat phase: declare attackers', 't');
     stepTriggers('combatMine', 'combatAny');
@@ -13643,7 +13686,7 @@ function endTurn() {
     // "End turn" pressed before the end step: the turn still has one. What triggers there goes on the stack, and once
     // that has resolved the turn ends by itself.
     if (phase() !== 'end' && !G.players[G.active].lost) {
-      endCombat(); emptyPools(); delete G.blkDone; delete G.blkGo;
+      endCombat(); emptyPools(); delete G.blkDone; delete G.blkOk; delete G.blkGo;
       endStepBegins();
       if (stackItems().length) { G.endGo = true; render(); return; }
     }
@@ -13919,8 +13962,18 @@ function renderRulesUI() {
   const apN = G.players[G.active], myTurn = !!apN && !apN.bot && canControl(G.active);
   const blockingBot = !!apN && apN.bot && ph === 'block' && attackers().some(a => { const d = G.players[a.x.atkP]; return d && !d.bot && !d.lost && canControl(a.x.atkP); });
   const stkN = stackItems().length, prio = prioSeat();
-  const usable = (myTurn || blockingBot) && !stkN && !G.over;
+  const bw = ph === 'block' ? blockWaiters() : [], bwMine = bw.find(d => canControl(d));
+  const passMine = !!stkN && prio >= 0 && canControl(prio) && !G.over;      // something on the stack and the priority is yours: this button passes it
+  const usable = passMine || ((bw.length ? bwMine != null : (myTurn || blockingBot)) && !stkN && !G.over);
   nb.disabled = !usable; nb.classList.toggle('waiting', !usable);
+  nb.dataset.act = passMine ? 'pass' : 'nextphase';
+  if (passMine) {
+    nb.textContent = `${!G.online && G.players.filter(q => !q.bot && !q.lost).length > 1 ? G.players[prio].name + ': ' : ''}Pass priority ▶`;
+    nb.title = 'Nothing to respond with: let it resolve. Or cast an instant or use an ability first.';
+  } else if (bw.length && !stkN && !G.over) {
+    if (bwMine != null) { nb.textContent = `${G.players.filter(q => !q.bot).length > 1 ? G.players[bwMine].name + ': ' : ''}Done blocking ▶`; nb.title = 'Press once you have chosen your blockers (or none). Combat damage comes after every defending player has.'; }
+    else { nb.textContent = `Waiting for ${bw.map(d => G.players[d].name).join(' and ')} to block`; nb.title = 'The defending players choose their blockers and pass first'; }
+  } else
   if (!usable) {
     const STEP = { upkeep: 'Upkeep', draw: 'Draw step', main1: 'Main phase', attack: 'Attacking', block: 'Blocking', damage: 'Combat damage', main2: 'Second main', end: 'End step' };
     nb.textContent = G.over ? 'Game over' : stkN ? (prio >= 0 ? `${G.players[prio].name} has priority` : 'Resolving…') : `${apN ? apN.name : ''} · ${STEP[ph] || ph}`;
@@ -13936,7 +13989,7 @@ function renderRulesUI() {
   }[ph];
   const ap = G.players[G.active];
   if (ap && ap.bot) $('#phaseHint').textContent = ph === 'block' && humansDefending()
-    ? `${ap.name} (bot) is attacking. Choose your blockers, then press "Deal combat damage".`
+    ? `${ap.name} (bot) is attacking. Choose your blockers, then press "Done blocking".`
     : `${ap.name} (bot) is playing…`;
   // The stack sits at the top right of the table, as cards: oldest on the left, the one that resolves next in
   // front on the right. What it targets and who has priority are written under it, and the buttons under that.
@@ -13952,10 +14005,7 @@ function renderRulesUI() {
     (tx.paid ? `<br><small class="dim">paid ${esc(tx.paid)}</small>` : '') +
     (stk.length > 1 ? `<br><small class="dim">Stack: ${stk.length} — this one resolves first</small>` : '') +
     `<br>${s >= 0 ? `Priority: <b>${esc(G.players[s].name)}</b>` : '<span class="dim">Everyone has passed: resolving…</span>'}</div>`;
-  const myPrio = s >= 0 && canControl(s);
-  const btns = myPrio ? '<div class="stkbtns">' +
-    (myPrio ? `<button class="primary" data-act="pass" title="Nothing to respond with: let it resolve. Or cast an instant or use an ability first.">Pass priority (${esc(G.players[s].name)})</button><button data-act="yield" title="Stop asking me for the rest of this turn: everything resolves without waiting for me">Pass until end of turn</button>` : '') +
-    '</div>' : '';
+  const btns = '';      // passing priority is the button beside the stack (the next-step button)
   box.innerHTML = `<div class="stkcards">${cards}</div>${info}${btns}`;
 }
 function attackBoxHTML() {
@@ -14023,12 +14073,12 @@ function autoStepTick() {
   let idle = false;
   if (pl.bot) {                                               // a bot is attacking people who have nothing to block with
     if (!botDriver() || ph !== 'block' || !humansDefending()) return;
-    idle = !blocksPossible();
+    idle = !blockWaiters().length;
   } else {
     if (!canControl(p)) return;
     if (ph === 'main1' || ph === 'main2') idle = !canDoSomething(p);
     else if (ph === 'attack') idle = !attackers().length && !pl.z.battlefield.some(x => canAttackNow(x, p));
-    else if (ph === 'block') idle = !blocksPossible() && !assigning;      // nobody who could block: nothing to stop for
+    else if (ph === 'block') idle = !blocksPossible() && !assigning && !blockWaiters().length;      // nobody who could block: nothing to stop for
     else if (ph === 'damage') idle = true;
     else if (ph === 'end') idle = pl.z.hand.length <= (G.rules ? maxHand(p) : 7);
   }
@@ -14142,7 +14192,7 @@ async function botStep(p, pl, key) {
     if (G.batk !== key) { G.batk = key; botAttack(p); return render(); }
     return nextPhase();
   }
-  if (ph === 'block') { if (!humansDefending()) nextPhase(); return; }   // people block, then press the button themselves
+  if (ph === 'block') { if (!blockWaiters().length) nextPhase(); return; }   // people block, then say they are done
   if (ph === 'end') {
     while (pl.z.hand.length > 7) { const worst = pl.z.hand.slice().sort((a, b) => cmcOf(b) - cmcOf(a))[0]; log(`${pl.name} discards ${worst.card.name}`); moveInst(worst.uid, p, 'graveyard'); }
   }
@@ -14244,8 +14294,9 @@ function renderProfChip() {
 // Signing in or out changes who this browser is, so a room it is sitting in is left first
 async function profLeaveRoom(why) {
   if (!NET) return true;
-  if (!(await confirmBox(`${why} takes you out of room ${NET.room}. You can come back with the invite link. Go on?`))) return false;
-  netLeave(); return true;
+  const playing = !!(G && G.online && !G.over);
+  if (!(await confirmBox(`${why} takes you out of room ${NET.room}.${playing ? ' You forfeit the game: you lose it.' : ' You can come back with the invite link.'} Go on?`))) return false;
+  await netForfeitLeave(); return true;
 }
 function profSetCurrent(id) {
   PROF.cur = id; profSave(); renderProfChip();
@@ -14702,7 +14753,7 @@ function drawArrows() {
       const l = Math.min(...rs.map(r => r.left)), r = Math.max(...rs.map(r => r.right)), t = Math.min(...rs.map(r => r.top)), b = Math.max(...rs.map(r => r.bottom));
       lines.push([[(l + r) / 2, (t + b) / 2], mid(to), '#ff5a4d']);
     }
-    G.players.forEach(pl => pl.z.battlefield.forEach(b => { if (b.blk == null) return; for (const u of blocksOf(b)) { const p1 = mid(fxCardRect(b.uid)), p2 = mid(fxCardRect(u)); if (p1 && p2) lines.push([p1, p2, '#5aa9ff']); } }));
+    G.players.forEach((pl, q) => pl.z.battlefield.forEach(b => { if (b.blk == null || blkSecret(q)) return; for (const u of blocksOf(b)) { const p1 = mid(fxCardRect(b.uid)), p2 = mid(fxCardRect(u)); if (p1 && p2) lines.push([p1, p2, '#5aa9ff']); } }));
   }
   const sig = lines.map(l => l.flat().map(v => typeof v === 'number' ? Math.round(v) : v).join()).join('|');
   if (svg.dataset.sig === sig) return;
@@ -14812,7 +14863,7 @@ function waitingOn() {
   if (s >= 0) return G.players[s].bot ? null : { seat: s, kind: 'prio' };
   if (stackItems().length) return null;
   const ap = G.players[G.active];
-  if (phase() === 'block') { const d = attackers().map(a => a.x.atkP).find(i => G.players[i] && !G.players[i].bot && !G.players[i].lost); if (d != null) return { seat: d, kind: 'block' }; }
+  if (phase() === 'block') { const d = blockWaiters()[0]; if (d != null) return { seat: d, kind: 'block' }; }
   return ap.bot ? null : { seat: G.active, kind: 'turn' };
 }
 function ropeShow(w, left) {
@@ -14840,7 +14891,7 @@ function turnTimerTick() {
   const moveOn = why => {
     TT.key = ''; TT.burn = true;
     if (w.kind === 'prio') { log(`⏳ ${nm} ${why}: priority passes for them`, 't'); passPriority(w.seat); }
-    else if (w.kind === 'block') { log(`⏳ ${nm} ${why}: no more blockers`, 't'); nextPhase(); }
+    else if (w.kind === 'block') { log(`⏳ ${nm} ${why}: no more blockers`, 't'); blockDone(w.seat); }
     else { log(`⏳ ${nm} ${why}: their turn ends`, 't'); endTurn(); }
   };
   if (away) { if (gone > 1500) moveOn('is away'); return; }
@@ -15073,7 +15124,7 @@ function endCard() {
   endShown = key;
   if (!b) { b = document.createElement('div'); b.id = 'endCard'; b.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:940;background:var(--panel,#1c1f2b);border:2px solid var(--gold,#d9b65a);border-radius:14px;box-shadow:0 12px 50px #000c;padding:20px 26px;min-width:320px;max-width:480px;text-align:center'; document.body.appendChild(b); }
   const win = G.players.find(pl => !pl.lost), me1 = mySeat();
-  const rows = G.players.map((pl, i) => `<tr style="${pl === win ? 'color:var(--gold,#d9b65a);font-weight:700' : 'opacity:.75'}"><td style="text-align:left;padding:2px 10px">${pl === win ? '🏆 ' : ''}${esc(pl.name)}${pl.bot ? ' <span class="dim">(bot)</span>' : ''}</td><td>${pl.life} life</td><td style="padding-left:10px">${pl.z.battlefield.length} permanents</td></tr>`).join('');
+  const rows = G.players.map((pl, i) => `<tr style="${pl === win ? 'color:var(--gold,#d9b65a);font-weight:700' : 'opacity:.75'}"><td style="text-align:left;padding:2px 10px">${pl === win ? '🏆 ' : ''}${esc(pl.name)}${pl.bot ? ' <span class="dim">(bot)</span>' : ''}${pl.forfeit ? ' <span class="dim">(forfeit)</span>' : ''}</td><td>${pl.life} life</td><td style="padding-left:10px">${pl.z.battlefield.length} permanents</td></tr>`).join('');
   b.innerHTML = `<div style="font-size:24px;font-weight:800;color:var(--gold,#d9b65a)">${win ? (me1 >= 0 && G.players[me1] === win ? 'Victory!' : me1 >= 0 && !G.players[me1].bot ? 'Defeat' : esc(win.name) + ' wins') : 'Game over'}</div>
     <div class="dim" style="margin:4px 0 12px">${win ? esc(win.name) + ' wins' : 'Nobody is left'} · turn ${G.turn}</div>
     <table style="margin:0 auto 14px;font-size:13px;border-collapse:collapse">${rows}</table>
