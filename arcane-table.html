@@ -3050,6 +3050,13 @@ async function doAct(act, p, el, ev) {
         if (mine == null) { toast(`Waiting for ${w.map(d => G.players[d].name).join(' and ')} to finish blocking`, 3000); break; }
         blockDone(mine); break;
       }
+      if (G.rules && phase() === 'block' && !stackItems().length && !G.blkDone && dmgPeople().length) {      // then the attacking player passes to damage, then each defender
+        if (!G.atkPass) { if (!canControl(G.active) && !G.players[G.active].bot) break; atkPassDmg(); render(); break; }
+        const dw = dmgWaiters(), mine = dw.find(d => canControl(d));
+        if (dw.length) { if (mine == null) { toast(`Waiting for ${dw.map(d => G.players[d].name).join(' and ')} to pass`, 3000); break; } dmgDone(mine); }
+        if (!dmgWaiters().length && seatMine(G.active)) nextPhase(); else render();
+        break;
+      }
       nextPhase(); break;
     }
     case 'atkmenu': atkPick = true; break;
@@ -7289,6 +7296,33 @@ function blockWaiters() {
 const blkSecret = p => !!G && !!G.rules && phase() === 'block' && !G.blkDone && !canControl(p) && blockWaiters().length > 0;
 const blkSecretNow = () => !!G && !!G.rules && phase() === 'block' && !G.blkDone;      // the log waits until the step closes
 function blkSay(msg) { if (blkSecretNow()) return; log(msg); }
+// The defending people (not bots) in this combat
+function dmgPeople() {
+  if (!G || !G.rules || phase() !== 'block') return [];
+  return [...new Set(attackers().map(a => a.x.atkP).filter(d => d != null && G.players[d]))].filter(d => !G.players[d].bot && !G.players[d].lost);
+}
+// Once the attacking player has passed to damage: the defending people who still have to pass (rule 117.3d: priority goes round)
+function dmgWaiters() {
+  if (!G || !G.atkPass || G.blkDone || stackItems().length || blockWaiters().length) return [];
+  return dmgPeople().filter(d => !(G.dmgOk || []).includes(d));
+}
+function atkPassDmg() {
+  if (!G || G.atkPass || phase() !== 'block') return;
+  G.atkPass = true; G.seq++;
+  log(`${G.players[G.active].name} passes to combat damage${dmgPeople().length ? `: ${dmgPeople().map(d => G.players[d].name).join(' and ')} pass${dmgPeople().length === 1 ? 'es' : ''} next` : ''}`, 't');
+}
+function dmgDone(d) {
+  if (!G || phase() !== 'block' || (G.dmgOk || []).includes(d)) return;
+  G.dmgOk = [...(G.dmgOk || []), d]; G.seq++;
+  log(`${G.players[d].name} passes to combat damage`, 't');
+}
+// Everyone has passed: the attacking player's screen goes on to damage (it is the one that assigns the attacker's damage)
+let dmgTry = '';
+function dmgGoTick() {
+  if (!G || !G.rules || phase() !== 'block' || !G.atkPass || G.blkDone || stackItems().length || blockWaiters().length || dmgWaiters().length || !seatMine(G.active)) return;
+  const k = `${G.gid}|${G.turn}|${G.seq || 0}`; if (dmgTry === k) return; dmgTry = k;
+  nextPhase();
+}
 function blockDone(d) {
   if (!G || phase() !== 'block' || (G.blkOk || []).includes(d)) return;
   G.blkOk = [...(G.blkOk || []), d]; G.seq++;
@@ -11556,7 +11590,7 @@ async function runProgram0(prog, c) {
           for (const k of ['spent', 'tg', 'xv', 'kicked', 'modes', 'fb']) delete f.x[k];
           moveInst(f.x.uid, f.x.cmdr ? f.x.owner : f.p, f.x.cmdr ? 'command' : 'exile');
         }
-        endCombat(); emptyPools(); delete G.blkDone; delete G.blkOk; delete G.blkGo;
+        endCombat(); emptyPools(); delete G.blkDone; delete G.blkOk; delete G.atkPass; delete G.dmgOk; delete G.blkGo;
         G.phase = 'end'; G.endGo = true;                       // the turn ends by itself once this has finished
       } break;
       case 'lifeSet': for (const i of seats(s.who)) { const q = G.players[i]; if (!q || q.lost) continue; const was = q.life; if (n > was && noLifeGain(i)) { say(`${q.name} can't gain life, so their life total stays ${was}`); continue; } q.life = n; if (n < was && i === c.p) lostWay += was - n; say(`${q.name}'s life total becomes ${n} (was ${was})`); } break;
@@ -12131,6 +12165,15 @@ function removeFromStack(uid) {
   if (G.stk) G.stk = G.stk.filter(u => u !== uid);
 }
 // Does this person have anything they could do right now? If not, they pass by themselves, like Arena.
+// A mana ability of something that isn't a land (a Treasure, a mana rock, a mana creature) that can be used now
+const manaAbReady = (x, p) => { try { return !x.faceDown && !/\bLand\b/.test(cardNow(x).type || '') && manaNow(x).length > 0 && canUseTap(x, p); } catch (e) { return false; } };
+// Could this player do anything at all right now: cast an instant or a flash card, or use an ability of a permanent
+function couldAct(p) {
+  const pl = G.players[p]; if (!pl || pl.lost) return false;
+  const fast = x => { const c = x.card, t = (c.type || '').split(' // ')[0]; return !/\bLand\b/.test(t) && (/\bInstant\b/.test(t) || printedKeywords(c).has('flash')) && !!planPayment(p, parseCost(c.mana)); };
+  try { if (pl.z.hand.some(fast)) return true; } catch (e) { return true; }
+  return pl.z.battlefield.some(x => { try { return usableNow(x, p) || manaAbReady(x, p); } catch (e) { return true; } });
+}
 function canRespond(s) {
   const pl = G.players[s];
   if (pl.bot || pl.lost) return false;
@@ -12138,6 +12181,7 @@ function canRespond(s) {
   if ($('#autoPass') && !$('#autoPass').checked) return true;
   const fast = x => { const c = x.card, t = (c.type || '').split(' // ')[0]; return !/\bLand\b/.test(t) && (/\bInstant\b/.test(t) || printedKeywords(c).has('flash')) && !!planPayment(s, parseCost(c.mana)); };
   if (pl.z.hand.some(fast)) return true;
+  if (pl.z.battlefield.some(x => manaAbReady(x, s))) return true;
   return pl.z.battlefield.some(x => !x.faceDown && abilitiesOf(x.card).some(ab => ab.zone === 'battlefield' && ab.kind !== 'crew' && !ab.sorcery && !ab.cost.other.length && (!ab.cost.life || pl.life >= ab.cost.life) && (!ab.cost.tap || canUseTap(x, s)) && !!planPayment(s, parseCost(ab.cost.mana))));
 }
 // What is happening right now that makes abilities trigger: a permanent entering, a creature dying, a creature attacking
@@ -12378,8 +12422,9 @@ async function priorityTick() {
   const stk = stackItems();
   if (!stk.length) {
     const ph = phase();
+    dmgGoTick();
     autoStepTick();
-    if ((ph === 'upkeep' || ph === 'draw') && seatMine(G.active) && !G.players[G.active].lost && !($('#stopUD').checked && canControl(G.active))) {
+    if ((ph === 'upkeep' || ph === 'draw') && seatMine(G.active) && !G.players[G.active].lost && !($('#stopUD').checked && canControl(G.active)) && !(canControl(G.active) && couldAct(G.active))) {
       nextPhase(); if (phase() === 'draw' && !stackItems().length) nextPhase();
     }
     return;
@@ -13632,7 +13677,7 @@ function nextPhase() {
     for (const a of at) if (a.x.atkPend) { delete a.x.atkPend; a.x.tapped = true; a.x.atkTapped = true; }      // declared: now they tap
     if (!at.length) { log('No attackers'); G.phase = 'main2'; stepTriggers('main2Mine', 'main2Any'); }
     else {
-      G.phase = 'block'; delete G.blkDone; delete G.blkOk; delete G.blkGo;
+      G.phase = 'block'; delete G.blkDone; delete G.blkOk; delete G.atkPass; delete G.dmgOk; delete G.blkGo;
       const trig = at.filter(a => !causing('attack', a.x, a.p, () => fire(a.x, a.p, 'attack') + watchAttack(a.x, a.p)) && !a.x.faceDown && linesOf(a.x).some(l => ATK_LINE.test(l) && !trigWatched(l))).map(a => a.x.card.name);
       causing('attack', at[0].x, at[0].p, () => watchAttackDecl(at));
       if (trig.length) log(`Trigger check (attack): ${[...new Set(trig)].join(', ')}`, 't');
@@ -13656,7 +13701,7 @@ function nextPhase() {
     if (assigning) return;
     G.phase = 'damage'; combatDamageStep();
   }
-  else if (cur === 'damage') { endCombat(); delete G.blkDone; delete G.blkOk; G.phase = 'main2'; stepTriggers('main2Mine', 'main2Any'); }
+  else if (cur === 'damage') { endCombat(); delete G.blkDone; delete G.blkOk; delete G.atkPass; delete G.dmgOk; G.phase = 'main2'; stepTriggers('main2Mine', 'main2Any'); }
   else if (cur === 'main2' && G.extraCombat > 0) {            // "there is an additional combat phase": combat again, then back to a main phase
     G.extraCombat--; G.phase = 'attack'; delete G.batk; G.cbtX = turnKey(); log('Additional combat phase: declare attackers', 't');
     stepTriggers('combatMine', 'combatAny');
@@ -13728,7 +13773,7 @@ function endTurn() {
     // "End turn" pressed before the end step: the turn still has one. What triggers there goes on the stack, and once
     // that has resolved the turn ends by itself.
     if (phase() !== 'end' && !G.players[G.active].lost) {
-      endCombat(); emptyPools(); delete G.blkDone; delete G.blkOk; delete G.blkGo;
+      endCombat(); emptyPools(); delete G.blkDone; delete G.blkOk; delete G.atkPass; delete G.dmgOk; delete G.blkGo;
       endStepBegins();
       if (stackItems().length) { G.endGo = true; render(); return; }
     }
@@ -14005,8 +14050,9 @@ function renderRulesUI() {
   const blockingBot = !!apN && apN.bot && ph === 'block' && attackers().some(a => { const d = G.players[a.x.atkP]; return d && !d.bot && !d.lost && canControl(a.x.atkP); });
   const stkN = stackItems().length, prio = prioSeat();
   const bw = ph === 'block' ? blockWaiters() : [], bwMine = bw.find(d => canControl(d));
+  const dp = ph === 'block' && !bw.length && !G.blkDone ? dmgPeople() : [], dw = dp.length ? dmgWaiters() : [], dwMine = dw.find(d => canControl(d));
   const passMine = !!stkN && prio >= 0 && canControl(prio) && !G.over;      // something on the stack and the priority is yours: this button passes it
-  const usable = passMine || ((bw.length ? bwMine != null : (myTurn || blockingBot)) && !stkN && !G.over);
+  const usable = passMine || ((bw.length ? bwMine != null : dp.length ? (G.atkPass ? dwMine != null : myTurn) : (myTurn || blockingBot)) && !stkN && !G.over);
   nb.disabled = !usable; nb.classList.toggle('waiting', !usable);
   nb.dataset.act = passMine ? 'pass' : 'nextphase';
   if (passMine) {
@@ -14015,6 +14061,10 @@ function renderRulesUI() {
   } else if (bw.length && !stkN && !G.over) {
     if (bwMine != null) { nb.textContent = `${G.players.filter(q => !q.bot).length > 1 ? G.players[bwMine].name + ': ' : ''}Done blocking ▶`; nb.title = 'Press once you have chosen your blockers (or none). Combat damage comes after every defending player has.'; }
     else { nb.textContent = `Waiting for ${bw.map(d => G.players[d].name).join(' and ')} to block`; nb.title = 'The defending players choose their blockers and pass first'; }
+  } else if (dp.length && G.atkPass && !stkN && !G.over) {
+    if (dwMine != null) { nb.textContent = `${G.players.filter(q => !q.bot).length > 1 ? G.players[dwMine].name + ': ' : ''}Pass to damage ▶`; nb.title = 'The attacking player has passed. Cast an instant or use an ability first, or pass: combat damage comes once every defending player has passed.'; }
+    else if (dw.length) { nb.textContent = `Waiting for ${dw.map(d => G.players[d].name).join(' and ')} to pass`; nb.title = 'The defending players pass before combat damage'; }
+    else { nb.textContent = 'Combat damage…'; nb.title = ''; }
   } else
   if (!usable) {
     const STEP = { upkeep: 'Upkeep', draw: 'Draw step', main1: 'Main phase', attack: 'Attacking', block: 'Blocking', damage: 'Combat damage', main2: 'Second main', end: 'End step' };
@@ -14105,7 +14155,7 @@ function canDoSomething(p) {
     if (zone === 'hand' && abilitiesOf(x.card).some(a => a.zone === 'hand')) return true;
   }
   try { const tc = topCard(p); if (tc && tc.play && playableNow(tc.x, p, 'library')) return true; } catch (e) { return true; }
-  if (pl.z.battlefield.some(x => { try { return usableNow(x, p); } catch (e) { return true; } })) return true;
+  if (pl.z.battlefield.some(x => { try { return usableNow(x, p) || manaAbReady(x, p); } catch (e) { return true; } })) return true;
   return pl.z.graveyard.some(x => flashbackCost(x.card) || beamCost(x.card) || abilitiesOf(x.card).some(a => a.zone === 'graveyard') || (/\bLand\b/.test(x.card.type || '') && gyLands(p)));
 }
 const AS = { key: '', at: 0 };
@@ -14120,15 +14170,18 @@ function autoStepTick() {
     if (!canControl(p)) return;
     if (ph === 'main1' || ph === 'main2') idle = !canDoSomething(p);
     else if (ph === 'attack') idle = !attackers().length && !pl.z.battlefield.some(x => canAttackNow(x, p));
-    else if (ph === 'block') idle = !blocksPossible() && !assigning && !blockWaiters().length;      // nobody who could block: nothing to stop for
+    else if (ph === 'block') idle = !blocksPossible() && !assigning && !blockWaiters().length && !G.atkPass;      // nobody who could block: nothing to stop for
     else if (ph === 'damage') idle = true;
     else if (ph === 'end') idle = pl.z.hand.length <= (G.rules ? maxHand(p) : 7);
+    if (idle && !/^main/.test(ph) && couldAct(p)) idle = false;      // something you could cast or use: the game stops for you
   }
   const key = `${G.gid}|${G.turn}|${p}|${ph}|${G.seq || 0}`;
   if (!idle) { AS.key = ''; return; }
   if (AS.key !== key) { AS.key = key; AS.at = Date.now(); return; }
   if (Date.now() - AS.at < 120) return;                       // practically at once, as in Arena
-  AS.key = ''; nextPhase();
+  AS.key = '';
+  if (ph === 'block' && dmgPeople().length) { if (!G.atkPass) { atkPassDmg(); render(); } return; }      // the defenders still pass to damage
+  nextPhase();
 }
 
 /* ---------- Bots that cast spells ---------- */
@@ -14234,7 +14287,7 @@ async function botStep(p, pl, key) {
     if (G.batk !== key) { G.batk = key; botAttack(p); return render(); }
     return nextPhase();
   }
-  if (ph === 'block') { if (!blockWaiters().length) nextPhase(); return; }   // people block, then say they are done
+  if (ph === 'block') { if (!blockWaiters().length) { if (dmgPeople().length) { if (!G.atkPass) { atkPassDmg(); render(); } } else nextPhase(); } return; }   // people block and say they are done; the bot passes, then they do
   if (ph === 'end') {
     while (pl.z.hand.length > 7) { const worst = pl.z.hand.slice().sort((a, b) => cmcOf(b) - cmcOf(a))[0]; log(`${pl.name} discards ${worst.card.name}`); moveInst(worst.uid, p, 'graveyard'); }
   }
@@ -14553,13 +14606,13 @@ async function renderLobby() {
            : `<div class="row"><button class="primary" id="jProfile">Make your profile to join</button><span class="dim">just a name and a picture</span></div>`) +
         `<p class="dim" style="margin:0">No deck yet? Open the <b>Decks</b> tab, paste your decklist, then come back here.</p>`
       : '<p class="dim">The room is full.</p>')
-      : `<div class="row"><label>Change deck <select id="jDeck">${opts}</select></label><button id="jSwap">Use this deck</button><button id="jLeave" class="danger">Leave room</button></div>`}
+      : `<div class="row"><label>Change deck <select id="jDeck">${opts}</select></label><button id="jSwap">Use this deck</button></div>`}
     ${host ? `<div class="row"><label>Table size <select id="jSize"><option value="0" ${!size ? 'selected' : ''}>Only the people here</option>${[2, 3, 4, 5, 6, 7, 8].map(k => `<option value="${k}" ${k === size ? 'selected' : ''}>${k} seats, bots take the empty ones</option>`).join('')}</select></label>
         <label>Bots play <select id="jBotDeck"><option value="">a random deck of mine</option>${opts}</select></label></div>
         <div class="row"><label>Starting life <input id="jLife" type="number" value="${lob.life || 40}" style="width:70px"></label>
-        <button class="primary" id="jStart" ${seats.length ? '' : 'disabled'}>Start game (${seats.length} player${seats.length === 1 ? '' : 's'}${nBots ? ` + ${nBots} bot${nBots === 1 ? '' : 's'}` : ''})</button></div>`
+        <button class="primary" id="jStart" ${seats.length ? '' : 'disabled'}>Start game (${seats.length} player${seats.length === 1 ? '' : 's'}${nBots ? ` + ${nBots} bot${nBots === 1 ? '' : 's'}` : ''})</button><button id="jLeave" class="danger">Leave room</button></div>`
       : `<p class="dim" style="margin:0">Waiting for the host to start the game…${nBots ? ` Bots will take the ${nBots} empty seat${nBots === 1 ? '' : 's'}.` : ''}</p>`}
-    <div class="row"><span class="dim" style="font-size:12px;flex:1">${netStatus()}</span>${mine < 0 ? '<button id="jBack">← Back</button>' : ''}</div>`;
+    <div class="row"><span class="dim" style="font-size:12px;flex:1">${netStatus()}</span>${mine < 0 ? '<button id="jBack" class="danger">Leave room</button>' : !host ? '<button id="jLeave" class="danger">Leave room</button>' : ''}</div>`;
   $$('[data-copy]', s).forEach(b => b.onclick = async () => { try { await navigator.clipboard.writeText(b.dataset.copy); toast('Invite link copied. Paste it to your friends.'); } catch { toast('Select the link and press Ctrl+C'); } });
   if ($('#jCopyCode')) $('#jCopyCode').onclick = async () => { try { await navigator.clipboard.writeText(NET.room); toast('Room code copied. Send it to your friends.'); } catch { toast('Select the code and press Ctrl+C'); } };
   if ($('#jTunnel')) $('#jTunnel').onclick = async () => {
@@ -14588,7 +14641,10 @@ async function renderLobby() {
     netModify(d => { const st = d.lobby.seats.find(x => x.cid === NET.cid); if (!st) return false; Object.assign(st, seatFrom(st.name, deck)); });
   };
   if ($('#jLeave')) $('#jLeave').onclick = async () => {
-    await netModify(d => { d.lobby.seats = d.lobby.seats.filter(x => x.cid !== NET.cid); });
+    const others = seats.filter(x => x.cid !== NET.cid);
+    if (host && others.length && !(await confirmBox(`Leave the room? ${others[0].name} becomes the host.${roomBase() ? '' : ' The room stays on your computer: keep your game window open until they are done.'}`))) return;
+    if (!NET) return;
+    await netModify(d => { d.lobby.seats = d.lobby.seats.filter(x => x.cid !== NET.cid); if (d.lobby.host === NET.cid && d.lobby.seats.length) d.lobby.host = d.lobby.seats[0].cid; });      // someone else hosts from now on
     netLeave();
   };
   if ($('#jLife')) $('#jLife').onchange = e => netModify(d => { d.lobby.life = +e.target.value || 40; });
@@ -14913,7 +14969,7 @@ function waitingOn() {
   if (s >= 0) return G.players[s].bot ? null : { seat: s, kind: 'prio' };
   if (stackItems().length) return null;
   const ap = G.players[G.active];
-  if (phase() === 'block') { const d = blockWaiters()[0]; if (d != null) return { seat: d, kind: 'block' }; }
+  if (phase() === 'block') { const d = blockWaiters()[0]; if (d != null) return { seat: d, kind: 'block' }; const d2 = dmgWaiters()[0]; if (d2 != null) return { seat: d2, kind: 'dmg' }; }
   return ap.bot ? null : { seat: G.active, kind: 'turn' };
 }
 function ropeShow(w, left) {
@@ -14942,6 +14998,7 @@ function turnTimerTick() {
     TT.key = ''; TT.burn = true;
     if (w.kind === 'prio') { log(`⏳ ${nm} ${why}: priority passes for them`, 't'); passPriority(w.seat); }
     else if (w.kind === 'block') { log(`⏳ ${nm} ${why}: no more blockers`, 't'); blockDone(w.seat); }
+    else if (w.kind === 'dmg') { log(`⏳ ${nm} ${why}: they pass`, 't'); dmgDone(w.seat); }
     else { log(`⏳ ${nm} ${why}: their turn ends`, 't'); endTurn(); }
   };
   if (away) { if (gone > 1500) moveOn('is away'); return; }

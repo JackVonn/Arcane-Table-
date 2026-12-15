@@ -1,5 +1,5 @@
 // The declare blockers step: every defending player passes before the attacking player can go on to combat damage,
-// and nobody sees another player's blocks until they all have; passing priority is the next-step button
+// and nobody sees another player's blocks until they all have; after the attacker passes to damage, the defenders pass too
 //   bash run.sh tests101.js
 window.addEventListener('load', () => setTimeout(async () => {
   const out = [];
@@ -73,6 +73,8 @@ window.addEventListener('load', () => setTimeout(async () => {
     ok('pressing it does not deal combat damage: the defender is done blocking', phase() === 'block' && P(1).life === 40 && (G.blkOk || []).includes(1) && said(/Bob is done blocking/), `${phase()} ${P(1).life}`);
     ok('…now the attacking player can go on to combat damage', /Deal combat damage/.test(nb().textContent) && !nb().disabled && !blockWaiters().length, nb().textContent);
     await press();
+    ok('…the attacking player passes to damage: now the defender passes too', phase() === 'block' && P(1).life === 40 && G.atkPass && /Bob: Pass to damage/.test(nb().textContent) && !nb().disabled, `${phase()} ${nb().textContent}`);
+    await press();
     ok('…and combat damage is dealt', P(1).life === 38 && phase() !== 'block', `${P(1).life} ${phase()}`);
 
     // on another screen: the attacker waits for the defender
@@ -85,14 +87,14 @@ window.addEventListener('load', () => setTimeout(async () => {
     await press(); seatAs(0); render();
     ok('…once the defender has passed, the attacker can go on', !nb().disabled && /Deal combat damage/.test(nb().textContent) && phase() === 'block', nb().textContent);
     seatAs(null);
-    blockDone(1); await press();
+    blockDone(1); await press(); await press();
     ok('…and damage is dealt', P(1).life === 38, P(1).life);
 
     // every defending person passes, even one who can't block; bots block at once
     start(); a = put(bear, 0); d1 = put(beast, 1, { tapped: true });
     await toBlock([a]);
     ok('a defender who can\'t block still has to pass', blockWaiters().join() === '1' && /Done blocking/.test(nb().textContent), `${blockWaiters()} ${nb().textContent}`);
-    await press(); await press();
+    await press(); await press(); await press();
     ok('…then damage', P(1).life === 38, P(1).life);
     start(); a = put(bear, 0); d1 = put(beast, 1); P(1).bot = true;
     await toBlock([a]);
@@ -114,14 +116,18 @@ window.addEventListener('load', () => setTimeout(async () => {
     ok('…and the log does not tell', !G.log.some(e => /Test Beast blocks/.test(e.msg)));
     seatAs(2); d2.blk = a2.uid; G.seq++; render(); await press(); seatAs(0); render();
     ok('once both have passed, everyone sees every block', el0(d1).classList.contains('blking') && el0(d2).classList.contains('blking') && /Deal combat damage/.test(nb().textContent), nb().textContent);
-    await press(); seatAs(null);
+    await press(); render();
+    ok('the attacking player passes to damage, then waits for both defenders to pass', G.atkPass && phase() === 'block' && nb().disabled && /Waiting for Bob and Cid to pass/.test(nb().textContent), nb().textContent);
+    seatAs(1); render();
+    ok('…Bob\'s button says "Pass to damage"', !nb().disabled && /Pass to damage/.test(nb().textContent), nb().textContent);
+    await press(); seatAs(2); render(); await press(); seatAs(null); await wait(700); await settle();
     ok('…and the log lists them as the step ends', G.log.some(e => /Test Beast blocks Grizzly Bears · Test Beast blocks Grizzly Bears/.test(e.msg)) && where(a) === 'graveyard' && where(a2) === 'graveyard', G.log.slice(-8).map(e => e.msg).join(' | '));
 
     // a defender who has blocked still says they are done
     start(); a = put(bear, 0); d1 = put(beast, 1);
     await toBlock([a]); d1.blk = a.uid; G.seq++; render();
     ok('a defender who has declared a block still passes before damage', blockWaiters().join() === '1' && /Done blocking/.test(nb().textContent), nb().textContent);
-    await press(); await press();
+    await press(); await press(); await press();
     ok('…then damage: the blocker kills the attacker', where(a) === 'graveyard' && P(1).life === 40, `${where(a)} ${P(1).life}`);
     $('#autoStep').checked = true;
 

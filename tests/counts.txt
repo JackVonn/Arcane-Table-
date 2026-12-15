@@ -1,7 +1,7 @@
 tests.js 48
 tests10.js 16
 tests100.js 18
-tests101.js 27
+tests101.js 30
 tests102.js 8
 tests103.js 17
 tests11.js 26
@@ -101,3 +101,4 @@ tests97.js 43
 tests98.js 51
 tests99.js 26
 tests106.js 1
+tests107.js 25

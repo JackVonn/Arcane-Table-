@@ -94,8 +94,8 @@ window.addEventListener('load', () => setTimeout(async () => {
     await combat(bear, [[island, {}]], 'and when the defender has only a land', false);
     await combat(bear, [[bear, { tapped: true }]], 'and when their only creature is tapped', false);
     await combat(flyer, [[bear, {}]], 'and when a flyer attacks into ground creatures (no legal block)', false);
-    blockDone(1); await until(() => phase() === 'damage' || phase() === 'main2', 2000);
-    ok('…once the defender is done blocking, it moves on by itself', phase() === 'damage' || phase() === 'main2', phase());
+    blockDone(1); atkPassDmg(); dmgDone(1); await until(() => phase() === 'damage' || phase() === 'main2', 2000);
+    ok('…once the defender is done blocking and both players have passed to damage, it moves on by itself', phase() === 'damage' || phase() === 'main2', phase());
     await combat(bear, [[bear, {}]], 'but it waits when the defender really could block', false);
     await combat(flyer, [[flyer, {}]], 'and waits when the blocker can reach it', false);
     // against a bot there is nobody at this screen to ask: the bot driver does the blocking
