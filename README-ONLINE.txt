@@ -6,7 +6,7 @@ HOSTING (you)
    you play.
 2. Go to the Play tab, pick your deck and press "Create room". The first time
    you are asked to make a profile (a name and a picture).
-3. In the room, press "Get an invite link". After a few seconds a link appears
+3. In the room, press "Open to online players". After a few seconds a link appears
    (https://....trycloudflare.com/...). Press Copy and send it to your friends.
 4. When everyone shows up in the player list, press "Start game".
 
@@ -22,7 +22,7 @@ code can type it under "Got a room code?" on the host's link.
 
 
 THE INVITE LINK
-- "Get an invite link" uses Cloudflare's free "quick tunnel". No account.
+- "Open to online players" uses Cloudflare's free "quick tunnel". No account.
 - The first time, the game downloads Cloudflare's tunnel program
   (cloudflared.exe, from Cloudflare's official release page on GitHub) into
   this folder, and only keeps it if Windows confirms Cloudflare signed it.
