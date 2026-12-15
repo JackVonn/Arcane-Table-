@@ -37,7 +37,7 @@ tests42.js 33
 tests43.js 48
 tests44.js 43
 tests45.js 66
-tests46.js 32
+tests46.js 33
 tests47.js 46
 tests48.js 54
 tests49.js 45
@@ -73,5 +73,6 @@ tests75.js 83
 tests76.js 31
 tests77.js 109
 tests78.js 43
+tests79.js 154
 tests8.js 9
 tests9.js 16

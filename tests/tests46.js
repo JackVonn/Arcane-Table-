@@ -116,7 +116,11 @@ window.addEventListener('load', () => setTimeout(async () => {
     start();
     await cast(ritual);
     ok('Cabal Ritual without threshold: {B}{B}{B}, not eight', pool(0) === 'BBB', pool(0));
-    ok('…and the threshold line is not carried out blindly', !/BBBBB/.test(steps(ritual.text)) && effectProgram(ritual.text).steps.filter(s => s.op === 'mana').length === 1, steps(ritual.text));
+    ok('…the threshold line is read as "this instead, with seven cards in the graveyard"', effectProgram(ritual.text).steps.filter(s => s.op === 'mana').length === 2 && !!effectProgram(ritual.text).steps[1].iff && !!effectProgram(ritual.text).steps[0].unless, steps(ritual.text) + ' ' + JSON.stringify(effectProgram(ritual.text).steps.map(s => [s.iff, s.unless])));
+    start();
+    for (let i = 0; i < 7; i++) give(bear, 0, 'graveyard');
+    await cast(ritual);
+    ok('Cabal Ritual with threshold: {B}{B}{B}{B}{B}, not eight', pool(0) === 'BBBBB', pool(0));
     start();
     put(bear); put(elf); put(elf);
     await cast(hymn);

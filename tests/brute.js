@@ -24,7 +24,9 @@ window.addEventListener('load', () => setTimeout(async () => {
     const put = (card, p) => { const x = inst(card, p); delete x.sick; G.players[p].z.battlefield.push(x); return x; };
     const give = (card, p, zone) => { const x = inst(card, p); G.players[p].z[zone || 'hand'].push(x); return x; };
     const rich = () => { for (const pl of G.players) pl.pool = { W: 40, U: 40, B: 40, R: 40, G: 40, C: 40 }; };
-    const drain = async () => { for (let i = 0; i < 40 && stackItems().length; i++) { rich(); stat.resolved++; await resolveTop(); } if (stackItems().length) throw new Error('the stack never empties'); };
+    // The table is not drawn here, and drawing it is what looks for creatures with lethal damage (rule 704), so that is
+    // done by hand after each thing resolves: without it Apex Altisaur went on fighting a Bear that should have been dead.
+    const drain = async () => { for (let i = 0; i < 40 && stackItems().length; i++) { rich(); stat.resolved++; await resolveTop(); if (G.rules) checkState(); } if (stackItems().length) throw new Error('the stack never empties'); };
     const main = () => { G.active = 0; G.phase = 'main1'; delete G.blkDone; delete G.blkGo; G.passed = []; rich(); G.players[0].landsPlayed = 0; G.players[0].energy = 9; };
     const errsSeen = () => window.__errs.length;
     const wasCast = new Set(), ct0 = castTriggers; castTriggers = function (uid) { wasCast.add(uid); return ct0.apply(this, arguments); };

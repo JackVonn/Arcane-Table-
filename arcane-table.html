@@ -2087,11 +2087,11 @@ function findInst(uid) {
 function findCardObj(id) { for (const pl of G.players) for (const z in pl.z) for (const x of pl.z[z]) if (x.card.id === id) return x.card; return null; }
 let DEALING = false;                                    // opening hands are being dealt: nothing is "drawn this turn" yet
 function draw(p, n = 1) {
-  const pl = G.players[p], got = []; let k = 0, left = n, exempt = 0;
+  const pl = G.players[p], got = []; let k = 0, left = n, exempt = 0, stepFirst = -1;
   while (left > 0) {
     if (G.rules && !DEALING) {                              // "If you would draw a card except the first one you draw in each of your draw steps, draw two cards instead."
       if (exempt > 0) exempt--;
-      else if (phase() === 'draw' && G.active === p && pl.dsT !== turnKey()) pl.dsT = turnKey();
+      else if (phase() === 'draw' && G.active === p && pl.dsT !== turnKey()) { pl.dsT = turnKey(); stepFirst = k; }
       else {
         const dbl = pl.z.battlefield.filter(y => says(y, p, /^if you would draw a card except the first one you draw in each of your draw steps, draw two cards instead$/i));
         if (dbl.length) { const extra = (1 << Math.min(dbl.length, 6)) - 1; left += extra; exempt = extra; log(`${dbl[0].card.name}: ${pl.name} draws ${extra + 1} cards instead of one`, 't'); }
@@ -2106,6 +2106,7 @@ function draw(p, n = 1) {
     }
     if (!pl.z.library.length) break;
     const x = pl.z.library.shift(); pl.z.hand.push(x); got.push(x); k++; left--;
+    if (G.rules && !DEALING) x.drawnT = turnKey();          // "cards in your hand drawn this turn" (Sylvan Library)
   }
   if (k) log(`${pl.name} draws ${k}`);
   if (k && G.rules && !DEALING) {                          // "whenever a player draws a card" abilities; a miracle
@@ -2115,7 +2116,7 @@ function draw(p, n = 1) {
       G.draws.by[p] = (G.draws.by[p] || 0) + 1;
       const mc = G.draws.by[p] === 1 && G.turn >= 1 && !(G.mull && Object.values(G.mull).includes('ask')) ? kwCost(got[i].card, 'miracle') : '';      // the first card drawn this turn (rule 702.94)
       if (mc) pushAbility(got[i], p, `Miracle: you may reveal ~ and cast it for ${mc}.`, { ctx: {}, kind: 'trig', zc: { k: 'miracle', uid: got[i].uid, cost: mc } });
-      if (any) watchDraw(p, G.draws.by[p]);
+      if (any) watchDraw(p, G.draws.by[p], i === stepFirst);
     }
   }
   if (left > 0) {
@@ -3258,6 +3259,7 @@ function prevLeft(t, n, name, src, combat) {
   if (!G.rules || !(n > 0) || !t) return n;
   const now = turnKey();
   if (G.noPrev === now) return n;
+  if (!t.card && t.protE) { log(`The damage to ${name} is prevented (protection from everything)`, 't'); return 0; }
   { const sp = staticPrev(src, t, !!combat); if (sp) { log(`${sp}: the damage to ${name} is prevented`, 't'); return 0; } }
   if (t.card && !t.faceDown && /*detect*//prevent that damage/i.test(textOf(t.card)) && linesOf(t).some(l => /^if damage would be dealt to (?:~|this creature), prevent that damage\. remove a \+1\/\+1 counter from (?:~|this creature)\.?$/i.test(l))) {      // Phantom Nantuko
     if ((t.counters['+1/+1'] || 0) > 0) t.counters['+1/+1']--;
@@ -3910,6 +3912,15 @@ function cardNow(x) {
   return c;
 }
 // Everything a permanent has right now (p = its controller)
+const GY_KW = /^as long as (?:this card|~) is in your graveyard and you control an? (plains|island|swamp|mountain|forest), creatures you control have (flying|first strike|trample|haste|vigilance|reach|menace|deathtouch|lifelink|swampwalk|shadow|fear)$/i;
+const gyKwOf = card => memoize(card, 'gyk', () => {
+  const nm = String(card.name || '').split(' // ')[0];
+  for (const l of String(card.text || '').split('\n')) {
+    const m = l.trim().replace(/\.$/, '').split(nm).join('~').match(GY_KW);
+    if (m && KEYWORDS.includes(m[2].toLowerCase())) return { land: m[1][0].toUpperCase() + m[1].slice(1).toLowerCase(), kw: m[2].toLowerCase() };
+  }
+  return null;
+});
 function kws(x, p) {
   const bo = bonuses(x, p);
   const s = new Set(x.faceDown || bo.loseAll ? [] : printedKeywords(x.card, !!(x.flipped && x.card.back)));
@@ -3920,6 +3931,11 @@ function kws(x, p) {
   for (const k in x.counters || {}) if (x.counters[k] > 0 && KEYWORDS.includes(k)) s.add(k);       // keyword counters: a lifelink counter gives lifelink (rule 122.1b)
   // "…gains indestructible for as long as you control Thancred Waters": lasts while that permanent stays with that player
   for (const g of x.kwW || []) { const f = findInst(g.src); if (f && f.zone === 'battlefield' && f.p === g.p) g.kw.forEach(k => s.add(k)); }
+  if (x.kwN && Array.isArray(x.kwN.kw)) x.kwN.kw.forEach(k => { if (KEYWORDS.includes(k)) s.add(k); });      // "…until your next turn"
+  // "As long as this card is in your graveyard and you control a Mountain, creatures you control have haste." (Anger, Wonder, Brawn, Filth, Valor)
+  if (G && G.rules && G.players[p] && G.players[p].z.graveyard.length && (x.faceDown || /\bCreature\b/.test(typeOf(x))))
+    for (const y of G.players[p].z.graveyard) { const g = gyKwOf(y.card); if (g && !s.has(g.kw) && G.players[p].z.battlefield.some(l => !l.faceDown && isSub(l, g.land))) s.add(g.kw); }
+  (x.kwOffT || []).forEach(k => s.delete(k));                  // "…lose hexproof and indestructible until end of turn" (Shadowspear)
   return s;
 }
 // A card's colours, read from its mana cost (rule 202.2). Lands and most tokens come out colourless.
@@ -4793,10 +4809,12 @@ function watchDies(x, p) {
   }, { back: x, p });
 }
 // "Whenever an opponent draws a card, …", "Whenever you draw a card, …", "Whenever you draw your second card each turn, …"
-function watchDraw(p, nth) {
+function watchDraw(p, nth, stepFirst) {
   G.players.forEach((pl, q) => pl.z.battlefield.forEach(y => {
     if (y.faceDown) return;
     for (const line of linesOf(y)) {
+      const bm = line.match(/^whenever an opponent draws a card except the first one they draw in each of their draw steps, (.+)$/i);      // Orcish Bowmasters
+      if (bm) { if (q !== p && !stepFirst) pushAbility(y, q, bm[1], { ctx: { hitP: p }, kind: 'trig' }); continue; }
       let m = line.match(/^whenever (you draw your|an opponent draws their|a player draws their) (second|third) card each turn, (.+)$/i);
       if (m) { const w = m[1].toLowerCase(); if ((w.startsWith('you') ? q === p : w.startsWith('an opp') ? q !== p : true) && nth === (m[2].toLowerCase() === 'second' ? 2 : 3)) pushAbility(y, q, m[3], { ctx: { hitP: p }, kind: 'trig' }); continue; }
       m = line.match(/^whenever (you draw|an opponent draws|a player draws) a card, (.+)$/i);
@@ -5373,6 +5391,7 @@ function unreadLines(card, lines) {
       if (isKwLine(l)) { for (const part of (/^enchant /i.test(l) ? [l] : l.split(/[,;]\s*/))) if (!kwKnown(part)) out.push({ kind: 'keyword', text: part.trim() }); continue; }      // "Enchant creature, land, or planeswalker" is one keyword
       if (spell || isTrigLine(l) || /^•/.test(l)) continue;                                           // said when it resolves or when it should trigger
       if (/^[^:.]+: .+$/.test(l) && (/\{|^(sacrifice|pay|discard|remove|exile|tap|return|put|reveal)\b/i.test(l.split(':')[0]) || /^[+−–-]?(\d+|X)$/.test(l.split(':')[0]))) continue;      // an ability to use
+      if (GY_KW.test(l.replace(/\.$/, ''))) continue;         // Anger, Wonder: kws() applies it from the graveyard
       let gs = g.status.get(l);
       if (gs == null && lines) { g2 = g2 || cardGrants({ ...card, id: card.id + '~u' + strHash(lines.join('|')), text: lines.join('\n') }); gs = g2.status.get(l); }      // "Elf creatures you control get +1/+1" once a type is chosen
       if (gs === 'ok') continue;
@@ -6294,6 +6313,10 @@ function stepTriggers(mine, anyones) {
   const theirs = /^at the beginning of each (?:opponent's|other player's) /i;      // not on your own turn
   G.players.forEach((pl, q) => { if (pl.lost) return; for (const [y, only] of workingCards(pl)) { if (q === G.active) fire(y, q, mine, { hitP: G.active }, only); fire(y, q, anyones, { hitP: G.active }, only, q === G.active ? line => !theirs.test(line) : null); } });
   if (mine === 'upkeepMine') { hostUpkeep(); exileUpkeep(); if (G.rules) epicUpkeep(); }
+  if ((mine === 'mainMine' || mine === 'main2Mine') && G.rules && (G.delayed || []).some(d => d.k === 'mainMana' && d.p === G.active)) {      // Mana Drain: "at the beginning of your next main phase, add…"
+    for (const d of G.delayed.filter(d => d.k === 'mainMana' && d.p === G.active)) { const k = Math.max(0, Math.min(99, Math.floor(+d.n) || 0)); poolOf(G.players[d.p]).C += k; log(`${String(d.name)}: ${G.players[d.p].name} adds ${k} colorless mana (the beginning of their main phase)`, 't'); }
+    G.delayed = G.delayed.filter(d => !(d.k === 'mainMana' && d.p === G.active));
+  }
   if (mine === 'mainMine') { sagaStep(); if (G.rules) G.players.forEach(pl => pl.z.exile.forEach(x => { if (x.paradigm === G.active) pushAbility(x, G.active, 'Paradigm: you may cast a copy of ~ without paying its mana cost.', { ctx: {}, kind: 'trig', zc: { k: 'paradigm', uid: x.uid } }); })); }
 }
 const typeIs = (type, w) => new RegExp('\\b' + w + '\\b', 'i').test(type);
@@ -6425,7 +6448,7 @@ function leaveBattlefield(x, stays) {
   if (stays) { x.sick = true; return; }
   x.lkCtr = G.rules ? { ...x.counters } : undefined;       // what it looked like as it left: "a creature with a +1/+1 counter on it dies"
   if (x.att != null) x.lkAtt = x.att; else delete x.lkAtt;  // what it was attached to as it left (Animate Dead)
-  for (const k of ['atk1', 'dmg', 'dt', 'bonP', 'bonT', 'kwP', 'kwT', 'abT', 'tribute', 'prep', 'doors', 'level', 'pair', 'raN', 'suspected', 'detain', 'abP', 'prevAll', 'prevN', 'noDmg', 'noDmgC', 'prot', 'defeated', 'crafted', 'att', 'sick', 'orphan', 'becameAura', 'exh', 'solved', 'saddledT', 'saddledBy', 'devoured', 'mustAtk', 'legOK', 'kwW', 'loyT', 'chosen', 'chosenCol', 'chosenMode', 'onceT', 'protT', 'crewT', 'mt', 'attackedT', 'omHit', 'omEnt', 'omDis', 'lossT', 'wasKicked', 'wasX', 'regen', 'renowned', 'chosenAny', 'chosenP', 'starNote', 'tapSeen', 'omAt', 'omLv', 'omGv', 'omSac', 'omGy', 'omTap', 'gainT', 'monstrous', 'frozen', 'pin', 'stay', 'dieExile', 'wasCf', 'kickN', 'impend', 'unbl', 'ctlWas', 'lureT', 'mbbT', 'xBlkT', 'be', 'ovS', 'noAb', 'swT', 'hurtT', 'mustBlkT']) delete x[k];
+  for (const k of ['atk1', 'dmg', 'dt', 'bonP', 'bonT', 'kwP', 'kwT', 'abT', 'tribute', 'prep', 'doors', 'level', 'pair', 'raN', 'suspected', 'detain', 'abP', 'prevAll', 'prevN', 'noDmg', 'noDmgC', 'prot', 'defeated', 'crafted', 'att', 'sick', 'orphan', 'becameAura', 'exh', 'solved', 'saddledT', 'saddledBy', 'devoured', 'mustAtk', 'legOK', 'kwW', 'loyT', 'chosen', 'chosenCol', 'chosenMode', 'onceT', 'protT', 'crewT', 'mt', 'attackedT', 'omHit', 'omEnt', 'omDis', 'lossT', 'wasKicked', 'wasX', 'regen', 'renowned', 'chosenAny', 'chosenP', 'starNote', 'tapSeen', 'omAt', 'omLv', 'omGv', 'omSac', 'omGy', 'omTap', 'gainT', 'monstrous', 'frozen', 'pin', 'stay', 'dieExile', 'wasCf', 'kickN', 'impend', 'unbl', 'ctlWas', 'lureT', 'mbbT', 'xBlkT', 'be', 'ovS', 'noAb', 'swT', 'hurtT', 'mustBlkT', 'kwOffT', 'kwN', 'hexFromT', 'wasCast']) delete x[k];
   if (x.noCr) { x.wasNoCr = true; delete x.noCr; }
   delete x.noCrDev; delete x.defFree; delete x.cl; delete x.clCtr; delete x.stOn; delete x.enc;
   for (const pl of G.players) for (const y of pl.z.battlefield) {
@@ -6595,12 +6618,22 @@ let sbaBusy = false;
 /* A life total is watched as it changes: two lifelink creatures are two gains (Soul Warden style abilities see each),
    and gaining 2 and losing 2 is a gain and a loss, not nothing. The changes wait here until the next look. */
 const LIFE_EV = new WeakMap(); let lifeQuiet = false;
+// "Your life total can't change." — until end of turn (Flare of Fortitude), until your next turn (Teferi's Protection), or while a permanent says so (Platinum Emperion)
+function lifeLocked(pl) {
+  if (!G || !G.rules) return false;
+  const lk = pl.lifeLock;
+  if (lk && (lk.next || lk.k === turnKey())) return true;
+  const i = G.players.indexOf(pl);
+  return i >= 0 && pl.z.battlefield.some(y => !y.faceDown && /life total can't change/i.test(y.card.text || '') && says(y, i, /^your life total can't change$/i));
+}
 function lifeWatch(pl) {
   const d = Object.getOwnPropertyDescriptor(pl, 'life');
   if (d && d.set) return;
   let v = pl.life;
   Object.defineProperty(pl, 'life', { enumerable: true, configurable: true, get: () => v,
-    set: nv => { if (typeof nv === 'number' && nv !== v && !lifeQuiet) { const l = LIFE_EV.get(pl) || []; l.push(nv - v); LIFE_EV.set(pl, l); } v = nv; } });
+    set: nv => {
+      if (typeof nv === 'number' && nv !== v && !lifeQuiet && lifeLocked(pl)) { if (G && G.rules) log(`${pl.name}'s life total can't change: it stays at ${v}`, 't'); return; }
+      if (typeof nv === 'number' && nv !== v && !lifeQuiet) { const l = LIFE_EV.get(pl) || []; l.push(nv - v); LIFE_EV.set(pl, l); } v = nv; } });
 }
 // "Whenever enchanted creature becomes tapped, …", "Whenever a creature an opponent controls becomes tapped, …", "Whenever a permanent becomes untapped, …"
 function watchTap(x, p, now) {
@@ -7395,7 +7428,7 @@ function parseSpec(raw) {
   if (own) sp.gReq = parts.map(q => ({ adj: q.adj, non: q.non, any: q.any }));
   if (!sp.types.length) { sp.types = ['permanent']; if (!sp.adj.includes('token') && !sp.adj.includes('commander')) sp.loose = true; }      // "token you control" is a full description
   if (sp.withs === 'lesser power') { sp.lesser = true; sp.withs = ''; }      // mentor: less power than the creature whose ability it is
-  if (sp.withs && !/^(power|toughness) \d+ or (less|greater)$|^mana value \d+ or (less|greater)$/.test(sp.withs) && !KEYWORDS.includes(sp.withs) && !WITH_CTR.test(sp.withs)) sp.loose = true;
+  if (sp.withs && !/^(power|toughness) \d+ or (less|greater)$|^mana value \d+(?: or (?:less|greater))?$/.test(sp.withs) && !KEYWORDS.includes(sp.withs) && !WITH_CTR.test(sp.withs)) sp.loose = true;
   return sp;
 }
 function specMatch(sp, x, xp, me, srcUid) {
@@ -7446,6 +7479,7 @@ function specMatch(sp, x, xp, me, srcUid) {
       if (!spared) { const v = pt(x, xp)[m[1] === 'power' ? 0 : 1]; if (m[3] === 'less' ? v > +m[2] : v < +m[2]) return false; }
     }
     else if ((m = sp.withs.match(/^mana value (\d+) or (less|greater)$/))) { const v = x.card.cmc || 0; if (m[2] === 'less' ? v > +m[1] : v < +m[1]) return false; }
+    else if ((m = sp.withs.match(/^mana value (\d+)$/))) { if ((x.card.cmc || 0) !== +m[1]) return false; }
     else if (KEYWORDS.includes(sp.withs)) { if (!(gs.length > 1 && gs.slice(0, -1).some(fitsG)) && !kws(x, xp).has(sp.withs)) return false; }      // "artifact, enchantment, or creature with flying"
     else if ((m = sp.withs.match(WITH_CTR))) { const cs = x.lkCtr || x.counters || {}, any = Object.values(cs).some(v => v > 0); if (m[1] === 'no' ? any : m[1] ? !(cs[m[1]] > 0) : !any) return false; }
   }
@@ -7464,7 +7498,8 @@ function spellFits(sp, f) {
   // "artifact or creature spell": one of the kinds named. "creature or legendary spell": the second has no kind, only a word
   if (sp.gReq ? !gs.some(fitsG) : want.length && !want.some(fitsG)) return false;
   if (!sp.gReq || !mixed) { if (!sp.non.every(nonOK) || !sp.adj.every(adjOK) || !(sp.adjAny || []).every(any => any.some(adjOK))) return false; }
-  const m = (sp.withs || '').match(/^mana value (\d+) or (less|greater)$/);
+  const m = (sp.withs || '').match(/^mana value (\d+) or (less|greater)$/), mEq = (sp.withs || '').match(/^mana value (\d+)$/);      // "Counter target spell with mana value 1." (Mental Misstep)
+  if (mEq && (f.x.card.cmc || 0) + (f.x.xv || 0) * ((String(f.x.card.mana || '').match(/\{X\}/g) || []).length) !== +mEq[1]) return false;
   if (m) { const v = (f.x.card.cmc || 0) + (f.x.xv || 0) * ((String(f.x.card.mana || '').match(/\{X\}/g) || []).length); if (m[2] === 'less' ? v > +m[1] : v < +m[1]) return false; }
   return true;
 }
@@ -7479,8 +7514,12 @@ function bounceSpell(uid, name) {
   moveInst(uid, f.x.owner, to);
 }
 // "You have hexproof." (Leyline of Sanctity, Witchbane Orb)  "You have shroud." (Ivory Mask): can player `me` not target player i?
-function playerShield(i, me) {
+function playerShield(i, me, src) {
   if (!G.rules) return false;
+  const q = G.players[i];
+  if (q.protE) return true;                                   // protection from everything: nothing can target them
+  if (me !== i && q.hexT === turnKey()) return true;          // "You and permanents you control gain hexproof until end of turn."
+  if (me !== i && src && src.card && q.hexFromT && q.hexFromT.k === turnKey() && [...colorsOf(src.card)].some(ch => (q.hexFromT.cols || []).includes(ch))) return true;
   for (const y of G.players[i].z.battlefield) for (const t of staticSents(y, i)) { const m = t.match(/^you have (hexproof|shroud)$/i); if (m && (/shroud/i.test(m[1]) || me !== i)) return true; }
   return false;
 }
@@ -7500,12 +7539,13 @@ function candidates(sp, me, src) {
     if (!spellOrPerm(sp)) return out;
   }
   if (sp.types.includes('player') || sp.types.includes('opponent'))
-    G.players.forEach((pl, i) => { if (!pl.lost && !((sp.ctrl === 'opp' || !sp.types.includes('player')) && i === me) && !playerShield(i, me)) out.push({ k: 'player', p: i }); });
+    G.players.forEach((pl, i) => { if (!pl.lost && !((sp.ctrl === 'opp' || !sp.types.includes('player')) && i === me) && !playerShield(i, me, src)) out.push({ k: 'player', p: i }); });
   G.players.forEach((pl, i) => pl.z.battlefield.forEach(x => {
     if (!specMatch(sp, x, i, me, srcUid)) return;
     if (!x.faceDown) {
       const k = kws(x, i);
       if (k.has('shroud') || (k.has('hexproof') && i !== me)) return;
+      if (i !== me && src && src.card && x.hexFromT && x.hexFromT.k === turnKey() && [...colorsOf(src.card)].some(ch => (x.hexFromT.cols || []).includes(ch))) return;      // hexproof from blue and from black (Veil of Summer)
       if (src && protectedFrom(x, i, src)) return;
     }
     out.push({ k: 'perm', uid: x.uid, p: i });
@@ -7679,6 +7719,7 @@ function cardFilter(what) {
   for (;;) {
     if ((m = w.match(/^(.*?) ?with mana value (\d+) or (less|greater)$/i))) { const n = +m[2], le = /less/i.test(m[3]); extra.push(c => le ? (c.cmc || 0) <= n : (c.cmc || 0) >= n); w = m[1].trim(); continue; }
     if ((m = w.match(/^(.*?) ?with mana value (\d+)$/i))) { const n = +m[2]; extra.push(c => (c.cmc || 0) === n); w = m[1].trim(); continue; }
+    if ((m = w.match(/^(.*?) ?with a basic land type$/i))) { extra.push(c => /\b(?:Plains|Island|Swamp|Mountain|Forest)\b/.test(front(c))); w = m[1].trim(); continue; }
     if ((m = w.match(/^(.*?) ?with (power|toughness) (\d+) or (less|greater)$/i))) {
       const k = /power/i.test(m[2]) ? 0 : 1, n = +m[3], le = /less/i.test(m[4]);
       extra.push(c => { const v = parseInt(String(c.pt || '').split(' // ')[0].split('/')[k], 10); return !isNaN(v) && (le ? v <= n : v >= n); }); w = m[1].trim(); continue;
@@ -7735,6 +7776,8 @@ function countPhrase(raw, p, src, dry) {
     return m[1] ? cs[m[1]] || 0 : Object.values(cs).reduce((a, v) => a + (v > 0 ? v : 0), 0);
   }
   if (/^creatures? that died this turn$/.test(ph)) return dry ? 0 : (G.diedN && G.diedN.k === turnKey() ? G.diedN.n : 0);
+  if (/^cards? named ~ in (?:each|all) graveyards?$/.test(ph)) return dry ? 0 : (src ? G.players.reduce((k, q) => k + q.z.graveyard.filter(y => y.card.name === src.card.name).length, 0) : 0);
+  if ((m = ph.match(/^(.+? with (?:an? )?[a-z0-9+\/-]+ counters? on) (?:it|them)$/)) && !/\b(it|its|that|those|this way|each of)\b/.test(m[1])) { const sp = parseSpec(m[1] + ' it'); if (sp && !sp.bad && !sp.loose) return dry ? 0 : allMatching(sp, p, src).length; }
   if (/\b(it|its|that|those|this way|each of)\b/.test(ph)) return null;
   // domain: "for each basic land type among lands you control"
   if (/^basic land types? among lands you control$/.test(ph)) return dry ? 0 : ['Plains', 'Island', 'Swamp', 'Mountain', 'Forest'].filter(w => G.players[p].z.battlefield.some(y => !y.faceDown && typeIs(typeOf(y), 'land') && isSub(y, w))).length;
@@ -7788,6 +7831,7 @@ function devotion(p, cols) {
    creature's mana value". A number, or null when the words are not understood (dry = only asking whether they are). */
 function amountOf(raw, p, src, last, dry) {
   const t = String(raw).toLowerCase().trim().replace(/\.$/, ''); let m;
+  if ((m = t.match(/^(\d+|one|two|three) plus (.+)$/))) { const v = amountOf(m[2], p, src, last, dry); return v == null ? null : v + (WORDN[m[1]] || +m[1]); }      // "2 plus the sacrificed creature's mana value" (Eldritch Evolution)
   if ((m = t.match(/^the number of (.+)$/))) return countPhrase(m[1], p, src, dry);
   if ((m = t.match(/^your devotion to (white|blue|black|red|green)(?: and (white|blue|black|red|green))?$/))) return dry ? 0 : devotion(p, [m[1], m[2]].filter(Boolean).map(w => COLOR_WORD[w]));
   if ((m = t.match(/^(?:~|this creature|this permanent)'s (power|toughness)$/))) { if (dry) return 0; const f = src ? findInst(src.uid) : null, v = f && f.zone === 'battlefield' ? pt(f.x, f.p) : src && src.lkPT ? src.lkPT : [0, 0]; return Math.max(0, v[m[1] === 'power' ? 0 : 1]); }
@@ -7806,6 +7850,11 @@ function amountOf(raw, p, src, last, dry) {
 // Takes a counted amount out of a sentence: "…, where X is the number of P", "… for each P", "gain life equal to the number of P"
 function countClause(s) {
   const t = s.replace(/\.$/, ''), known = ph => countPhrase(ph, 0, null, true) != null, amt2 = ph => amountOf(ph, 0, null, null, true) != null; let m;
+  // "…equal to the number of cards in your hand plus one" (Sea Gate Restoration)
+  { const pm = t.match(/^(.*) plus (one|two|three|\d+)$/i), cc = pm ? countClause(pm[1]) : null; if (cc && !cc.each && !cc.xroll) return { ...cc, xplus: (cc.xplus || 0) + (WORDN[pm[2].toLowerCase()] || +pm[2]) }; }
+  // "Roll a d20. You create a number of Treasure tokens equal to the result." (Ancient Copper Dragon)
+  if ((m = t.match(/^(.*?)creates? a number of (.+?) equal to the result$/i))) return { s: `${m[1]}create X ${m[2]}`, xroll: true };
+  if ((m = t.match(/^(.*?)(draws?) cards equal to the result$/i))) return { s: `${m[1]}${m[2]} X cards`, xroll: true };
   if ((m = t.match(/^(.*), where x is the number of (.+)$/i)) && known(m[2])) return { s: m[1], xq: m[2] };
   if ((m = t.match(/^(.*), where x is (.+)$/i)) && amt2(m[2])) return { s: m[1], xa: m[2] };
   if ((m = t.match(/^(.*?)(gains?|loses?) life equal to the number of (.+)$/i)) && known(m[3])) return { s: `${m[1]}${m[2]} X life`, xq: m[3] };
@@ -7862,6 +7911,19 @@ function condCheck(raw, p, src, last, dry) {
   if ((m = t.match(/^(you|an opponent|that player) controls? (an?|another) (.+)$/)) && okPhrase(m[3])) return dry ? true : seatOf(m[1]).some(q => countFor(q, (m[2] === 'another' && !/^other /.test(m[3]) ? 'other ' : '') + m[3]) > 0);      // "another Elf": not this one
   if ((m = t.match(/^you have (\d+) or (more|less) life$/))) return dry ? true : (m[2] === 'more' ? G.players[p].life >= +m[1] : G.players[p].life <= +m[1]);
   if (t === "it's your turn" || t === "it's not your turn") return dry ? true : (G.active === p) === (t === "it's your turn");
+  // "if you cast it" (The One Ring), "if its power is 3 or greater" (Tribute to the World Tree), what opponents cast this turn (Veil of Summer, Mindbreak Trap)
+  if (t === 'you cast it' || t === 'you cast it from your hand') return dry ? true : !!src && !!src.wasCast && (t === 'you cast it' || src.wasCast === 'hand');
+  if ((m = t.match(/^(?:its|that creature's) (power|toughness) is (\d+) or (greater|less)$/))) { if (dry) return true; const f = last && last.k === 'perm' ? findInst(last.uid) : null, v = f && f.zone === 'battlefield' ? pt(f.x, f.p)[m[1] === 'power' ? 0 : 1] : last && last.pw ? last.pw[m[1] === 'power' ? 0 : 1] : null; return v != null && (m[3] === 'greater' ? v >= +m[2] : v <= +m[2]); }
+  if ((m = t.match(/^an opponent (?:has )?cast an? (white|blue|black|red|green)(?: or (white|blue|black|red|green))? spell this turn$/))) {
+    if (dry) return true; const by = G.casts && G.casts.key === turnKey() ? G.casts.by : {}, cs = [m[1], m[2]].filter(Boolean).map(w => COLOR_WORD[w]);
+    return opponentsOf(p).some(q => (by[q] || []).some(e => cs.some(ch => String(e).split('|')[1].includes(ch))));
+  }
+  if ((m = t.match(new RegExp(`^an opponent (?:has )?cast ${NW} or more spells this turn$`)))) { if (dry) return true; const by = G.casts && G.casts.key === turnKey() ? G.casts.by : {}; return opponentsOf(p).some(q => (by[q] || []).length >= num(m[1])); }
+  if ((m = t.match(new RegExp(`^you control ${NW} or more lands with different names$`)))) { if (dry) return true; return new Set(G.players[p].z.battlefield.filter(x => !x.faceDown && /\bLand\b/.test(typeOf(x))).map(x => x.card.name)).size >= num(m[1]); }      // Field of the Dead
+  if (t === "it doesn't have the same name as another creature you control or a creature card in your graveyard") {      // Guardian Project
+    if (dry) return true; const f = last && last.k === 'perm' ? findInst(last.uid) : null; if (!f) return false; const nm = f.x.card.name, pl0 = G.players[p];
+    return !pl0.z.battlefield.some(y => y.uid !== f.x.uid && !y.faceDown && isCreature(y) && y.card.name === nm) && !pl0.z.graveyard.some(y => /\bCreature\b/.test((y.card.type || '').split(' // ')[0]) && y.card.name === nm);
+  }
   if ((m = t.match(new RegExp(`^there are ${NW} or more (creature |land |instant and/or sorcery |instant and sorcery |artifact |enchantment |permanent |)cards in your graveyard$`)))) {      // threshold and its like
     if (dry) return true;
     const w = m[2].trim(), gy = G.players[p].z.graveyard, tp = y => (y.card.type || '').split(' // ')[0];
@@ -7941,7 +8003,7 @@ function kwListOf(str) {
 }
 // One sentence → steps, or null when it is more than the engine understands. T collects the targets it needs.
 function parseSentence(s, T) {
-  s = s.trim().replace(/\.$/, '').replace(/^then,? /i, '').replace(/^(that creature|it|they) also /i, '$1 ').replace(/^you (scry|surveil) (?=\S+$)/i, '$1 ');
+  s = s.trim().replace(/\.$/, '').replace(/^then,? /i, '').replace(/^(that creature|it|they) also /i, '$1 ').replace(/^you (scry|surveil) (?=\S+$)/i, '$1 ').replace(/^((?:permanents|creatures|artifacts) you control) also /i, '$1 ');
   let may = false, cond = '', m;
   if (/^if you control a commander, you may cast this spell without paying its mana cost$/i.test(s)) return [{ op: 'noop', may: false, cond: '', text: s }];
   if ((m = s.match(/^if (?:this spell|~|it) was kicked, (.+)$/i))) { if (/\binstead\b/i.test(m[1])) return null; cond = 'kicked'; s = m[1]; }
@@ -7983,7 +8045,7 @@ function parseSentence(s, T) {
   const WHO = '(you |target player |target opponent |each player |each opponent |its controller |that player |defending player |its owner )?';
 
   // ----- "up to two target creatures", "two target creatures": one step for each target -----
-  if ((m = s.match(/^(.*?)\b(?:each of )?(up to )?(two|three|four|five) (other )?target ((?:[a-z'-]+ )*?)(creature|permanent|player|opponent|artifact|enchantment|land|planeswalker|token)s\b(.*)$/i)) && !/\btarget\b/i.test(m[1] + m[7])) {
+  if ((m = s.replace(/\bone or two (other )?target\b/i, 'up to two $1target').match(/^(.*?)\b(?:each of )?(up to )?(two|three|four|five) (other )?target ((?:[a-z'-]+ )*?)(creature|permanent|player|opponent|artifact|enchantment|land|planeswalker|token)s\b(.*)$/i)) && !/\btarget\b/i.test(m[1] + m[7])) {
     const k = WORDN[m[3].toLowerCase()], CTL = "(?: (?:you control|an opponent controls|you don't control|your opponents control))?";
     const rest = m[7].replace(new RegExp(`^(${CTL}) each\\b`, 'i'), '$1')
       .replace(new RegExp(`^(${CTL}) (get|gain|have|lose|become|don't|draw|discard|mill|sacrifice|create|fight|phase|explore)\\b`, 'i'), (t, a, v) => `${a} ${/^don't$/i.test(v) ? "doesn't" : /^have$/i.test(v) ? 'has' : v + 's'}`);
@@ -7992,6 +8054,66 @@ function parseSentence(s, T) {
     for (let i = 0; i < k; i++) { const st = parseSentence(one1, T); if (!st || st.some(x => x.op === 'manual')) { T.length = keep; all.length = 0; break; } all.push(...st.map(x => ({ ...x, text }))); }
     if (all.length) return all;
   }
+  // ----- sentences on the most-played cards that were still left to the players -----
+  // "Creatures you control gain trample and get +X/+X until end of turn." (Craterhoof Behemoth): the usual sentence, said the other way round
+  if ((m = s.match(/^(.+?) gains? ([a-z ,]+?) and gets? ([+-](?:\d+|x)\/[+-](?:\d+|x))( until end of turn)?$/i)) && !/\b(?:gets?|gains?)\b/i.test(m[1])) {
+    const keep = T.length, r = parseSentence(`${m[1]} gets ${m[3]} and gains ${m[2]}${m[4] || ''}`, T);
+    if (r) return r.map(g => ({ ...g, may: g.may || may, cond: g.cond || cond, text }));
+    T.length = keep;
+  }
+  if ((m = s.match(new RegExp(`^each creature deals ${NW} damage to its controller$`, 'i')))) return one({ op: 'eachDmgCtrl', n: m[1] });      // Rakdos Charm
+  // "Counter target spell if it's blue." (Pyroblast): any spell may be the target; one of another colour is left alone
+  if ((m = s.match(/^(counter|destroy|exile) (target (?:spell|permanent|creature|artifact|enchantment|land)) if it's (white|blue|black|red|green)$/i))) {
+    const keep = T.length, r = parseSentence(`${m[1]} ${m[2]}`, T);
+    if (r && !r.some(g => g.op === 'manual')) return r.map(g => ({ ...g, may: g.may || may, cond: g.cond || cond, text, onlyCol: m[3].toLowerCase() }));
+    T.length = keep;
+  }
+  if (/^put your commander into your hand from the command zone$/i.test(s)) return one({ op: 'cmdrHand' });      // Command Beacon
+  // "Target creature you control deals damage equal to its power to each other creature and each opponent." (Chandra's Ignition)
+  if ((m = s.match(/^(target .+?) deals damage equal to its power to (each other creature|each creature your opponents control|each creature you don't control|each opponent|each player)(?: and (each opponent|each player|each other creature))?$/i)) && refOK(m[1])) return one({ op: 'biteAll', A: ref(m[1]), to: [m[2].toLowerCase(), (m[3] || '').toLowerCase()].filter(Boolean) });
+  if ((m = s.match(/^gain control of ((?:all|each) .+?)( until end of turn)?$/i)) && mass(m[1])) return one({ op: 'control', eot: !!m[2], ...subj(m[1]) });      // Hellkite Tyrant
+  // "Each player who can't discards a card." (Plaguecrafter): the players the sentence before found nothing to sacrifice for
+  if ((m = s.match(/^each (?:player|opponent) who (?:can't|cannot|doesn't|didn't) (discards? .+|loses? .+|mills? .+)$/i))) {
+    const keep = T.length, r = parseSentence(`each player ${m[1]}`, T);
+    if (r && !r.some(g => g.op === 'manual')) return r.map(g => ({ ...g, may: false, cond: g.cond || cond, text, onlyCouldnt: true }));
+    T.length = keep;
+  }
+  // "…then return those cards to the battlefield under your control." (Ghostly Flicker): what this effect exiled
+  if ((m = s.match(/^return (?:those cards|them|the exiled cards|those permanents) to the battlefield( tapped)? under (your|their owners?'s?|their owners'|its owner's) control$/i))) return one({ op: 'backNow', yours: /^your$/i.test(m[2]), tapped: !!m[1] });
+  // "Until end of turn, target creature gains "When this creature dies, return it to the battlefield tapped under its owner's control.""
+  // (Malakir Rebirth, Undying Malice, Supernatural Stamina, Fake Your Own Death): kept apart from its other abilities, because it is read after the creature is gone
+  if ((m = s.match(/^(until end of turn, )?(.+?) (?:gets? ([+-]\d+)\/([+-]\d+) and )?gains? "when (?:this creature|it) dies, return it to the battlefield( tapped)? under its owner's control( tapped)?( with an? [a-z0-9+\/-]+ counter on it)?( and you create a treasure token)?\.?"( until end of turn)?$/i)) && (m[1] || m[9]) && (mass(m[2]) || refOK(m[2])))
+    return one({ op: 'pump', a: m[3] || '+0', b: m[4] || '+0', kw: [], dies: [`Return ~ to the battlefield${m[5] || m[6] ? ' tapped' : ''} under its owner's control${(m[7] || '').toLowerCase()}.${m[8] ? ' Create a Treasure token.' : ''}`], ...subj(m[2]) });
+  // What a player is given: Teferi's Protection, The One Ring, Flare of Fortitude, Dawn's Truce, Veil of Summer
+  if (/^(?:until your next turn, you gain protection from everything|you gain protection from everything until your next turn)$/i.test(s)) return one({ op: 'plProt' });
+  if ((m = s.match(/^(until your next turn|until end of turn), your life total can't change,? and (.+)$/i))) {
+    const keep = T.length, r = parseSentence(`${m[1]}, ${m[2]}`, T);
+    if (r && !r.some(g => g.op === 'manual')) return [{ op: 'lifeLock', next: /next/i.test(m[1]), may, cond, text }, ...r.map(g => ({ ...g, may: g.may || may, cond: g.cond || cond, text }))];
+    T.length = keep;
+  }
+  if ((m = s.match(/^(?:(until your next turn|until end of turn), )?your life total can't change( this turn| until end of turn| until your next turn)?$/i)) && (m[1] || m[2])) return one({ op: 'lifeLock', next: /next/i.test((m[1] || '') + (m[2] || '')) });
+  if ((m = s.match(/^you and permanents you control gain hexproof( from [a-z ,]+)? until end of turn$/i))) {
+    const cols = m[1] ? (m[1].match(/white|blue|black|red|green/gi) || []).map(w => COLOR_WORD[w.toLowerCase()]) : null;
+    if (!m[1] || cols.length) return one({ op: 'plHex', cols });
+  }
+  if ((m = s.match(/^(.+?) gains? ([a-z ,]+?) until your next turn$/i)) && (mass(m[1]) || refOK(m[1]))) {      // Elspeth, Storm Slayer: "Those creatures gain flying until your next turn."
+    const kl = kwListOf(m[2]);
+    if (!kl.bad && !kl.prot.length && !kl.ask && kl.kw.length) return one({ op: 'pump', a: '+0', b: '+0', kw: kl.kw, dur: 'next', ...subj(m[1]) });
+  }
+  if ((m = s.match(/^(.+?) loses? ([a-z ,]+?) until end of turn$/i)) && (mass(m[1]) || refOK(m[1]))) {      // Shadowspear: "Permanents your opponents control lose hexproof and indestructible until end of turn."
+    const ws = m[2].split(/,\s*(?:and\s+)?|\s+and\s+/).map(k => k.trim().toLowerCase()).filter(Boolean);
+    if (ws.length && ws.every(k => KEYWORDS.includes(k))) return one({ op: 'loseKw', kw: ws, ...subj(m[1]) });
+  }
+  // "Its controller may draw up to two cards at the beginning of the next turn's upkeep." (Arcane Denial)
+  if ((m = s.match(/^(its controller|that player|you) may draw up to (two|three) cards at the beginning of the next turn's upkeep$/i))) return [{ op: 'slowDraw', who: who(m[1]), n: m[2].toLowerCase(), upTo: true, may: false, cond, text }];
+  if ((m = s.match(new RegExp(`^draw up to ${NW} cards$`, 'i')))) return one({ op: 'drawUpTo', n: m[1] });
+  // "At the beginning of your next main phase, add an amount of {C} equal to that spell's mana value." (Mana Drain)
+  if (/^at the beginning of your next main phase, (?:you may )?add (?:an amount of \{c\} equal to|\{x\}, where x is) that spell's mana value$/i.test(s)) return one({ op: 'laterMana' });
+  if (/^§chaoswarp$/.test(s)) { T.push({ ...parseSpec('permanent'), opt: false }); return one({ op: 'chaosWarp', tg: T.length - 1 }); }
+  // "Put any number of cards from your hand on the bottom of your library, then draw that many cards plus one." (Valakut Awakening)
+  if ((m = s.match(/^put any number of cards from your hand on the bottom of your library, then draw that many cards(?: plus (one|two))?$/i))) return one({ op: 'bottomDraw', plus: m[1] ? WORDN[m[1].toLowerCase()] : 0 });
+  // "You may put a land card from among them into your hand." after milling (Six, Grisly Salvage, …)
+  if ((m = s.match(/^put (an?|up to (?:one|two|three)|any number of) (.*?) ?cards? from among (?:them|the milled cards|those cards|the cards milled this way) into your hand$/i)) && (!m[2].trim() || cardFilter(m[2]))) return one({ op: 'fromMilled', max: /^an?$/i.test(m[1]) ? 1 : /any number/i.test(m[1]) ? 99 : WORDN[m[1].toLowerCase().replace('up to ', '')] || 1, filter: m[2].trim() ? cardFilter(m[2]) : null, what: m[2].trim() });
   if (/^~ becomes solved$/i.test(s)) return [{ op: 'solve', may, cond, text }];
   // ----- face down: manifest, cloak, turning up and down -----
   if ((m = s.match(new RegExp(`^${WHO}(manifests?|cloaks?) the top (?:${NW} cards|card) of (?:your|their|that player's) library$`, 'i')))) return one({ op: 'manifest', who: who(m[1]), n: m[3] || 'one', cloak: /^cloak/i.test(m[2]) });
@@ -8058,7 +8180,7 @@ function parseSentence(s, T) {
   if ((m = s.match(new RegExp(`^monstrosity ${NW}$`, 'i')))) return one({ op: 'monstrosity', n: m[1] });
   if ((m = s.match(new RegExp(`^amass (?:([A-Z][a-z]+?)s? )?${NW}$`, 'i')))) return one({ op: 'amass', n: m[2], sub: m[1] ? m[1][0].toUpperCase() + m[1].slice(1).toLowerCase() : 'Zombie' });
 
-  if (/^(it|that creature|they|those creatures) can't be regenerated$/i.test(s)) return one({ op: 'noop', noRegen: true });
+  if (/^(?:it|that creature|they|those creatures|(?:an? )?(?:creature|creatures|permanent|permanents|artifact|land|lands) destroyed this way) can't be regenerated$/i.test(s)) return one({ op: 'noop', noRegen: true });
   if ((m = s.match(/^(destroy|exile) (.+)$/i)) && (mass(m[2]) || refOK(m[2]))) return one({ op: m[1].toLowerCase(), ...subj(m[2]) });
   if ((m = s.match(/^return (.+?) to (?:its owner's hand|their owners' hands|their owner's hand)$/i)) && (mass(m[1]) || refOK(m[1]))) return one({ op: 'bounce', ...subj(m[1]) });
   if ((m = s.match(/^put (.+?) on (?:the )?(top|bottom) of its owner's library$/i)) && refOK(m[1])) return one({ op: 'libtop', bottom: /bottom/i.test(m[2]), ...ref(m[1]) });
@@ -8225,11 +8347,12 @@ function parseSentence(s, T) {
     tail = tail.replace(/(?:^|,? and | )(?:with )?"([^"]+)"/g, (t0, q) => { quotes.push(q.trim().replace(/,$/, '.').replace(/\bthis token\b/gi, '~')); return ''; }).trim().replace(/(?:,| and)$/i, '').trim();
     if ((u = tail.match(/(?:^| )that(?: are|'s| is) (tapped and )?attacking$/i))) { atk = true; if (u[1]) tap = true; tail = tail.slice(0, u.index).trim(); }
     if ((u = tail.match(/(?:^| )named ([A-Z][A-Za-z',-]*(?: (?:of|the|[A-Z][A-Za-z',-]*))*)$/))) { name = u[1]; tail = tail.slice(0, u.index).trim(); }
-    if ((u = tail.match(/^with ([a-z ,]+)$/i))) { kw = u[1].trim(); tail = ''; }
-    const kwOK = k => KEYWORDS.includes(k.toLowerCase()) || new RegExp('^(?:' + RULE_KW + ')(?: \\d+)?$', 'i').test(k);
+    if ((u = tail.match(/^with ([a-z0-9 ,]+)$/i))) { kw = u[1].trim(); tail = ''; }
+    const kwOK = k => KEYWORDS.includes(k.toLowerCase()) || RULE_KW.some(w => !RULE_KW_SKIP.has(w) && k.toLowerCase().replace(/ \d+$/, '') === w.toLowerCase());
     if (!tail && kw.split(/,\s*(?:and\s+)?|\s+and\s+/).map(k => k.trim()).filter(Boolean).every(kwOK) && !/\b(?:with|named|that|where|for each|if|then|until|token)\b/i.test(m[6]))
       return one({ op: 'token', n: m[2], tapped: tap, pt: m[4] + '/' + m[5], desc: m[6], kw: kw.split(/,\s*(?:and\s+)?|\s+and\s+/).map(k => k.trim().toLowerCase()).filter(Boolean).join(', '), name, atk, txt: quotes, who: maker(m[1]) });
   }
+  if ((m = s.match(new RegExp(`^${MAKER} an? (treasure|food|clue|blood|gold|map|powerstone|junk|lander|shard|mutagen) token or an? (treasure|food|clue|blood|gold|map|powerstone|junk|lander|shard|mutagen) token$`, 'i')))) return one({ op: 'tokenChoice', opts: [m[2].toLowerCase(), m[3].toLowerCase()], who: maker(m[1]) });      // Tireless Provisioner
   if ((m = s.match(new RegExp(`^${MAKER} ${NW} (tapped )?(treasure|food|clue|blood|gold|map|powerstone|junk|lander|shard|mutagen) tokens?$`, 'i')))) return one({ op: 'token', n: m[2], tapped: !!m[3], named: m[4].toLowerCase(), who: maker(m[1]) });
   if ((m = s.match(/^create a token that's a copy of (~|this creature|this permanent|it|that creature)$/i))) return one({ op: 'copytok', it: IT_RE.test(m[1]) });
   if ((m = s.match(new RegExp(`^(target player|target opponent|that player|each player|each opponent) puts? ${NW} ([+-]1\\/[+-]1) counters? on each creature they control$`, 'i')))) return one({ op: 'ctrOwn', n: m[2], kind: m[3], who: who(m[1]) });
@@ -8339,7 +8462,26 @@ function parseSentence(s, T) {
   if ((m = s.match(/^all creatures able to block (it|that creature|target creature|~|this creature) this turn do so$/i)) && refOK(m[1])) return one({ op: 'cflag', f: 'lureT', ...ref(m[1]) });
   if ((m = s.match(/^(it|that creature|target creature|~|this creature) can block (an additional creature|any number of creatures) this turn$/i)) && refOK(m[1])) return one({ op: 'cflag', f: 'xBlkT', n: /any number/i.test(m[2]) ? 99 : 1, ...ref(m[1]) });
   if ((m = s.match(/^search your library for (an?) (.*?) ?card((?: with (?:mana value|power|toughness) \d+(?: or (?:less|greater))?)?),(?: reveal (?:it|that card),)? then shuffle and put (?:that card|the card|it) on top$/i)) && cardFilter(m[2] + m[3])) return one({ op: 'search', max: 1, filter: cardFilter(m[2] + m[3]), dest: 'top', what: (m[2] + m[3]) || 'a' });
-  if ((m = s.match(/^search your library for (an?|up to (?:one|two|three|four|five)|two|three|four|five) (.*?) ?cards?((?: with (?:mana value|power|toughness) \d+(?: or (?:less|greater))?)?), (.+?),? then shuffle$/i))) {
+  // "That player may search their library for a land card with a basic land type, put it onto the battlefield, then shuffle." (Boseiju, Who Endures)
+  if ((m = s.match(/^(that player|its controller|its owner|target player|target opponent|each player|each opponent|each other player) (may )?search(?:es)? (?:their|his or her) library for (.+)$/i))) {
+    const keep = T.length, r = parseSentence(`search your library for ${m[3]}`, T);
+    if (r && r.length === 1 && r[0].op === 'search') return [{ ...r[0], by: who(m[1]), byMay: !!m[2], may, cond, text }];
+    T.length = keep;
+  }
+  // Entomb, Buried Alive ("put them into your graveyard"), Gamble ("…, discard a card at random"), Myriad Landscape ("that share a land type"), Urza's Saga ("with mana cost {0} or {1}")
+  if ((m = s.match(/^search your library for (an?|up to (?:one|two|three|four|five)|two|three) (.*?) ?cards?( that share a land type| with mana cost \{0\} or \{1\})?,(?: reveal (?:it|them|that card|those cards),)? put (?:it|that card|them|those cards) (into your graveyard|into your hand, discard a card at random|onto the battlefield( tapped)?|into your hand),? then shuffle$/i)) && (m[3] || /graveyard|discard/i.test(m[4])) && cardFilter(m[2])) {
+    const f0 = cardFilter(m[2]), mc = /mana cost/i.test(m[3] || ''), q = m[1].toLowerCase().replace('up to ', '');
+    return one({ op: 'search', max: WORDN[q] || 1, filter: mc ? card => fitsCard(f0, card) && /^\{[01]\}$/.test(String(card.mana || '').split(' // ')[0]) : f0, share: /share/i.test(m[3] || ''), rand: /discard/i.test(m[4]),
+      dest: /graveyard/i.test(m[4]) ? 'grave' : /discard/i.test(m[4]) ? 'hand' : m[5] ? 'bf-tapped' : /battlefield/i.test(m[4]) ? 'bf' : 'hand', what: (m[2].trim() || 'a') + (m[3] || '') });
+  }
+  // "…a creature card with mana value equal to 1 plus the sacrificed creature's mana value…" (Birthing Pod)
+  if ((m = s.match(/^search your library for an? (.*?) ?card with mana value equal to (.+?), put (?:it|that card) (onto the battlefield( tapped)?|into your hand),? then shuffle$/i)) && cardFilter(m[1]) && amountOf(m[2], 0, null, null, true) != null)
+    return one({ op: 'search', max: 1, filter: cardFilter(m[1]), mvEqA: m[2], dest: /hand/i.test(m[3]) ? 'hand' : m[4] ? 'bf-tapped' : 'bf', what: `${m[1].trim() ? m[1].trim() + ' ' : ''}card with that mana value` });
+  // "Search your library and/or graveyard for a creature card with mana value X or less and put it onto the battlefield." (Finale of Devastation)
+  if ((m = s.match(/^search your library and\/or graveyard for an? (.*?) ?card with mana value x or less(?:,| and) put it (onto the battlefield|into your hand)$/i)) && cardFilter(m[1]))
+    return one({ op: 'search', max: 1, filter: cardFilter(m[1]), mvX: true, gy: true, dest: /hand/i.test(m[2]) ? 'hand' : 'bf', what: `${m[1].trim() ? m[1].trim() + ' ' : ''}card with mana value X or less` });
+  if ((m = s.match(/^§searchsplit:(.+)$/)) && cardFilter(decodeURIComponent(m[1]))) return one({ op: 'search', max: 1, filter: cardFilter(decodeURIComponent(m[1])), dest: 'landsplit', what: decodeURIComponent(m[1]) });      // Archdruid's Charm
+  if ((m = s.match(/^search your library for (an?|up to (?:one|two|three|four|five)|two|three|four|five) (.*?) ?cards?((?: with (?:mana value|power|toughness) \d+(?: or (?:less|greater))?| with a basic land type)?), (.+?),? then shuffle$/i))) {
     m = [m[0], m[1], m[2] + m[3], m[4]];
     const filter = cardFilter(m[2]), d = m[3].toLowerCase().replace(/^reveal (it|them|that card|those cards),? (and )?/, '');
     const dest = /^put one onto the battlefield tapped and the other into your hand$/.test(d) ? 'split'
@@ -8383,6 +8525,18 @@ function parseSentence(s, T) {
     if (r) return r.map(g => ({ ...g, may: g.may || may, cond: g.cond || cond, text }));
     T.length = keep;
   }
+  // "…and you untap all lands you control" (Sword of Feast and Famine): the same sentence without its "you"
+  if ((m = text.match(/^you ((?:untap|tap|destroy|exile|return|put|create|sacrifice|search|shuffle|reveal|mill|discard|draw|gain|lose|add|proliferate|investigate|scry|surveil) .+)$/i))) {
+    const keep = T.length, r = parseSentence(m[1], T);
+    if (r) return r.map(g => ({ ...g, may: g.may || may, cond: g.cond || cond, text }));
+    T.length = keep;
+  }
+  // "Whenever an opponent draws a card, they lose 2 life." (Sheoldred, the Apocalypse): "they" is that player
+  if ((m = text.match(/^they (lose|gain|draw|discard|mill|sacrifice|create|put|shuffle|reveal|exile|search) (.+)$/i))) {
+    const keep = T.length, v = m[1].toLowerCase(), r = parseSentence(`that player ${/(?:ch|sh|s|x)$/.test(v) ? v + 'es' : v + 's'} ${m[2]}`, T);
+    if (r) return r.map(g => ({ ...g, may: g.may || may, cond: g.cond || cond, text }));
+    T.length = keep;
+  }
   return null;
 }
 // What "you may …" asks for when it is a price ("pay 2 life", "pay {1} and discard a card", "sacrifice two Foods"), read the
@@ -8413,7 +8567,7 @@ function effectProgram(text) {
             const T2 = T.slice(), acc = []; let ok = true, done = 0;
             for (const part of parts) {
               let g = parseSentence(part, T2);
-              if (!g && done) { const cc = countClause(part), g2 = cc ? parseSentence(cc.s, T2) : null; if (g2) g = g2.map(q => ({ ...q, xq: cc.xq, xa: cc.xa, each: cc.each })); }
+              if (!g) { const cc = countClause(part), g2 = cc ? parseSentence(cc.s, T2) : null; if (g2) g = g2.map(q => ({ ...q, xq: cc.xq, xa: cc.xa, each: cc.each, xplus: cc.xplus, xroll: cc.xroll })); }
               if (!g) { ok = false; break; } acc.push(...g); done++;
             }
             if (!ok && done && String(cut) === String(/, then | and then /i)) { acc.push({ op: 'manual', text: parts.slice(done).join(', then ') }); ok = true; }
@@ -8422,8 +8576,12 @@ function effectProgram(text) {
         }
         return got;
       };
-      let got = tryOne(s0);
-      if (!got) { const cc = countClause(s0); if (cc) { got = tryOne(cc.s); if (got) got = got.map(g => ({ ...g, xq: cc.xq, xa: cc.xa, each: cc.each })); } }
+      // "…X… and …X…, where X is the number of …": the count belongs to every part of the sentence, so it is taken off first
+      const own = g => g.xq || g.xa || g.each || g.xroll, cw = /, where x is /i.test(s0) ? countClause(s0) : null;
+      let got = cw ? tryOne(cw.s) : null;
+      if (got) got = got.map(g => (own(g) ? g : { ...g, xq: cw.xq, xa: cw.xa, xplus: cw.xplus }));
+      if (!got) got = tryOne(s0);
+      if (!got) { const cc = countClause(s0); if (cc) { got = tryOne(cc.s); if (got) got = got.map(g => (own(g) ? g : { ...g, xq: cc.xq, xa: cc.xa, each: cc.each, xplus: cc.xplus, xroll: cc.xroll })); } }
       return got || [{ op: 'manual', text: s0.replace(/\.$/, '') }];
     };
     // learn (rule 701.48): no card comes from outside a Commander game, so it is "you may discard a card; if you do, draw a card"
@@ -8443,6 +8601,12 @@ function effectProgram(text) {
       .replace(/\bat the beginning of your next upkeep, pay ((?:\{[^}]+\})+)\. if you don't, you lose the game\.?/ig, '§pact:$1.')
       .replace(/(^|\n)pay ((?:\{[^}]+\})+)\. if you don't, you lose the game\.?/ig, '$1§payorlose:$2.')
       .replace(/\breveal the top card of your library and put (?:that card|it) into your hand\. you lose life equal to its mana value(\. you may repeat this process any number of times)?\.?/ig, (t0, r) => r ? '§bob:r.' : '§bob.')
+      .replace(/\bthe owner of target permanent shuffles it into their library, then reveals the top card of their library\. if it's a permanent card, they put it onto the battlefield\.?/ig, '§chaoswarp.')
+      .replace(/, then shuffle and (you (?:gain|lose|draw) )/ig, ', then shuffle. $1')
+      .replace(/\b(search your library for [^.\n]*?), where x is ([^.\n]*?)\. put (it|that card|them) (onto the battlefield(?: tapped)?|into your hand), then shuffle\b/ig, '$1, put $3 $4, then shuffle, where X is $2')
+      .replace(/\b(search your library for [^.\n,]*?)\. put (it|that card) (onto the battlefield(?: tapped)?|into your hand), then shuffle\b/ig, '$1, put $2 $3, then shuffle')
+      .replace(/\bsearch your library for an? ([^.\n]*?) card and reveal it\. put it onto the battlefield tapped if it's a land card\. otherwise, put it into your hand\. then shuffle\.?/ig, (t0, w) => cardFilter(w) ? `§searchsplit:${encodeURIComponent(w.trim())}.` : t0)
+      .replace(/\bfor each (creature you control with (an? [a-z0-9+\/-]+ counter) on it)\. those creatures (?=gain |get )/ig, 'for each $1. Creatures you control with $2 on them ')
       .replace(/\bchoose a color\. add an amount of mana of that color equal to your devotion to that color\.?/ig, '§colmana:devotion.')
       .replace(/\bchoose a color\. add (?:one mana of that color for each|an amount of mana of that color equal to the number of) ([^.\n]+)\.?/ig, (t0, ph) => countPhrase(ph, 0, null, true) != null ? `§colmana:${encodeURIComponent(ph.trim())}.` : t0)      // dealt with while casting (Fierce Guardianship)
       .replace(/\bthat (?:creature|permanent|artifact|enchantment|land|planeswalker)'s controller (?=(?:creates?|draws?|gains?|loses?|mills?|discards?|may|puts?|searches|reveals?|scries|scrys?) )/ig, 'its controller ')
@@ -8458,6 +8622,7 @@ function effectProgram(text) {
       .replace(DIG_B, (s0, how, n, c1, w1, d1, c2, w2, d2, rest) => digToken(s0, how, n, 'up to ' + (/^an?$/i.test(c1 || c2) ? 'one' : (c1 || c2).replace(/^up to /i, '')), w1 || w2, d1 || d2, rest))
       .replace(DIG_D, (s0, n, w, rest) => digToken(s0, 'reveal', n, 'all', w, 'into your hand', rest))
       .replace(DIG_E, (s0, how, n, cnt, w, rest) => digToken(s0, how, n, 'up to ' + cnt, w, 'onto the battlefield', rest));
+    let prevLine = [];                                        // the last sentence of the line before ("Add {B}{B}{B}." / "Threshold — Add … instead if …")
     for (const line of whole.split('\n')) {
       const sents = line.split(/(?<=\.)\s+/).map(s => s.trim()).filter(Boolean);
       let prev = [];                                          // the steps of the sentence before, for "…instead"
@@ -8532,10 +8697,18 @@ function effectProgram(text) {
           s = m[2]; flags.iff = m[1];
           if (m[3]) prev.forEach(x => { x.unless = m[1]; });
         }
+        // "Threshold — Add {B}{B}{B}{B}{B} instead if there are seven or more cards in your graveyard." (Cabal Ritual): this, and not the sentence before
+        else if ((m = s.match(/^(?:[A-Z][a-z]+(?: [a-z]+){0,2} — )?(.+?) instead if (.+?)\.?$/)) && condCheck(m[2], 0, null, null, true) != null && (prev.length || prevLine.length)) {
+          s = m[1]; flags.iff = m[2]; (prev.length ? prev : prevLine).forEach(x => { x.unless = m[2]; });
+        }
         else if ((m = s.match(/^(.+?) if (you control .+?)\.?$/i)) && condCheck(m[2], 0, null, null, true) != null) { s = m[1]; flags.iff = m[2]; }
+        // "Draw a card if an opponent has cast a blue or black spell this turn." (Veil of Summer)  "Draw a card if its power is 3 or greater." (Tribute to the World Tree)
+        else if ((m = s.match(/^(.+?) if (.+?)\.?$/i)) && !/^(?:you may|if|when|whenever|at) /i.test(s) && !/\b(?:unless|instead|able|as though|only)\b/i.test(s) && condCheck(m[2], 0, null, null, true) != null
+          && (() => { const k = T.slice(), r = parse(s); T.length = 0; T.push(...k); return r.some(x => x.op === 'manual'); })()) { s = m[1]; flags.iff = m[2]; }
         prev = parse(s).map(x => ({ ...x, ...flags }));
         steps.push(...prev);
       }
+      prevLine = prev;
     }
     // "Copy it" means the spell that set the ability off. After something else was named first (a card exiled, a spell
     // whose targets change) "it" is that other thing, which is left to the players.
@@ -8795,25 +8968,28 @@ async function doSearch(p, s, name) {
   if (!pl.bot && !human) return log(`${name}: ${pl.name} searches their library, by hand`, 't');
   const got = [];
   for (let k = 0; k < s.max; k++) {
-    const pool = lib.filter(x => fitsCard(s.filter, x.card) && !got.includes(x));
+    const shares = x => !s.share || !got.length || ['Plains', 'Island', 'Swamp', 'Mountain', 'Forest'].some(t => new RegExp('\\b' + t + '\\b').test(got[0].card.type || '') && new RegExp('\\b' + t + '\\b').test(x.card.type || ''));      // Myriad Landscape
+    const pool = [...lib, ...(s.gy ? pl.z.graveyard : [])].filter(x => fitsCard(s.filter, x.card) && !got.includes(x) && shares(x));
     if (!pool.length) break;
     let pick = pool[0];
     if (human) {
       const names = [...new Map(pool.map(x => [x.card.name, x])).values()];
-      const i = await pickOption(`${name}: pick ${s.what} card from ${pl.name}'s library (${k + 1} of ${s.max}). Cancel = no more.`, names.map(x => `<span data-prev="${esc(x.card.id)}">${esc(x.card.name)}</span>`));
+      const i = await pickOption(`${name}: pick ${s.what} card from ${pl.name}'s library${s.gy ? ' or graveyard' : ''} (${k + 1} of ${s.max}). Cancel = no more.`, names.map(x => `<span data-prev="${esc(x.card.id)}">${esc(x.card.name)}</span>`));
       if (i == null) break;
       pick = names[i];
     }
     got.push(pick);
   }
   got.forEach((x, i) => {
-    const dest = s.dest === 'split' ? (i === 0 ? 'bf-tapped' : 'hand') : s.dest;
+    const dest = s.dest === 'split' ? (i === 0 ? 'bf-tapped' : 'hand') : s.dest === 'landsplit' ? (/\bLand\b/.test((x.card.type || '').split(' // ')[0]) ? 'bf-tapped' : 'hand') : s.dest;
     if (dest === 'top') return;
+    if (dest === 'grave') return void moveInst(x.uid, p, 'graveyard');
     if (dest === 'hand') moveInst(x.uid, p, 'hand'); else putOnto(x, p, dest === 'bf-tapped');
   });
   shuffle(lib);
   if (s.dest === 'top') for (const x of got) { lib.splice(lib.indexOf(x), 1); lib.unshift(x); }       // tutors that put the card on top
   log(`${name}: ${pl.name} searches their library${got.length ? ' for ' + got.map(x => x.card.name).join(', ') : ' and takes nothing'}, then shuffles`, 't');
+  if (s.rand && got.length) await chooseDiscard(p, 1, true, name);      // Gamble
 }
 // "You skip your next turn.": true when that player's turn is passed over now
 function skipTurnNow(i) { const q = G.players[i]; if (!(+q.skipT > 0)) return false; q.skipT = +q.skipT - 1; if (!q.skipT) delete q.skipT; log(`${q.name} skips this turn`, 't'); return true; }
@@ -8949,6 +9125,7 @@ async function runProgram(prog, c) {
   const selfF = () => { const f = c.src && findInst(c.src.uid); return f && f.zone === 'battlefield' ? f : null; };
   const perms = s => {
     if (s.all && s.all.ofTg) { const t = s.allTg != null ? live(s.allTg) : null; if (!t || t.k !== 'player') return []; last = t; return allMatching(s.all, t.p, c.src).map(o => findInst(o.x.uid)).filter(Boolean); }      // "all creatures target player controls"
+    if (s.all && s.all.ctrl === 'that') { const q = last && last.k === 'player' ? last.p : c.hitP != null ? c.hitP : null; return allMatching(q == null ? s.all : { ...s.all, onlyP: q }, c.p, c.src).map(o => findInst(o.x.uid)).filter(Boolean); }      // "all artifacts that player controls" (Hellkite Tyrant)
     if (s.all) return allMatching(s.all, c.p, c.src).map(o => findInst(o.x.uid)).filter(Boolean);
     if (s.tg != null) { const t = live(s.tg); if (!t) return []; if (t.k !== 'perm') { last = t; return []; } const f = findInst(t.uid); last = snap(f); return [f]; }
     if (s.host) { const me = selfF(), h = me && me.x.att != null ? findInst(me.x.att) : null; if (h && h.zone === 'battlefield') { last = snap(h); return [h]; } return []; }
@@ -8957,6 +9134,7 @@ async function runProgram(prog, c) {
   };
   const seats = w => {
     if (!w || w.w === 'you') return [c.p];
+    if (w.w === 'list') return w.list.filter(i => G.players[i] && !G.players[i].lost);
     if (w.w === 'opps') return opponentsOf(c.p).filter(i => !G.players[i].lost);
     if (w.w === 'all') return G.players.map((_, i) => i).filter(i => !G.players[i].lost);
     if (w.w === 'tg') { const t = live(w.tg); if (t && t.k === 'player') { last = t; return [t.p]; } return []; }
@@ -8970,9 +9148,18 @@ async function runProgram(prog, c) {
   const sgn = (v) => { const neg = String(v)[0] === '-'; const n = amt(String(v).slice(1), cx); return neg ? -n : n; };
   const away = x => x.cmdr ? 'command' : null;
   if (c.it == null && c.hitP != null) last = { k: 'player', p: c.hitP };        // "that player" = the player the creature hit
-  let gateOK = true, lastCond = null, tappedNow = [], offLeft = null, flipWon = null, lostWay = 0, moved = [];
+  let gateOK = true, lastCond = null, tappedNow = [], offLeft = null, flipWon = null, lostWay = 0, moved = [], couldnt = [], rolled = 0, milled = [];
   const entPw = last && last.k === 'perm' ? last.pw[0] : 0;      // "that creature's power": the creature that set the ability off
   const toBottom = xs => { for (const x of xs) { const i = pl.z.library.indexOf(x); if (i >= 0) { pl.z.library.splice(i, 1); pl.z.library.push(x); } } };
+  // a permanent deals noncombat damage to a player: prevention, infect, lifelink and what watches damage all apply
+  const permHits = (A, q, n0) => {
+    const tp = G.players[q], k = kws(A.x, A.p), n = n0 > 0 ? prevLeft(tp, dmgChange(n0, A.x, A.p, { k: 'player', p: q }, false), tp.name, A.x) : 0; if (!n) return 0;
+    if (dmgToMill(A.p, q, n, A.x.card.name)) return n;
+    if (k.has('infect')) tp.poison += n; else tp.life -= n;
+    say(`${A.x.card.name} deals ${n} damage to ${tp.name} (${k.has('infect') ? 'poison → ' + tp.poison : 'life → ' + tp.life})`);
+    if (k.has('lifelink')) { G.players[A.p].life += n; lifelinkFx(A.x.uid, A.p); }
+    srcDamagePlayer(A.p, q, n, A.x, false); dealtAny(A.x, A.p, n); return n;
+  };
   const value = x => (isCreature(x) ? Math.max(0, pt(x, c.p)[0]) + Math.max(0, pt(x, c.p)[1]) : 0) + cmcOf(x) + (x.token ? 0 : 2);
   try { for (const s0 of prog.steps) {
     let s = s0;
@@ -9001,9 +9188,17 @@ async function runProgram(prog, c) {
     if (s.gateSet) gateOK = true;                            // "…If you do, …" follows
     if (s.may) lastCond = true;                              // "…If you don't, …" follows
     cx = s.xq ? { ...c, x: countPhrase(s.xq, c.p, c.src) || 0 } : s.xa ? { ...c, x: amountOf(s.xa, c.p, c.src, last) || 0 } : c;
+    if (s.xroll) cx = { ...c, x: rolled || 0 };              // "…equal to the result" of the die rolled just before
+    if (s.xplus) cx = { ...cx, x: (cx.x || 0) + s.xplus };
     if (s.xpow) { const sf0 = selfF(); cx = { ...c, x: Math.max(0, s.xpow === 'sac' ? (c.src && c.src.sacPw) || 0 : s.xpow === 'ent' ? entPw : sf0 ? pt(sf0.x, sf0.p)[0] : 0) }; }
     let n = s.n != null ? amt(s.n, cx) : 0;
     if (s.each) n *= countPhrase(s.each, c.p, c.src) || 0;
+    if (s.onlyCol) {                                         // "Counter target spell if it's blue." (Pyroblast)
+      const t = s.tg != null ? live(s.tg) : null, f = t && t.uid != null ? findInst(t.uid) : null;
+      if (!f) continue;
+      if (!colorsOf(f.x.card).has(COLOR_WORD[s.onlyCol])) { say(`${f.x.card.name} isn't ${s.onlyCol}, so nothing happens to it`); continue; }
+    }
+    if (s.onlyCouldnt) { if (!couldnt.length) continue; s = { ...s, who: { w: 'list', list: couldnt.slice() } }; }      // "Each player who can't discards a card."
     if (s.pick) {                                            // "a creature you control": chosen as it happens, not a target
       const opts = allMatching(s.pick, c.p, c.src).filter(o => !(s.other && c.src && o.x.uid === c.src.uid));
       if (!opts.length) { say('there is nothing to choose'); continue; }
@@ -9075,7 +9270,7 @@ async function runProgram(prog, c) {
           const q = G.players[i];
           for (let k = 0; k < n; k++) {
             const opts = q.z.battlefield.filter(x => specMatch({ ...s.spec, ctrl: '' }, x, i, i, -1));
-            if (!opts.length) { say(`${q.name} has no ${s.what} to sacrifice`); break; }
+            if (!opts.length) { say(`${q.name} has no ${s.what} to sacrifice`); if (!couldnt.includes(i)) couldnt.push(i); break; }
             let x = opts.slice().sort((a, b) => value(a) - value(b))[0];
             if (!q.bot && canControl(i) && opts.length > 1) { const j = await pickOption(`${c.name}: ${q.name}, sacrifice which ${s.what}?`, opts.map(o => `<span data-prev="${esc(o.card.id)}">${esc(o.card.name)}</span>`)); if (j != null) x = opts[j]; }
             say(`${q.name} sacrifices ${x.card.name}`); watchSac(x, i); toGrave(x); any = true;
@@ -9382,6 +9577,7 @@ async function runProgram(prog, c) {
         else { say(`destroys ${cname(f.x, 'battlefield')}`); toGrave(f.x); }
       } break;
       case 'exile': { const sf0 = selfF(), keep = !!sf0 && sf0.zone === 'battlefield' && /*detect*//\breturn the exiled cards? to\b/i.test(sf0.x.card.text || '');
+        if (s.self && c.src && !c.src.abil && (findInst(c.src.uid) || {}).zone === 'stack') { if (!c.src.copy) { c.src.toExile = true; say('is exiled'); } break; }      // the spell itself, once it has resolved
         for (const f of perms(s)) { if (s.noCmdr && f.x.cmdr) continue; say(`exiles ${cname(f.x, 'battlefield')}`); if (!f.x.token) { moved.push(f.x.uid); if (keep && f.x !== sf0.x) sf0.x.heldO = [...(Array.isArray(sf0.x.heldO) ? sf0.x.heldO : []), f.x.uid]; } moveInst(f.x.uid, f.x.owner, away(f.x) || 'exile'); } } break;
       case 'bounce': {
         const t = s.tg != null ? live(s.tg) : null;
@@ -9403,7 +9599,7 @@ async function runProgram(prog, c) {
       case 'counter': {
         const t = live(s.tg); if (!t) break;
         const f = findInst(t.uid), cp = f.p, cpl = G.players[cp];
-        last = { k: 'spell', uid: t.uid, p: cp };                  // "Its controller creates…" after a counterspell
+        last = { k: 'spell', uid: t.uid, p: cp, mv: cmcOf(f.x) };                  // "Its controller creates…" after a counterspell; "…equal to that spell's mana value" (Mana Drain)
         if (s.pay != null) {
           const due = s.pay === 'x' ? amt('x', cx) : +s.pay || 0, bill = { colored: [], generic: due, xs: 0 };
           const pays = !!planPayment(cp, bill) && (cpl.bot ? true : await confirmBox(`${cpl.name}: pay {${due}} to stop ${c.name} from countering ${f.x.card.name}?`));
@@ -9472,7 +9668,7 @@ async function runProgram(prog, c) {
         else if (!ql.bot && !canControl(q)) say(`${ql.name} may search their library for a basic land and put it onto the battlefield tapped, by hand`);
       } break;
       case 'discard': for (const i of seats(s.who)) await chooseDiscard(i, n, s.random, c.name); break;
-      case 'mill': seats(s.who).forEach(i => millCards(i, n, c.name)); break;
+      case 'mill': seats(s.who).forEach(i => { const lib0 = G.players[i].z.library.slice(0, Math.max(0, n) * 2).map(x => x.uid); const k = millCards(i, n, c.name); milled = [...milled, ...lib0.slice(0, k)]; }); break;
       case 'lifeHalf': seats(s.who).forEach(i => { const q = G.players[i], v = Math.max(0, s.up ? Math.ceil(q.life / 2) : Math.floor(q.life / 2)); q.life -= v; lostWay += v; say(`${q.name} loses half their life: ${v} (→ ${q.life})`); }); break;
       case 'mustBlkT': for (const f of perms(s)) { f.x.mustBlkT = turnKey(); say(`${f.x.card.name} blocks this turn if able`); } break;
       case 'pact': {                                           // "At the beginning of your next upkeep, pay {2}{B}. If you don't, you lose the game."
@@ -9588,6 +9784,12 @@ async function runProgram(prog, c) {
       case 'skipTurn': for (const i of seats(s.who)) { const q = G.players[i]; q.skipT = (+q.skipT || 0) + 1; say(`${q.name} skips their next turn`); } break;
       case 'pump': {
         const mult = s.each ? (countPhrase(s.each, c.p, c.src) || 0) : 1, a = sgn(s.a) * mult, b = sgn(s.b) * mult, fs = perms(s);
+        if (s.dur === 'next') {                                // "…gain flying until your next turn"
+          for (const f of fs) f.x.kwN = { p: c.p, kw: [...new Set([...((f.x.kwN && f.x.kwN.p === c.p && f.x.kwN.kw) || []), ...s.kw])] };
+          if (fs.length) say(`${fs.length > 3 ? fs.length + ' creatures' : fs.map(f => f.x.card.name).join(', ')} ${fs.length > 1 ? 'gain' : 'gains'} ${s.kw.join(', ')} until ${pl.name}'s next turn`);
+          break;
+        }
+        if (s.dies) for (const f of fs) f.x.diesT = { k: turnKey(), txt: [...((f.x.diesT && f.x.diesT.k === turnKey() && f.x.diesT.txt) || []), ...s.dies] };
         if (s.dur === 'while') {                               // lasts for as long as the source stays where it is
           const sf = selfF(); if (!sf) break;
           for (const f of fs) f.x.kwW = [...(f.x.kwW || []), { kw: s.kw, src: sf.x.uid, p: sf.p }];
@@ -9603,11 +9805,15 @@ async function runProgram(prog, c) {
           prot.push(col);
         }
         for (const f of fs) { const x = f.x; x.bonT = [(x.bonT ? x.bonT[0] : 0) + a, (x.bonT ? x.bonT[1] : 0) + b]; if (s.kw.length) x.kwT = [...new Set([...(x.kwT || []), ...s.kw])]; if (s.txt) x.abT = [...(x.abT || []), ...s.txt]; if (prot.length) x.protT = [...(x.protT || []), ...prot]; }
-        if (fs.length && prot.length && !a && !b && !s.txt) say(`${fs.length > 3 ? fs.length + ' creatures' : fs.map(f => f.x.card.name).join(', ')} ${fs.length > 1 ? 'gain' : 'gains'} ${[...s.kw, 'protection from ' + prot.join(', ')].join(', ')} until end of turn`);
+        if (fs.length && s.dies && !a && !b) say(`${fs.map(f => f.x.card.name).join(', ')}: if ${fs.length > 1 ? 'one of them' : 'it'} dies this turn, it returns to the battlefield`);
+        else if (fs.length && prot.length && !a && !b && !s.txt) say(`${fs.length > 3 ? fs.length + ' creatures' : fs.map(f => f.x.card.name).join(', ')} ${fs.length > 1 ? 'gain' : 'gains'} ${[...s.kw, 'protection from ' + prot.join(', ')].join(', ')} until end of turn`);
         else if (fs.length && s.txt && !a && !b) say(`${fs.length > 3 ? fs.length + ' permanents' : fs.map(f => f.x.card.name).join(', ')} ${fs.length > 1 ? 'have' : 'has'} "${oneLine(s.txt.join(' '), 120)}" until end of turn`);
         else if (fs.length) say(`${fs.length > 3 ? fs.length + ' creatures' : fs.map(f => f.x.card.name).join(', ')} ${fs.length > 1 ? 'get' : 'gets'} ${a >= 0 ? '+' : ''}${a}/${b >= 0 ? '+' : ''}${b}${s.kw.length ? ' and ' + s.kw.join(', ') : ''}${s.txt ? ` and "${oneLine(s.txt.join(' '), 100)}"` : ''} until end of turn`);
       } break;
-      case 'ctr': for (const f of perms(s)) { const k = ctrBoost(f.x, f.p, n, s.kind, c.p); f.x.counters[s.kind] = (f.x.counters[s.kind] || 0) + k; say(`${k} ${s.kind} counter${k > 1 ? 's' : ''} on ${f.x.card.name}${k !== n ? ` (instead of ${n})` : ''}`); ctrPut(f.x, f.p, s.kind, k, c.p); } break;
+      case 'ctr': { const fs = perms(s);
+        for (const f of fs) { const k = ctrBoost(f.x, f.p, n, s.kind, c.p); f.x.counters[s.kind] = (f.x.counters[s.kind] || 0) + k; say(`${k} ${s.kind} counter${k > 1 ? 's' : ''} on ${f.x.card.name}${k !== n ? ` (instead of ${n})` : ''}`); ctrPut(f.x, f.p, s.kind, k, c.p); }
+        if (s.all && fs.length) last = { k: 'perm', uid: fs[0].x.uid, uids: fs.map(f => f.x.uid), p: fs[0].p, pw: pt(fs[0].x, fs[0].p) };
+      } break;
       case 'flicker': for (const f of perms(s)) {
         if (f.x.token) { say(`exiles ${f.x.card.name} (a token: it is gone)`); moveInst(f.x.uid, f.x.owner, 'exile'); continue; }
         if (f.x.cmdr) { say(`${f.x.card.name} is a commander: flicker it by hand`); continue; }
@@ -9664,7 +9870,7 @@ async function runProgram(prog, c) {
         f.x.level = n; bandSync(f.x); say(`${f.x.card.name} becomes level ${n}`);
         for (const line of linesOf(f.x)) { const lm = line.match(TRIG.level); if (lm && +lm[1] === n) trig(f.x, f.p, lm[2]); }
       } break;
-      case 'roll': { const r = 1 + Math.floor(Math.random() * n); say(`${pl.name} rolls a d${n}: ${r}`); } break;
+      case 'roll': { const r = 1 + Math.floor(Math.random() * n); rolled = r; say(`${pl.name} rolls a d${n}: ${r}`); } break;
       case 'win': winGame(c.p, c.name); break;
       case 'noLose': pl.noLoseT = turnKey(); say(`${pl.name} can't lose the game this turn, and their opponents can't win it`); break;
       case 'exileGyOf': for (const i of seats(s.who)) { const q = G.players[i], k = q.z.graveyard.length; q.z.graveyard.slice().forEach(x => moveInst(x.uid, i, 'exile')); say(`exiles ${q.name}'s graveyard (${k} card${k === 1 ? '' : 's'})`); } break;
@@ -9678,7 +9884,16 @@ async function runProgram(prog, c) {
         if (!f || f.zone !== 'battlefield') { if (manual) { manual++; say('do this part by hand: sacrifice it'); } break; }
         say(`${G.players[f.p].name} sacrifices ${f.x.card.name}`); watchSac(f.x, f.p); toGrave(f.x);
       } break;
-      case 'search': { const xv = s.mvX ? amt('x', cx) : 0; await doSearch(c.p, s.mvX ? { ...s, filter: card => fitsCard(s.filter, card) && (+card.cmc || 0) <= xv, what: String(s.what).replace(/\bX\b/, String(xv)) } : s, c.name); } break;
+      case 'search': {
+        const xv = s.mvX ? amt('x', cx) : 0, ev = s.mvEqA ? amountOf(s.mvEqA, c.p, c.src, last) || 0 : 0;
+        const s2 = s.mvX ? { ...s, filter: card => fitsCard(s.filter, card) && (+card.cmc || 0) <= xv, what: String(s.what).replace(/\bX\b/, String(xv)) } : s.mvEqA ? { ...s, filter: card => fitsCard(s.filter, card) && (+card.cmc || 0) === ev, what: `${String(s.what).replace(/that mana value/, 'mana value ' + ev)}` } : s;
+        if (!s.by) { await doSearch(c.p, s2, c.name); break; }
+        for (const q of seats(s.by)) {                         // "That player may search their library for …"
+          const ql = G.players[q];
+          if (s.byMay && !ql.bot && canControl(q) && !(await confirmBox(`${c.name}: ${ql.name}, search your library for ${s.what} card?`))) { say(`${ql.name} doesn't search`); continue; }
+          await doSearch(q, s2, c.name);
+        }
+      } break;
       case 'scry': await doScry(c.p, n, s.kind, c.name); break;
       case 'control': for (const f of perms(s)) { const from = f.p; if (from === c.p) continue; say(`${pl.name} gains control of ${f.x.card.name}${s.eot ? ' until end of turn' : ''}`); moveInst(f.x.uid, c.p, 'battlefield'); if (s.eot) f.x.ctrlBack = from; } break;
       case 'mana': {
@@ -10156,7 +10371,90 @@ async function runProgram(prog, c) {
       case 'selfBite': for (const f of perms(s)) { const pa = Math.max(0, pt(f.x, f.p)[0]); if (pa) { say(`${f.x.card.name} deals ${pa} damage to itself`); damageCreature(f, pa, kws(f.x, f.p), f); dealtAny(f.x, f.p, pa); } } break;
       case 'ctrDouble': for (const f of perms(s)) { const k = f.x.counters['+1/+1'] || 0; if (k) { f.x.counters['+1/+1'] = k * 2; say(`${f.x.card.name} now has ${k * 2} +1/+1 counters`); ctrPut(f.x, f.p, '+1/+1', k, c.p); } } break;
       case 'shuffleLib': for (const i of seats(s.who)) { shuffle(G.players[i].z.library); say(`${G.players[i].name} shuffles their library`); } break;
-      case 'slowDraw': (G.delayed = G.delayed || []).push({ k: 'upDraw', p: c.p, name: c.name }); say(`${pl.name} will draw a card at the beginning of the next turn's upkeep`); break;
+      case 'slowDraw': {
+        if (!s.upTo) { (G.delayed = G.delayed || []).push({ k: 'upDraw', p: c.p, name: c.name }); say(`${pl.name} will draw a card at the beginning of the next turn's upkeep`); break; }
+        for (const i of seats(s.who)) { (G.delayed = G.delayed || []).push({ k: 'upDraw', p: i, name: c.name, n, opt: true, uid: c.srcUid != null ? c.srcUid : c.src ? c.src.uid : -1 }); say(`${G.players[i].name} may draw up to ${n} cards at the beginning of the next turn's upkeep`); }
+      } break;
+      case 'drawUpTo': {                                       // "Draw up to two cards."
+        let k = n;
+        if (human && n > 0) { const i = await pickOption(`${c.name}: draw how many cards?`, Array.from({ length: n + 1 }, (_, j) => String(n - j))); k = i == null ? 0 : n - i; }
+        if (k > 0) draw(c.p, k); else say(`${pl.name} draws no cards`);
+      } break;
+      case 'laterMana': {                                      // Mana Drain: colorless mana at the beginning of your next main phase
+        const v = last && last.k === 'spell' && last.mv != null ? +last.mv || 0 : 0;
+        if (v > 0) { (G.delayed = G.delayed || []).push({ k: 'mainMana', p: c.p, n: v, name: c.name }); say(`${pl.name} will add ${v} colorless mana at the beginning of their next main phase`); }
+        else say('that spell had mana value 0, so no mana is added later');
+      } break;
+      case 'chaosWarp': {                                      // its owner shuffles it into their library, then reveals the top card; a permanent card is put onto the battlefield
+        const t = live(s.tg), f = t ? findInst(t.uid) : null; if (!f || f.zone !== 'battlefield') break;
+        const o = f.x.owner, ol = G.players[o], nm = cname(f.x, 'battlefield');
+        if (f.x.token) { moveInst(f.x.uid, o, 'exile'); say(`${nm} is a token: it is gone`); }
+        else if (f.x.cmdr) { moveInst(f.x.uid, o, 'command'); say(`${nm} goes to the command zone instead of being shuffled into ${ol.name}'s library`); }
+        else { moveInst(f.x.uid, o, 'library'); say(`${ol.name} shuffles ${nm} into their library`); }
+        shuffle(ol.z.library);
+        const top = ol.z.library[0]; if (!top) { say(`${ol.name}'s library is empty`); break; }
+        const perm = !/\b(?:Instant|Sorcery)\b/.test((top.card.type || '').split(' // ')[0]);
+        say(`${ol.name} reveals ${top.card.name}${perm ? ': it is put onto the battlefield' : ': not a permanent card, so it stays on top'}`);
+        if (perm) await putOntoA(top, o, false);
+      } break;
+      case 'bottomDraw': {
+        let xs = [];
+        if (human && pl.z.hand.length) { const got = await pickCards(`${c.name}: put any number of cards from your hand on the bottom of your library (you draw that many${s.plus ? ' plus ' + s.plus : ''})`, pl.z.hand.map(x => ({ uid: x.uid, card: x.card })), { need: 0, max: pl.z.hand.length }); xs = (got || []).map(u => pl.z.hand.find(x => x.uid === u)).filter(Boolean); }
+        else if (pl.bot) xs = pl.z.hand.filter(x => /\bLand\b/.test((x.card.type || '').split(' // ')[0])).slice(pl.z.battlefield.filter(y => /\bLand\b/.test(typeOf(y))).length >= 5 ? 0 : 99);
+        for (const x of xs) moveInst(x.uid, c.p, 'library', 'bottom');
+        say(`${pl.name} puts ${xs.length} card${xs.length === 1 ? '' : 's'} on the bottom of their library`);
+        if (xs.length + (s.plus || 0) > 0) draw(c.p, xs.length + (s.plus || 0));
+      } break;
+      case 'fromMilled': {                                     // "You may put a land card from among them into your hand."
+        const pool = milled.map(u => findInst(u)).filter(f => f && f.zone === 'graveyard' && (!s.filter || fitsCard(s.filter, f.x.card))).map(f => f.x);
+        if (!pool.length) { say(`there is no ${s.what ? s.what + ' ' : ''}card among the milled cards to take`); break; }
+        let xs = pool.slice(0, s.max);
+        if (human && (pool.length > 1 || s.max > 1)) { const got = await pickCards(`${c.name}: put ${s.max > 1 ? 'up to ' + Math.min(s.max, pool.length) : 'a'} ${s.what ? s.what + ' ' : ''}card${s.max > 1 ? 's' : ''} from among the milled cards into your hand`, pool.map(x => ({ uid: x.uid, card: x.card })), { need: s.may || s.max > 1 ? 0 : 1, max: Math.min(s.max, pool.length) }); xs = (got || []).map(u => pool.find(x => x.uid === u)).filter(Boolean); }
+        for (const x of xs) moveInst(x.uid, x.owner, 'hand');
+        say(xs.length ? `${pl.name} puts ${xs.map(x => x.card.name).join(', ')} into their hand` : `${pl.name} takes nothing`);
+      } break;
+      case 'tokenChoice': for (const i of seats(s.who)) {       // "Create a Food token or a Treasure token."
+        const q = G.players[i]; let k = s.opts.includes('treasure') ? s.opts.indexOf('treasure') : 0;
+        if (!q.bot && canControl(i)) { const j = await pickOption(`${c.name}: ${q.name} creates which token?`, s.opts.map(o => o[0].toUpperCase() + o.slice(1))); if (j != null && s.opts[j]) k = j; }
+        const card = tokenCardOf({ named: s.opts[k] }), made = makeTok(i, card, 1, false);
+        if (made.length) last = { k: 'perm', uid: made[0].uid, uids: made.map(t => t.uid), p: i, pw: [0, 0] };
+        say(`${q.name} creates a ${card.name} token`);
+      } break;
+      case 'cmdrHand': {
+        const cs = pl.z.command.filter(y => y.cmdr); if (!cs.length) { say(`${pl.name} has no commander in the command zone`); break; }
+        let y = cs[0];
+        if (human && cs.length > 1) { const i = await pickOption(`${c.name}: put which commander into your hand?`, cs.map(o => `<span data-prev="${esc(o.card.id)}">${esc(o.card.name)}</span>`)); if (i == null) break; y = cs[i]; }
+        moveInst(y.uid, c.p, 'hand'); say(`${pl.name} puts ${y.card.name} into their hand from the command zone`);
+      } break;
+      case 'eachDmgCtrl': {
+        const fs = []; G.players.forEach(q => q.z.battlefield.forEach(y => { if (isCreature(y)) fs.push(findInst(y.uid)); }));
+        for (const f of fs) if (f && f.zone === 'battlefield') permHits(f, f.p, n);
+        if (!fs.length) say('there are no creatures, so no damage is dealt');
+      } break;
+      case 'biteAll': {
+        const A = perms(s.A)[0]; if (!A) break;
+        const pa = Math.max(0, pt(A.x, A.p)[0]); if (!pa) { say(`${A.x.card.name} has no power, so it deals no damage`); break; }
+        const kA = kws(A.x, A.p);
+        for (const w of s.to) {
+          if (w === 'each opponent' || w === 'each player') { for (const q of (w === 'each player' ? G.players.map((_, i) => i) : opponentsOf(c.p)).filter(i => !G.players[i].lost)) permHits(A, q, pa); continue; }
+          const fs = []; G.players.forEach((q, i) => q.z.battlefield.forEach(y => { if (isCreature(y) && y.uid !== A.x.uid && (w === 'each other creature' || i !== c.p)) fs.push(findInst(y.uid)); }));
+          if (fs.length) { say(`${A.x.card.name} deals ${pa} damage to ${fs.length > 3 ? fs.length + ' creatures' : fs.map(f => f.x.card.name).join(', ')}`); sbaBusy = true; try { for (const f of fs) damageCreature(f, pa, kA, A); } finally { sbaBusy = false; } dealtAny(A.x, A.p, pa); }
+        }
+      } break;
+      case 'backNow': {
+        const us = moved.filter(u => { const f = findInst(u); return f && f.zone === 'exile'; });
+        for (const u of us) { const f = findInst(u); await putOntoA(f.x, s.yours ? c.p : f.x.owner, s.tapped); }
+        if (us.length) say(`${us.map(u => findInst(u).x.card.name).join(', ')} return${us.length === 1 ? 's' : ''} to the battlefield`);
+      } break;
+      case 'plProt': pl.protE = true; say(`${pl.name} has protection from everything until their next turn: nothing can target them and all damage to them is prevented`); break;
+      case 'lifeLock': pl.lifeLock = s.next ? { next: true, name: c.name } : { k: turnKey(), name: c.name }; say(`${pl.name}'s life total can't change ${s.next ? 'until their next turn' : 'this turn'}`); break;
+      case 'plHex': {
+        const key = turnKey();
+        if (s.cols) { pl.hexFromT = { k: key, cols: s.cols.slice() }; for (const x of pl.z.battlefield) x.hexFromT = { k: key, cols: s.cols.slice() }; }
+        else { pl.hexT = key; for (const x of pl.z.battlefield) x.kwT = [...new Set([...(x.kwT || []), 'hexproof'])]; }
+        say(`${pl.name} and the permanents they control have hexproof${s.cols ? ' from ' + s.cols.map(ch => Object.keys(COLOR_WORD).find(w => COLOR_WORD[w] === ch)).join(' and from ') : ''} until end of turn`);
+      } break;
+      case 'loseKw': { const fs = perms(s); for (const f of fs) f.x.kwOffT = [...new Set([...(f.x.kwOffT || []), ...s.kw])]; if (fs.length) say(`${fs.length > 3 ? fs.length + ' permanents' : fs.map(f => f.x.card.name).join(', ')} ${fs.length > 1 ? 'lose' : 'loses'} ${s.kw.join(' and ')} until end of turn`); } break;
       case 'monstrosity': case 'adapt': {
         const f = selfF(); if (!f) break;
         if (s.op === 'monstrosity' ? f.x.monstrous : (f.x.counters['+1/+1'] || 0) > 0) { say(s.op === 'monstrosity' ? 'it is already monstrous' : 'it already has a +1/+1 counter, so nothing happens'); break; }
@@ -10365,7 +10663,7 @@ async function resolveTop(counter) {
     const x = f.x, c = x.card, uid = x.uid, type = (c.type || '').split(' // ')[0];
     const away = x.fb ? 'exile' : x.cmdr ? 'command' : 'graveyard';
     const clean = () => { for (const k of ['spent', 'tg', 'xv', 'kicked', 'modes', 'fb', 'overload', 'unc', 'cf']) delete x[k]; };
-    const finish = zone => { const cur = findInst(uid); clean(); if (cur && cur.zone === 'stack') { if (x.toHand && zone === 'graveyard' && !x.copy) { delete x.toHand; moveInst(uid, f.p, 'hand'); } else if (x.toLib && zone === 'graveyard') { const how = x.toLib; delete x.toLib; moveInst(uid, f.p, 'library', how === 'bottom' ? 'bottom' : 'top'); if (how === true) shuffle(G.players[x.owner].z.library); } else moveInst(uid, f.p, zone); } delete x.toLib; delete x.toHand; };
+    const finish = zone => { const cur = findInst(uid); clean(); if (cur && cur.zone === 'stack') { if (x.toExile && zone === 'graveyard' && !x.copy) { delete x.toExile; moveInst(uid, f.p, 'exile'); } else if (x.toHand && zone === 'graveyard' && !x.copy) { delete x.toHand; moveInst(uid, f.p, 'hand'); } else if (x.toLib && zone === 'graveyard') { const how = x.toLib; delete x.toLib; moveInst(uid, f.p, 'library', how === 'bottom' ? 'bottom' : 'top'); if (how === true) shuffle(G.players[x.owner].z.library); } else moveInst(uid, f.p, zone); } delete x.toLib; delete x.toHand; delete x.toExile; };
     if (x.abil) {
       if (counter) { log(`${c.name} is countered`, 't'); removeFromStack(uid); }
       else {
@@ -10425,7 +10723,7 @@ async function resolveTop(counter) {
           if (!plr.bot && canControl(f.p)) { const i = await pickOption(`${c.name}: read ahead — start at which chapter? Chapters you skip don't happen.`, names.slice(0, mx).map(r => 'Chapter ' + r)); if (i != null && i > 0) x.raN = i + 1; }
         }
         if (G.rules) await cloneAsk(x, f.p);
-        x.ent = ent; if (ent.kicked) x.wasKicked = true; if (ent.xv) x.wasX = ent.xv; moveInst(uid, f.p, 'battlefield'); delete x.ent; delete x.castFrom; delete x.raN;
+        x.ent = ent; x.wasCast = String(ent.from || 'hand'); if (ent.kicked) x.wasKicked = true; if (ent.xv) x.wasX = ent.xv; moveInst(uid, f.p, 'battlefield'); delete x.ent; delete x.castFrom; delete x.raN;
         if (evoked && G.rules) { const cur = findInst(uid); if (cur && cur.zone === 'battlefield') pushAbility(cur.x, cur.p, 'Sacrifice ~.', { kind: 'trig', ctx: {} }); }      // rule 702.74a
         if (G.rules) { castEnter(uid, f.p, ent); await castEnterAsk(uid, f.p); }
         if (G.rules && x.doors) for (const i of [0, 1]) if (x.doors[i]) unlockTriggers(x, f.p, i);
@@ -10963,7 +11261,7 @@ async function playCard(f0, opt = {}) {
   delete f.x.sacPw;
   if (adPick) {
     const cur = findInst(adPick.uid);
-    if (cur && cur.zone === 'battlefield') { f.x.sacPw = isCreature(cur.x) ? Math.max(0, pt(cur.x, cur.p)[0]) : 0; log(`${pl.name} sacrifices ${adPick.card.name} (additional cost of ${c.name})`, 't'); watchSac(cur.x, cur.p); toGrave(adPick); }
+    if (cur && cur.zone === 'battlefield') { f.x.sacPw = isCreature(cur.x) ? Math.max(0, pt(cur.x, cur.p)[0]) : 0; f.x.sacTh = isCreature(cur.x) ? Math.max(0, pt(cur.x, cur.p)[1]) : 0; f.x.sacMv = cmcOf(cur.x); log(`${pl.name} sacrifices ${adPick.card.name} (additional cost of ${c.name})`, 't'); watchSac(cur.x, cur.p); toGrave(adPick); }
   }
   if (ad.discard) await chooseDiscard(caster, ad.discard, false, `${c.name} (additional cost)`);
   if (ad.life) { pl.life -= ad.life; log(`${pl.name} pays ${ad.life} life (additional cost of ${c.name}; life → ${pl.life})`, 't'); }
@@ -11522,6 +11820,11 @@ function leftTriggers0(x, p, toZone) {
     if (x.lkKw.includes('persist') && !(cs['-1/-1'] > 0)) pushAbility(x, p, "Return ~ to the battlefield under its owner's control with a -1/-1 counter on it.", { ctx: {}, kind: 'trig' });
     if (x.lkKw.includes('undying') && !(cs['+1/+1'] > 0)) pushAbility(x, p, "Return ~ to the battlefield under its owner's control with a +1/+1 counter on it.", { ctx: {}, kind: 'trig' });
   }
+  if (x.diesT) {                                              // "Until end of turn, it gains "When this creature dies, return it to the battlefield tapped…"" (Malakir Rebirth)
+    const ok = /^Return ~ to the battlefield(?: tapped)? under its owner's control(?: with an? [a-z0-9+\/-]+ counter on it)?\.(?: Create a Treasure token\.)?$/;
+    if (G.rules && toZone === 'graveyard' && !x.token && x.diesT.k === turnKey() && Array.isArray(x.diesT.txt)) for (const t of x.diesT.txt) if (ok.test(String(t))) pushAbility(x, p, String(t), { ctx: {}, kind: 'trig' });
+    delete x.diesT;
+  }
   delete x.lkCtr; delete x.lkPT; delete x.lkKw;
   if (x.wasNoCr && toZone !== 'graveyard') delete x.wasNoCr;
   for (const pl of G.players) for (const y of pl.z.battlefield) if (y.wasAtt === x.uid) delete y.wasAtt;
@@ -11689,7 +11992,7 @@ function endTurn() {
     G.players.forEach((pl, i) => {
       if (pl.pool) pl.pool = null;
       if (pl.landsPlayed) pl.landsPlayed = 0;
-      pl.z.battlefield.forEach(x => { delete x.regen; delete x.dmg; delete x.dt; delete x.bonT; delete x.kwT; delete x.abT; delete x.protT; delete x.crewT; delete x.attackedT; delete x.mt; if (x.ctrlBack != null) back.push(x);
+      pl.z.battlefield.forEach(x => { delete x.regen; delete x.dmg; delete x.dt; delete x.bonT; delete x.kwT; delete x.abT; delete x.protT; delete x.kwOffT; delete x.hexFromT; delete x.crewT; delete x.attackedT; delete x.mt; if (x.ctrlBack != null) back.push(x);
         if (x.noAb && x.noAb !== 'ever') delete x.noAb;
         delete x.swT;
         if (Array.isArray(x.be)) { x.be = x.be.filter(e => e && !e.t); if (!x.be.length) delete x.be; bandSync(x); } });
@@ -11729,6 +12032,9 @@ function endTurn() {
   phaseStep(G.active);
   for (const q of G.players) for (const z of ['battlefield', 'phased']) for (const y of q.z[z] || []) if (y.detain && y.detain.by === G.active) delete y.detain;      // detained "until your next turn"
   if (G.rules) ap.z.battlefield.forEach(x => { delete x.sick; });
+  // what lasted "until your next turn": protection from everything, a life total that can't change, keywords lent for a round
+  delete ap.protE; if (ap.lifeLock && ap.lifeLock.next) delete ap.lifeLock;
+  for (const q of G.players) for (const z of ['battlefield', 'phased']) for (const y of q.z[z] || []) if (y.kwN && y.kwN.p === G.active) delete y.kwN;
   if (G.rules && (G.delayed || []).some(d => d.k === 'pact' && d.p === G.active)) {      // "At the beginning of your next upkeep, pay …. If you don't, you lose the game."
     const due = G.delayed.filter(d => d.k === 'pact' && d.p === G.active);
     G.delayed = G.delayed.filter(d => !due.includes(d));
@@ -11739,7 +12045,11 @@ function endTurn() {
     }
   }
   if (G.rules && (G.delayed || []).some(d => d.k === 'upDraw')) {
-    for (const d of G.delayed.filter(d => d.k === 'upDraw')) if (G.players[d.p] && !G.players[d.p].lost) { log(`${d.name}: ${G.players[d.p].name} draws a card (the beginning of this turn's upkeep)`, 't'); draw(d.p, 1); }
+    for (const d of G.delayed.filter(d => d.k === 'upDraw')) if (G.players[d.p] && !G.players[d.p].lost) {
+      const k = Math.max(1, Math.min(9, +d.n || 1)), sf = d.opt ? findInst(d.uid) : null;
+      if (d.opt && sf && !G.players[d.p].bot) { pushAbility(sf.x, d.p, `Draw up to ${numWord(k)} cards.`, { ctx: {}, kind: 'trig' }); continue; }      // "may draw up to two cards": they say how many
+      log(`${d.name}: ${G.players[d.p].name} draws ${k === 1 ? 'a card' : k + ' cards'} (the beginning of this turn's upkeep)`, 't'); draw(d.p, k);
+    }
     G.delayed = G.delayed.filter(d => d.k !== 'upDraw');
   }
   if (auto) {
