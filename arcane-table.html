@@ -8483,6 +8483,11 @@ function kwListOf(str) {
 function parseSentence(s, T) {
   s = s.trim().replace(/\.$/, '').replace(/^then,? /i, '').replace(/^also (?=[a-z])/i, '').replace(/^(?:he|she) (?=(?:deals|gets|gains|fights|can't|becomes|has|loses|phases|explores|connives)\b)/i, '~ ').replace(/\b(counters? on) (?:him|her)$/i, '$1 ~').replace(/^(that creature|it|they) also /i, '$1 ').replace(/^you (scry|surveil) (?=\S+$)/i, '$1 ').replace(/^((?:permanents|creatures|artifacts) you control) also /i, '$1 ');
   let may = false, cond = '', m;
+  { let cm;                                                    // looked after while the spell is cast: when it may be cast, strive, flash for more
+    if ((cm = s.match(CAST_ONLY)) && castOnlyParts(cm[1]).every(w => castOnlyPart(w, 0, true) != null)) return [{ op: 'noop', may: false, cond: '', text: s }];
+    if (/^(?:strive — )?(?:this spell|~) costs (?:\{[^}]+\})+ more to cast for each target beyond the first$/i.test(s)) return [{ op: 'noop', may: false, cond: '', text: s }];
+    if (/^you may cast (?:this spell|~) as though it had flash if you pay (?:\{[^}]+\})+ more to cast it$/i.test(s)) return [{ op: 'noop', may: false, cond: '', text: s }];
+  }
   if (/^if you control a commander, you may cast this spell without paying its mana cost$/i.test(s)) return [{ op: 'noop', may: false, cond: '', text: s }];
   { let am;                                                    // another cost it may be cast for: offered as it is cast (altCosts), nothing to do as it resolves
     if ((am = s.match(/^(?:if (.+?), )?you may (.+?) rather than pay (?:this spell's|~'s|its) mana cost(?: if .+)?$/i)) && (/^pay (?:\{[^}]+\})+$/i.test(am[2]) || altCostOf(am[2]))) return [{ op: 'noop', may: false, cond: '', text: s }];
@@ -8669,6 +8674,11 @@ function parseSentence(s, T) {
   if (/^it's still a land$/i.test(s)) return one({ op: 'noop' });
   if ((m = s.match(/^regenerate (.+)$/i)) && (mass(m[1]) || refOK(m[1]))) return one({ op: 'regen', ...subj(m[1]) });
   if ((m = s.match(/^(target opponent|target player|that player|each opponent) reveals? (?:their|his or her) hand$/i))) return one({ op: 'revealHand', who: who(m[1]) });
+  // a card chosen from the hand just shown (see 'handPick' in runProgram and the check in effectProgram)
+  if ((m = s.match(/^(you may )?(?:you )?choose an? (.*?) ?card from it((?: with mana value \d+ or (?:less|greater))?)$/i)) && (!(m[2] + m[3]).trim() || cardFilter((m[2] + m[3]).trim()))) { const w = (m[2] + m[3]).trim(); return [{ op: 'handPick', opt: !!m[1] || may, filter: w ? cardFilter(w) : null, what: w, may: false, cond, text: s }]; }
+  if (/^(?:that player|the player|they|he or she) discards? (?:that card|it|the chosen card)$/i.test(s)) return one({ op: 'handAct', act: 'discard' });
+  if (/^(?:that player|the player|they) exiles? (?:that card|it|the chosen card)$/i.test(s) || /^exile the chosen card$/i.test(s)) return one({ op: 'handAct', act: 'exile' });
+  if ((m = s.match(/^(?:that player |they )?puts? (?:that card|the chosen card) on (top|the bottom) of (?:that player's|their|its owner's) library$/i))) return one({ op: 'handAct', act: /top/i.test(m[1]) ? 'top' : 'bottom' });
   if ((m = s.match(/^return (?:~|this card) from your graveyard to (your hand|the battlefield)( tapped)?(?: with an? (finality|\+1\/\+1|[a-z]+) counter on it)?$/i)) && !(m[3] && /hand/i.test(m[1]))) return one({ op: 'selfBack', dest: /hand/i.test(m[1]) ? 'hand' : 'bf', tapped: !!m[2], ctr: m[3] ? m[3].toLowerCase() : '' });
   if (/^return this card to your hand$/i.test(s)) return one({ op: 'selfBack', dest: 'hand' });      // said of a card in the graveyard
   if ((m = s.match(/^(sacrifice|exile|destroy) (it|them|that creature|those creatures|that token|those tokens|the token|the tokens|~|this creature|this permanent) at (the beginning of the next end step|end of combat|the beginning of the next cleanup step)$/i))) return one({ op: 'later', act: /^exile$/i.test(m[1]) ? 'exile' : /^destroy$/i.test(m[1]) ? 'destroy' : 'sac', when: /combat/i.test(m[3]) ? 'combat' : 'end', own: SELF_RE.test(m[2]) });
@@ -8938,6 +8948,7 @@ function parseSentence(s, T) {
   if (/^each player discards their hand, then draws cards equal to the greatest number of cards a player discarded this way$/i.test(s)) return one({ op: 'windfall' });
   if ((m = s.match(new RegExp(`^put ${NW} cards? from your hand on top of your library(?: in any order)?$`, 'i')))) return one({ op: 'putTop', n: m[1] });
   if (/^(this spell|~) costs \{[^}]+\} less to cast\b/i.test(s) || /^if you control a commander, you may cast this spell without paying its mana cost$/i.test(s)) return one({ op: 'noop' });      // dealt with while casting
+  if (/^end the turn$/i.test(s)) return one({ op: 'endTurnNow' });
   if (/^(this ability triggers|do this) only once each turn$/i.test(s)) return one({ op: 'noop' });
   // ---- "Look at the top X cards of your library. Put one of them into your hand and the rest on the bottom…": the cards
   // looked at are a pile that the sentences after it take from (see 'pileTop' in runProgram and the check in effectProgram)
@@ -9358,7 +9369,7 @@ function effectProgram(text) {
       return got || [{ op: 'manual', text: s0.replace(/\.$/, '') }];
     };
     // learn (rule 701.48): no card comes from outside a Commander game, so it is "you may discard a card; if you do, draw a card"
-    const whole = lookRewrite(String(text || '').replace(/(, (?:then|and) )?\blearn(?=\.|$)/gim, (t0, pre) => (pre ? '. ' : '') + 'You may discard a card. If you do, draw a card').replace(/(target (?:opponent|player)) reveals (?:their|his or her) hand\. you choose an? ([^.]*?) ?card from it\. that player discards that card\.?/ig, (t0, w, f) => !f.trim() || cardFilter(f.trim()) ? `§duress:${/opponent/i.test(w) ? 'o' : 'p'}:${encodeURIComponent(f.trim())}.` : t0).replace(/reveal the top card of your library\. if it's an? (\w+) card, put it onto the battlefield\. otherwise, put (?:that card|it) into your hand\.?/ig, '§revealtop:$1')
+    const whole = lookRewrite(String(text || '').replace(/(, (?:then|and) )?\blearn(?=\.|$)/gim, (t0, pre) => (pre ? '. ' : '') + 'You may discard a card. If you do, draw a card').replace(/(target (?:opponent|player)) reveals (?:their|his or her) hand\. you choose an? ([^.]*?) ?card from it\. that player discards that card(?:\.|$)/ig, (t0, w, f) => !f.trim() || cardFilter(f.trim()) ? `§duress:${/opponent/i.test(w) ? 'o' : 'p'}:${encodeURIComponent(f.trim())}.` : t0).replace(/reveal the top card of your library\. if it's an? (\w+) card, put it onto the battlefield\. otherwise, put (?:that card|it) into your hand\.?/ig, '§revealtop:$1')
       .replace(/\bshuffle your library, then exile the top card\. /ig, 'Shuffle your library. Exile the top card of your library. ')      // Urza, Lord High Artificer
       .replace(/exile the top (card|(?:two|three|four|five) cards) of your library\. (?:you may play (?:it|them|that card|those cards) (this turn|until (?:the )?end of your next turn|until your next end step)|(until (?:the )?end of your next turn|until end of turn|this turn), you may play (?:it|them|that card|those cards))( without paying (?:its|their) mana costs?)?\.?/ig, (s, n, d1, d2, fr) => `§impulse:${/^card$/i.test(n) ? 'one' : n.split(' ')[0].toLowerCase()}:${/next/i.test(d1 || d2) ? 'n' : 't'}${fr ? ':f' : ''}.`)
       // "…exile the top card of that player's library. Until end of turn, you may cast that card." (Ragavan, Nimble Pilferer)
@@ -9538,7 +9549,7 @@ function effectProgram(text) {
         else if ((m = s.match(/^(?:[A-Z][a-z]+(?: [a-z]+){0,2} — )?(.+?) instead if (.+?)\.?$/)) && condCheck(m[2], 0, null, null, true) != null && (prev.length || prevLine.length)) {
           s = m[1]; flags.iff = m[2]; (prev.length ? prev : prevLine).forEach(x => { x.unless = m[2]; });
         }
-        else if ((m = s.match(/^(.+?) if (you control .+?)\.?$/i)) && condCheck(m[2], 0, null, null, true) != null) { s = m[1]; flags.iff = m[2]; }
+        else if (!CAST_ONLY.test(s) && (m = s.match(/^(.+?) if (you control .+?)\.?$/i)) && condCheck(m[2], 0, null, null, true) != null) { s = m[1]; flags.iff = m[2]; }
         // "Draw a card if an opponent has cast a blue or black spell this turn." (Veil of Summer)  "Draw a card if its power is 3 or greater." (Tribute to the World Tree)
         else if ((m = s.match(/^(.+?) if (.+?)\.?$/i)) && !/^(?:you may|if|when|whenever|at) /i.test(s) && !/\b(?:unless|instead|able|as though|only)\b/i.test(s) && condCheck(m[2], 0, null, null, true) != null
           && (() => { const k = T.slice(), r = parse(s); T.length = 0; T.push(...k); return r.some(x => x.op === 'manual'); })()) { s = m[1]; flags.iff = m[2]; }
@@ -9558,6 +9569,16 @@ function effectProgram(text) {
       if (before.length && before.every(q => q.op === 'retarget') && /^copy that spell$/i.test(st.text)) steps[i] = { ...st, lastSpell: true };
       else if (before.length) steps[i] = { op: 'manual', text: st.text, may: false, cond: '' };
     });
+    {                                                         // a card chosen from a hand that was shown: "You choose a nonland card from it. That player discards that card."
+      const one1 = st => (st.op === 'revealHand' || st.op === 'peek') && st.who && st.who.w !== 'opps' && st.who.w !== 'all';
+      const iPick = steps.findIndex(st => st.op === 'handPick'), iSee = iPick > 0 && one1(steps[iPick - 1]) ? iPick - 1 : -1;
+      const okHand = iSee >= 0 && steps.filter(st => st.op === 'handPick').length === 1 && !steps[iPick].iff && !steps[iPick].els;
+      if (okHand) {
+        for (let i = iPick + 1; i < steps.length; i++) if (steps[i].op === 'pileTake' && steps[i].it && steps[i].dest === 'exile' && !steps.some(st => st.op === 'pileTop')) steps[i] = { ...steps[i], op: 'handAct', act: 'exile' };      // "Exile that card."
+        if (steps[iSee].op === 'peek') steps[iSee] = { ...steps[iSee], quiet: true };      // the choice that follows shows the hand
+      }
+      for (let i = 0; i < steps.length; i++) if (/^hand(?:Pick|Act)$/.test(steps[i].op) && (!okHand || i < iPick)) steps[i] = { ...steps[i], op: 'manual' };
+    }
     {                                                         // cards being looked at: putting "the rest" away before a part left to the players would take the cards out of their reach
       const iTop = steps.findIndex(st => st.op === 'pileTop'), iEnd = steps.map(st => /^pile(?:Take|Rest|Cast|Show)$/.test(st.op)).lastIndexOf(true);
       const top1 = iTop >= 0 && !!steps[iTop].one;            // the top card alone stays where it is: it may be only spoken of ("if it's a land card, draw a card")
@@ -10008,7 +10029,7 @@ const wayKnown = ph => { const m = String(ph).match(WAY_RE); return !!m && !!way
 async function runProgram(prog, c) { const was = EVERY_P, wasW = WAY; EVERY_P = c.p; WAY = Array.isArray(c.way) ? c.way : []; try { return await runProgram0(prog, c); } finally { EVERY_P = was; WAY = wasW; } }
 async function runProgram0(prog, c) {
   const pl = G.players[c.p], human = !pl.bot && canControl(c.p);
-  let last = null, manual = 0, noTok = false, pile = null, ucPaid = false, ucStay = null; const castMemo = {};
+  let last = null, manual = 0, noTok = false, pile = null, hp = null, ucPaid = false, ucStay = null; const castMemo = {};
   const wayList = (what, verb) => { const t = wayTest(what); return t ? (WAY || []).filter(e => wayVerb(verb, e) && t(e)) : []; };
   // the permanent that set this off, as it left: "its power", "that creature's toughness", "each counter on it"
   const lkLast = c.lk && c.lk.pt ? { k: 'perm', uid: c.lk.uid, p: c.lk.p, pw: c.lk.pt, gone: true } : null;
@@ -11109,7 +11130,8 @@ async function runProgram0(prog, c) {
       } break;
       case 'peek': for (const i of seats(s.who)) {             // "Look at target player's hand.": only the one who looks sees it
         const q = G.players[i]; say(`${pl.name} looks at ${q.name}'s hand (${q.z.hand.length} card${q.z.hand.length === 1 ? '' : 's'})`);
-        if (human && i !== c.p) await pickOption(`${c.name}: ${q.name}'s hand — click to close`, q.z.hand.length ? q.z.hand.map(o => `<span data-prev="${esc(o.card.id)}">${esc(o.card.name)}</span> <span class="dim">${esc(o.card.mana || '')}</span>`) : ['<span class="dim">No cards</span>']);
+        hp = { p: i, cards: q.z.hand.slice(), shown: false };
+        if (human && i !== c.p && !s.quiet) await pickOption(`${c.name}: ${q.name}'s hand — click to close`, q.z.hand.length ? q.z.hand.map(o => `<span data-prev="${esc(o.card.id)}">${esc(o.card.name)}</span> <span class="dim">${esc(o.card.mana || '')}</span>`) : ['<span class="dim">No cards</span>']);
       } break;
       case 'skipTurn': for (const i of seats(s.who)) { const q = G.players[i]; q.skipT = (+q.skipT || 0) + 1; say(`${q.name} skips their next turn`); } break;
       case 'pump': {
@@ -11342,6 +11364,16 @@ async function runProgram0(prog, c) {
         }
       } break;
       case 'noRegenT': for (const f of perms(s)) { f.x.noRegenT = turnKey(); say(`${f.x.card.name} can't be regenerated this turn`); } break;
+      case 'endTurnNow': {                                     // everything on the stack is exiled, combat is over, and the turn goes to its cleanup step: no end step
+        say('ends the turn: what is on the stack is exiled, and there is no end step');
+        for (const f of stackItems().slice()) {
+          if (f.x.abil || f.x.copy) { removeFromStack(f.x.uid); continue; }
+          for (const k of ['spent', 'tg', 'xv', 'kicked', 'modes', 'fb']) delete f.x[k];
+          moveInst(f.x.uid, f.x.cmdr ? f.x.owner : f.p, f.x.cmdr ? 'command' : 'exile');
+        }
+        endCombat(); emptyPools(); delete G.blkDone; delete G.blkGo;
+        G.phase = 'end'; G.endGo = true;                       // the turn ends by itself once this has finished
+      } break;
       case 'lifeSet': for (const i of seats(s.who)) { const q = G.players[i]; if (!q || q.lost) continue; const was = q.life; if (n > was && noLifeGain(i)) { say(`${q.name} can't gain life, so their life total stays ${was}`); continue; } q.life = n; if (n < was && i === c.p) lostWay += was - n; say(`${q.name}'s life total becomes ${n} (was ${was})`); } break;
       case 'rewheel': for (const i of seats(s.who)) { const q = G.players[i], k = q.z.hand.length; q.z.hand.slice().forEach(x => moveInst(x.uid, i, 'graveyard')); draw(i, k + (s.plus || 0)); say(`${q.name} discards their hand (${k} card${k === 1 ? '' : 's'}) and draws ${k + (s.plus || 0)}`); } break;
       case 'fog': G.fog = turnKey(); say('all combat damage this turn is prevented'); break;
@@ -11641,7 +11673,32 @@ async function runProgram0(prog, c) {
       } break;
       case 'lastGone': { const f = offLeft ? findInst(offLeft.uid) : null; if (f && f.zone === 'battlefield' && offLeft.left === 0 && lastCond) { say(`the last counter is gone: ${G.players[f.p].name} sacrifices ${f.x.card.name}`); watchSac(f.x, f.p); toGrave(f.x); } } break;
       case 'regen': for (const f of perms(s)) { f.x.regen = (f.x.regen || 0) + 1; say(`${f.x.card.name} will regenerate the next time it would be destroyed this turn`); } break;
-      case 'revealHand': for (const i of seats(s.who)) { const q = G.players[i]; say(`${q.name} reveals their hand: ${q.z.hand.length ? q.z.hand.map(x => x.card.name).join(', ') : 'no cards'}`); last = { k: 'player', p: i }; } break;
+      case 'revealHand': { const ss = seats(s.who); for (const i of ss) { const q = G.players[i]; say(`${q.name} reveals their hand: ${q.z.hand.length ? q.z.hand.map(x => x.card.name).join(', ') : 'no cards'}`); last = { k: 'player', p: i }; }
+        hp = ss.length === 1 ? { p: ss[0], cards: G.players[ss[0]].z.hand.slice(), shown: true } : null; } break;
+      case 'handPick': {                                       // "You choose a nonland card from it.": the one who cast this chooses
+        if (!hp || (!human && !pl.bot)) { manual++; say(`do this part by hand: ${oneLine(s.text, 160)}`); lastCond = false; if (s.gateSet) gateOK = false; break; }
+        const q = G.players[hp.p], opts = hp.cards.filter(x => q.z.hand.includes(x) && (!s.filter || fitsCard(s.filter, x.card)));
+        hp.chosen = null; last = { k: 'player', p: hp.p };
+        if (!opts.length) { say(`there is no ${s.what ? s.what + ' ' : ''}card to choose in ${q.name}'s hand`); lastCond = false; if (s.gateSet) gateOK = false; break; }
+        let x = opts.slice().sort((a, b) => cmcOf(b) - cmcOf(a))[0];
+        if (human) {
+          const lab = o => `<span data-prev="${esc(o.card.id)}">${esc(o.card.name)}</span> <span class="dim">${esc(o.card.mana || '')} ${esc((o.card.type || '').split(' // ')[0])}</span>`;
+          const i = await pickOption(`${c.name}: ${esc(q.name)}'s hand — choose ${s.what ? (/^[aeiou]/i.test(s.what) ? 'an ' : 'a ') + esc(s.what) + ' card' : 'a card'}`, s.opt ? [...opts.map(lab), '<span class="dim">None</span>'] : opts.map(lab));
+          x = i != null && opts[i] ? opts[i] : s.opt ? null : opts[0];
+        }
+        if (!x) { say(`${pl.name} chooses no card`); lastCond = false; if (s.gateSet) gateOK = false; break; }
+        hp.chosen = x; lastCond = true; if (s.gateSet) gateOK = true; say(`${pl.name} chooses ${hp.shown ? x.card.name : 'a card'}`);
+      } break;
+      case 'handAct': {                                        // "That player discards that card."  "Exile that card."
+        const x = hp && hp.chosen, g = x ? findInst(x.uid) : null;
+        if (!hp) { manual++; say(`do this part by hand: ${oneLine(s.text, 160)}`); break; }
+        if (!g || g.zone !== 'hand') { lastCond = false; if (s.gateSet) gateOK = false; break; }      // no card was chosen
+        const q = G.players[hp.p], mv = cmcOf(x);
+        if (s.act === 'discard') { say(`${q.name} discards ${x.card.name}`); moveInst(x.uid, hp.p, 'graveyard'); }
+        else if (s.act === 'exile') { say(`${x.card.name} is exiled from ${q.name}'s hand`); moveInst(x.uid, x.owner, 'exile'); }
+        else { say(`${x.card.name} goes ${s.act === 'top' ? 'on top' : 'on the bottom'} of ${q.name}'s library`); moveInst(x.uid, x.owner, 'library', s.act === 'bottom' ? 'bottom' : 'top'); }
+        lastCond = true; last = { k: 'card', uid: x.uid, p: hp.p, mv };
+      } break;
       case 'duress': {                                         // reveal, the caster chooses a card of the right kind, it is discarded
         const t = live(s.tg); if (!t || t.k !== 'player') break;
         const q = G.players[t.p], fit = s.what ? cardFilter(s.what) : null, opts = q.z.hand.filter(x => !fit || fitsCard(fit, x.card));
@@ -12170,8 +12227,42 @@ const flashFee = c => { for (const l of trigLines(c)) { const m = l.match(/^you 
 // "Your opponents can't cast spells during your turn." (Grand Abolisher). Returns why p can't cast, or ''.
 // Also "Each player can't cast more than one spell each turn." (Rule of Law), "You can't cast creature spells." (Steel Golem),
 // "Each opponent can cast spells only any time they could cast a sorcery." (Teferi), "Your opponents can't cast spells this turn." (Silence)
+/* "Cast this spell only during the declare attackers step and only if you've been attacked this step.": when a card
+   itself says it may be cast. One part → true / false, or null when the words are not understood (dry = only asking that).
+   The table has one block phase: blockers count as declared once one is named or the step is closed. */
+function castOnlyPart(part, p, dry) {
+  const t = String(part).toLowerCase().trim().replace(/\.$/, ''); let m;
+  const ph = dry ? '' : phase(), mine = !dry && G.active === p, at = dry ? [] : attackers();
+  const blocked = () => !!G.blkDone || G.players.some(q => q.z.battlefield.some(x => x.blk != null));
+  const pre = ['upkeep', 'draw', 'main1'].includes(ph), combat = ['attack', 'block', 'damage'].includes(ph);
+  const noAtk = pre || (ph === 'attack' && !at.length), beforeBlk = pre || ph === 'attack' || (ph === 'block' && !blocked());
+  const whose = w => !w || w === 'the' || (/your/.test(w) ? mine : !mine);
+  if ((m = t.match(/^during combat(?: on (your|an opponent's) turn)?(?: (before|after) blockers are declared)?$/))) return dry ? true : combat && whose(m[1]) && (!m[2] || (m[2] === 'before' ? (ph === 'attack' || (ph === 'block' && !blocked())) : ph === 'block' || ph === 'damage'));
+  if ((m = t.match(/^during (the|your|an opponent's) declare attackers step$/))) return dry ? true : ((ph === 'attack' && at.length > 0) || (ph === 'block' && !G.blkDone)) && whose(m[1]);
+  if ((m = t.match(/^during (the|your|an opponent's) declare blockers step(?: on (your|an opponent's) turn)?$/))) return dry ? true : ph === 'block' && whose(m[1]) && whose(m[2]);
+  if (t === "if you've been attacked this step") return dry ? true : at.some(a => a.x.atkP === p);
+  if (t === 'after combat') return dry ? true : ph === 'main2' || ph === 'end';
+  if (t === 'before the combat damage step') return dry ? true : pre || ph === 'attack' || ph === 'block';
+  if (t === 'before attackers are declared') return dry ? true : noAtk;
+  if (t === 'before blockers are declared' || t === 'before combat or during combat before blockers are declared') return dry ? true : beforeBlk;
+  if ((m = t.match(/^during (your|an opponent's) turn(?:,? (before attackers are declared|before blockers are declared|after (?:their|your) upkeep step))?$/))) return dry ? true : whose(m[1]) && (!m[2] || (/attackers/.test(m[2]) ? noAtk : /blockers/.test(m[2]) ? beforeBlk : ph !== 'upkeep'));
+  if ((m = t.match(/^during (your|an opponent's) (upkeep|draw step|end step|precombat main phase|postcombat main phase|main phase)$/))) return dry ? true : whose(m[1]) && (m[2] === 'upkeep' ? ph === 'upkeep' : m[2] === 'draw step' ? ph === 'draw' : m[2] === 'end step' ? ph === 'end' : m[2] === 'precombat main phase' ? ph === 'main1' : m[2] === 'postcombat main phase' ? ph === 'main2' : ph === 'main1' || ph === 'main2');
+  if ((m = String(part).trim().replace(/\.$/, '').match(/^if (.+)$/i))) { let v = null; try { v = condAll(m[1], p, null, dry); } catch (e) { v = null; } return v == null ? null : !!v; }
+  return null;
+}
+const CAST_ONLY = /^cast (?:this spell|~) only (.+?)\.?$/i, castOnlyParts = w => String(w).split(/,? and only /i);
+function castOnlyWhy(card, p) {                              // '' or why the card can't be cast right now
+  for (const l of trigLines(card)) {
+    const m = l.match(CAST_ONLY); if (!m) continue;
+    for (const part of castOnlyParts(m[1])) if (castOnlyPart(part, p) === false) return `it can be cast only ${m[1].replace(/\.$/, '')}`;
+  }
+  return '';
+}
+// "Strive — This spell costs {2}{R} more to cast for each target beyond the first.": the extra for each, or ''
+const striveFee = c => { for (const l of trigLines(c)) { const m = l.match(/^(?:strive — )?(?:this spell|~) costs ((?:\{[^}]+\})+) more to cast for each target beyond the first\.?$/i); if (m) return m[1]; } return ''; };
 function castLock(p, card, zone) {
   if (!G.rules) return '';
+  if (card) { const when = castOnlyWhy(card, p); if (when) return when; }
   const entry = card ? (card.type || '').split(' // ')[0] + '|' + [...colorsOf(card)].join('') : null, me = G.players[p].name;
   const fits = w => !w || (entry != null && spellMatches(w, entry) === true);
   const cast = (G.casts && G.casts.key === turnKey() && G.casts.by[p]) || [];
@@ -12220,7 +12311,8 @@ function addlParse(text) {
   else if ((m = body.match(/^sacrifice an? ([a-z ,]+)$/i))) { const sp = parseSpec(m[1]); if (!sp.bad && !sp.loose) out = { sac: sp, what: m[1] }; }
   else if ((m = body.match(/^discard (a|two) cards?$/i))) out = { discard: /two/i.test(m[1]) ? 2 : 1 };
   else if ((m = body.match(/^pay (\d+) life$/i))) out = { life: +m[1] };
-  else if (/^pay x life$/i.test(body)) out = { lifeX: true };      // Toxic Deluge: X is said as it is cast
+  else if (/^pay x life$/i.test(body)) out = { lifeX: true };
+  else if (/^discard x cards$/i.test(body)) out = { discardX: true };      // X is said as it is cast, before the targets      // Toxic Deluge: X is said as it is cast
   if (!out) { const co = gateCostOf(body); if (co && !co.sac && !co.ctr) out = { any: co }; }
   if (!out) return null;
   out.text = body; if (orMana) out.orMana = orMana;
@@ -12493,17 +12585,31 @@ async function playCard(f0, opt = {}) {
   let f = again(); if (!f) return;
   const tax = f.zone === 'command' ? 2 * ((G.players[f.p].tax || {})[taxName(c)] || 0) : 0;
   if (tax) { cost.generic += tax; note += ` + ${tax} commander tax`; }
+  if ((addlCost(c) || {}).discardX) {                        // "…, discard X cards.": how many, before the targets that may depend on it
+    const most = pl0.z.hand.filter(y => y.uid !== uid).length; let v = 0;
+    if (bot) v = Math.min(most, 1);
+    else { v = parseInt(await askText(`${c.name}: discard how many cards? (X — you have ${most} other card${most === 1 ? '' : 's'} in hand)`, '0'), 10); if (isNaN(v) || v < 0) return; if (v > most) { toast(`${c.name}: you can't discard ${v} cards`, 3000); return; } }
+    xv = v; note += `, X=${v}`;
+  }
   let tg = [];
   if (prog.T.length) {
     tg = await chooseTargets(prog, f.p, f.x, c.name, pol, { kicked: !!kicked, bargained: !!cf.barg, gift: cf.gift != null, x: xv });
     if (tg === null) { if (!bot) toast(prog.T.some(sp => !sp.opt && !candidates(sp, f.p, f.x).length) ? `${c.name} has no legal target, so it can't be cast (rule 601.2c)` : `${c.name} was not cast`, 3400); return; }
     const w = wardTax(tg, f.p);
     if (w) { cost.generic += w; note += ` + ${w} for ward`; }
+    const sv = striveFee(c);
+    if (sv) {                                                  // "This spell costs {2}{R} more to cast for each target beyond the first."
+      const e = parseCost(sv), withK = k => { const b = { colored: [...cost.colored], generic: cost.generic, xs: 0 }; for (let i = 0; i < k; i++) { b.colored.push(...e.colored); b.generic += e.generic; } return b; };
+      let k = Math.max(0, tg.filter(Boolean).length - 1);
+      if (bot) while (k > 0 && !planPayment(f.p, withK(k))) { tg[tg.map(Boolean).lastIndexOf(true)] = null; k--; }      // a bot takes no more targets than it can pay for
+      if (k) { const b = withK(k); cost.colored = b.colored; cost.generic = b.generic; note += ` + ${sv} × ${k} (strive)`; }
+    }
   }
   f = again(); if (!f) return;
   // "As an additional cost to cast this spell, sacrifice a creature / discard a card / pay 2 life." (rule 601.2b)
   const ad = { ...(addlCost(c) || {}) }; let adPick = null;
   if (opt.discard) ad.discard = (ad.discard || 0) + opt.discard;      // jump-start
+  if (ad.discardX) { delete ad.discardX; if (xv > 0) ad.discard = (ad.discard || 0) + xv; }
   if (ad.lifeX) {                                              // "As an additional cost to cast this spell, pay X life."
     let v = 0;
     if (bot) { const big = Math.max(0, ...opponentsOf(f0.p).flatMap(q => G.players[q].z.battlefield.filter(y => isCreature(y)).map(y => pt(y, q)[1]))); v = Math.min(big, pl0.life - 10); if (v <= 0) return; }
