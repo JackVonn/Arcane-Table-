@@ -89,3 +89,5 @@ tests9.js 16
 tests90.js 53
 tests91.js 34
 tests92.js 51
+tests93.js 11
+tests94.js 40
