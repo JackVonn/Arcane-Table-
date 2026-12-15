@@ -3236,21 +3236,34 @@ function groupSpec(raw) {
     else return null;
     t = t.slice(0, m.index);
   }
-  const words = t.split(/[\s,]+/).filter(Boolean); if (!words.length) return null;
+  const words = (t.match(/[^\s,]+|,/g) || []); if (!words.some(w => w !== ',')) return null;
+  // Words side by side must all hold ("artifact creatures"); words joined by "and", "or" or a comma are alternatives
+  // ("artifacts and creatures", "Elves and Druids", "white and blue creatures").
+  g.alts = []; g.adjAny = [];
+  let seg = { types: [], adj: [] }, pend = [];
+  const close = () => {
+    if (seg.types.length) {
+      if (pend.length) { if (seg.adj.length) g.adjAny.push([...pend, seg.adj.shift()]); else g.adj.push(...pend); pend = []; }
+      g.alts.push(seg.types); g.adj.push(...seg.adj);
+    } else if (seg.adj.length === 1 && !seg.other) pend.push(seg.adj[0]);
+    else g.adj.push(...seg.adj);
+    seg = { types: [], adj: [] };
+  };
   for (const w0 of words) {
     const w = w0.toLowerCase();
-    if (w === 'and' || w === 'or' || w === 'and/or') continue;                 // "Elves and Druids you control": either
-    if (/^(creature|artifact|enchantment|land|planeswalker|battle)s?$/.test(w)) g.types.push(w.replace(/s$/, ''));
-    else if (/^permanents?$/.test(w)) g.types.push('permanent');
-    else if (/^tokens?$/.test(w)) g.adj.push('token');
-    else if (/^commanders?$/.test(w)) g.adj.push('commander');
-    else if (/^outlaws?$/.test(w)) g.subs.push(OUTLAW);
-    else if (GROUP_ADJ.test(w)) g.adj.push(w);
-    else if (/^non-?[a-z]/i.test(w)) g.non.push(w.replace(/^non-?/, ''));
+    if (w === ',' || w === 'and' || w === 'or' || w === 'and/or') { close(); continue; }
+    if (/^(creature|artifact|enchantment|land|planeswalker|battle)s?$/.test(w)) { g.types.push(w.replace(/s$/, '')); seg.types.push(w.replace(/s$/, '')); }
+    else if (/^permanents?$/.test(w)) { g.types.push('permanent'); seg.types.push('permanent'); }
+    else if (/^tokens?$/.test(w)) seg.adj.push('token');
+    else if (/^commanders?$/.test(w)) seg.adj.push('commander');
+    else if (/^outlaws?$/.test(w)) { g.subs.push(OUTLAW); seg.other = true; }
+    else if (GROUP_ADJ.test(w)) seg.adj.push(w);
+    else if (/^non-?[a-z]/i.test(w)) { g.non.push(w.replace(/^non-?/, '')); seg.other = true; }
     else if (/^[A-Z][A-Za-z'-]+$/.test(w0)) {                                   // a subtype, maybe in the plural: Elves, Zombies, Allies, Heroes
-      g.subs.push([...new Set([w0, w0.replace(/s$/, ''), w0.replace(/es$/, ''), w0.replace(/ies$/, 'y'), w0.replace(/ves$/, 'f'), w0.replace(/men$/, 'man')])]);
+      g.subs.push([...new Set([w0, w0.replace(/s$/, ''), w0.replace(/es$/, ''), w0.replace(/ies$/, 'y'), w0.replace(/ves$/, 'f'), w0.replace(/men$/, 'man')])]); seg.other = true;
     } else return null;
   }
+  close(); g.adj.push(...pend);
   if (!g.types.length && !g.subs.length && !g.adj.includes('token') && !g.adj.includes('commander')) return null;
   if (!g.ctrl && !g.every && !g.subs.length && !/s$/i.test(words[words.length - 1])) return null;       // "creature gets…" names no group
   return g;
@@ -3262,25 +3275,28 @@ function inGroupX(g, x, xp, y, yp, full) {
   if (g.ctrl === 'opp' && xp === yp) return false;
   if (g.other && x === y) return false;
   const type = x.faceDown ? 'Creature' : typeOf(x), T = w => typeIs(type, w), cols = x.faceDown ? new Set() : colorsOf(x.card);
-  for (const t of g.types) if (t !== 'permanent' && !(t === 'creature' ? isCreature(x) : T(t))) return false;
+  const tOK = t => t === 'permanent' || (t === 'creature' ? isCreature(x) : T(t));
+  if (g.alts && g.alts.length ? !g.alts.some(ts => ts.every(tOK)) : !g.types.every(tOK)) return false;      // "artifacts and creatures": either kind
   for (const n of g.non) { if (n === 'token') { if (x.token) return false; } else if (COLOR_WORD[n]) { if (cols.has(COLOR_WORD[n])) return false; } else if (T(n)) return false; }
-  for (const a of g.adj) {
-    if (a === 'commander') { if (!x.cmdr) return false; }
-    else if (a === 'equipped') { if (!G.players.some(q => q.z.battlefield.some(z => z.att === x.uid && /\bEquipment\b/.test(z.card.type || '')))) return false; }
-    else if (a === 'enchanted') { if (!G.players.some(q => q.z.battlefield.some(z => z.att === x.uid && /\bAura\b/.test(z.card.type || '')))) return false; }
-    else if (a === 'modified') { if (!(Object.values(x.counters || {}).some(v => v > 0) || G.players.some(q => q.z.battlefield.some(z => z.att === x.uid && /\b(Aura|Equipment)\b/.test(z.card.type || ''))))) return false; }
-    else if (a === 'nontoken') { if (x.token) return false; }
-    else if (a === 'token') { if (!x.token) return false; }
-    else if (a === 'attacking') { if (x.atkP == null) return false; }
-    else if (a === 'blocking') { if (x.blk == null) return false; }
-    else if (a === 'tapped') { if (!x.tapped) return false; }
-    else if (a === 'untapped') { if (x.tapped) return false; }
-    else if (a === 'historic') { if (!/\b(Legendary|Artifact|Saga)\b/.test(type)) return false; }
-    else if (COLOR_WORD[a]) { if (!cols.has(COLOR_WORD[a])) return false; }
-    else if (a === 'colorless') { if (cols.size) return false; }
-    else if (a === 'multicolored') { if (cols.size < 2) return false; }
-    else if (!T(a)) return false;                                               // legendary, snow, basic
-  }
+  const adjOK = a => {
+    if (a === 'commander') return !!x.cmdr;
+    if (a === 'equipped') return G.players.some(q => q.z.battlefield.some(z => z.att === x.uid && /\bEquipment\b/.test(z.card.type || '')));
+    if (a === 'enchanted') return G.players.some(q => q.z.battlefield.some(z => z.att === x.uid && /\bAura\b/.test(z.card.type || '')));
+    if (a === 'modified') return Object.values(x.counters || {}).some(v => v > 0) || G.players.some(q => q.z.battlefield.some(z => z.att === x.uid && /\b(Aura|Equipment)\b/.test(z.card.type || '')));
+    if (a === 'nontoken') return !x.token;
+    if (a === 'token') return !!x.token;
+    if (a === 'attacking') return x.atkP != null;
+    if (a === 'blocking') return x.blk != null;
+    if (a === 'tapped') return !!x.tapped;
+    if (a === 'untapped') return !x.tapped;
+    if (a === 'historic') return /\b(Legendary|Artifact|Saga)\b/.test(type);
+    if (COLOR_WORD[a]) return cols.has(COLOR_WORD[a]);
+    if (a === 'colorless') return !cols.size;
+    if (a === 'multicolored') return cols.size >= 2;
+    return T(a);                                                                // legendary, snow, basic
+  };
+  for (const a of g.adj) if (!adjOK(a)) return false;
+  for (const any of g.adjAny || []) if (!any.some(adjOK)) return false;        // "white and blue creatures": either colour
   if (g.subs.length && (x.faceDown || !g.subs.some(alts => alts.some(w => isSub(x, w))))) return false;
   const hasKw = k => !x.faceDown && (full ? kws(x, xp).has(k) : printedKeywords(x.card).has(k) || (x.kwP || []).includes(k) || (x.kwT || []).includes(k) || (x.counters || {})[k] > 0);
   if (g.withKw && !hasKw(g.withKw)) return false;
@@ -3292,7 +3308,8 @@ function inGroupX(g, x, xp, y, yp, full) {
     else { const c = x.counters || {}, d = (c['+1/+1'] || 0) - (c['-1/-1'] || 0), P = x.bonP || [0, 0], T = x.bonT || [0, 0]; v = (parseInt(String(x.card.pt || '').split('/')[g.pw.st], 10) || 0) + d + P[g.pw.st] + T[g.pw.st]; }
     if (g.pw.less ? v > g.pw.n : v < g.pw.n) return false;
   }
-  if (g.withCtr && !(g.withCtr === '*' ? Object.values(x.counters || {}).some(v => v > 0) : (x.counters || {})[g.withCtr] > 0)) return false;
+  if (g.withCtr === 'no') { if (Object.values(x.counters || {}).some(v => v > 0)) return false; }      // "with no counters on them"
+  else if (g.withCtr && !(g.withCtr === '*' ? Object.values(x.counters || {}).some(v => v > 0) : (x.counters || {})[g.withCtr] > 0)) return false;
   if (g.plain && (x.faceDown || String(faceText(x.card, false)).replace(/\([^)]*\)/g, '').trim())) return false;
   if (g.chosenOf === 'type' && !(y.chosen && isSub(x, y.chosen))) return false;
   if (g.chosenOf === 'color' && !(y.chosenCol && cols.has(COLOR_WORD[y.chosenCol]))) return false;
@@ -4972,6 +4989,11 @@ function trigLines(card) {
     // A legend's rules text often uses only the start of its name ("When Loran enters, …" on Loran of the Third Path)
     const nick = l => { if (!legend) return l; for (let k = words.length - 1; k >= 1; k--) { const pre = words.slice(0, k).join(' '); if (pre.length < 3 || !/^[A-Z]/.test(pre) || /^(The|Lord|Lady|King|Queen|Captain|Sir)$/.test(pre)) continue; const re = new RegExp('(?<!\\b(?:a|an|another|target|each|that|other|more|non|token|named|or|and|of) )\\b' + pre.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + "\\b(?=(?:'s)? (?:enters|dies|attacks|blocks|deals|becomes|leaves|is |or another|gets|has|can't|and )|'s )", 'g'); if (re.test(l)) return l.replace(re, '~'); } return l; };
     let lines = faceText(card, false).replace(/\([^)]*\)/g, '').split('\n').map(l => nick(l.trim().split(n).join('~').split(short).join('~')).replace(/^[A-Z][A-Za-z']+(?: [A-Za-z']+){0,3} — (?=\S)/, '')).filter(Boolean);
+    // Animate Dead, Dance of the Dead, Necromancy: one paragraph that is really two abilities
+    lines = lines.flatMap(l => {
+      const m = l.match(/^When ~ enters, if it's on the battlefield, it (?:loses "enchant creature card in a graveyard" and gains|becomes an Aura with) "enchant creature put onto the battlefield with ~\.?"\.? (?:Return enchanted creature card to|Put enchanted creature card onto|Put target creature card from a graveyard onto) the battlefield( tapped)? under your control and attach ~ to it\. When ~ leaves the battlefield, that creature's controller sacrifices it\.$/i);
+      return m ? [`When ~ enters, put a creature card from a graveyard onto the battlefield${m[1] || ''} under your control and attach ~ to it.`, 'When ~ leaves the battlefield, the creature it was attached to is sacrificed.'] : [l];
+    });
     {                                                         // keywords that are short for an ability: the ability follows the keyword's line
       const more = []; let exploit = false;
       for (const l of lines) {
@@ -5155,10 +5177,11 @@ function leaveBattlefield(x, stays) {
   delete x.atk; delete x.atkP; delete x.atkTapped; delete x.atkPend; delete x.blk;
   if (stays) { x.sick = true; return; }
   x.lkCtr = G.rules ? { ...x.counters } : undefined;       // what it looked like as it left: "a creature with a +1/+1 counter on it dies"
-  for (const k of ['atk1', 'dmg', 'dt', 'bonP', 'bonT', 'kwP', 'kwT', 'att', 'sick', 'orphan', 'legOK', 'kwW', 'loyT', 'chosen', 'chosenCol', 'chosenMode', 'onceT', 'protT', 'crewT', 'mt', 'attackedT', 'omHit', 'omEnt', 'omDis', 'lossT', 'wasKicked', 'wasX', 'regen', 'renowned', 'chosenAny', 'chosenP', 'starNote', 'tapSeen', 'omAt', 'omLv', 'omGv', 'omSac', 'omGy', 'omTap', 'gainT', 'monstrous', 'frozen', 'pin', 'stay', 'dieExile', 'wasCf', 'kickN', 'impend', 'unbl']) delete x[k];
+  if (x.att != null) x.lkAtt = x.att; else delete x.lkAtt;  // what it was attached to as it left (Animate Dead)
+  for (const k of ['atk1', 'dmg', 'dt', 'bonP', 'bonT', 'kwP', 'kwT', 'att', 'sick', 'orphan', 'becameAura', 'legOK', 'kwW', 'loyT', 'chosen', 'chosenCol', 'chosenMode', 'onceT', 'protT', 'crewT', 'mt', 'attackedT', 'omHit', 'omEnt', 'omDis', 'lossT', 'wasKicked', 'wasX', 'regen', 'renowned', 'chosenAny', 'chosenP', 'starNote', 'tapSeen', 'omAt', 'omLv', 'omGv', 'omSac', 'omGy', 'omTap', 'gainT', 'monstrous', 'frozen', 'pin', 'stay', 'dieExile', 'wasCf', 'kickN', 'impend', 'unbl']) delete x[k];
   if (x.noCr) { x.wasNoCr = true; delete x.noCr; }
   for (const pl of G.players) for (const y of pl.z.battlefield) {
-    if (y.att === x.uid) { delete y.att; y.wasAtt = x.uid; if (/\bAura\b/.test(y.card.type || '') && !/\bbestow\b/i.test(y.card.text || '')) y.orphan = true; }   // rule 704.5m, applied by checkState
+    if (y.att === x.uid) { delete y.att; y.wasAtt = x.uid; if ((/\bAura\b/.test(y.card.type || '') || y.becameAura) && !/\bbestow\b/i.test(y.card.text || '')) y.orphan = true; }   // rule 704.5m, applied by checkState
     if (y.blk === x.uid) delete y.blk;
   }
   if (selBlk === x.uid) selBlk = null;
@@ -5923,15 +5946,34 @@ function parseSpec(raw) {
   t = t.replace(/\b(that )?(you control|an opponent controls|you don't control|your opponents control|defending player controls)\b/g, ' ');
   const wo = t.match(/\bwithout (flying|reach|trample|haste|defender|vigilance)\s*$/); if (wo) { sp.without = wo[1]; t = t.slice(0, wo.index); }
   const w = t.match(/\bwith (.+)$/); if (w) { sp.withs = w[1].trim(); t = t.slice(0, w.index); }
-  let grp = null; sp.groups = [];                             // types written side by side belong together: "artifact creature"
+  // Words side by side must all hold ("artifact creature", "nonland permanent"); words joined by "or" or a comma are
+  // alternatives ("white or blue creature", "attacking or blocking creature", "artifact creature or black creature").
+  const segs = [[]]; sp.groups = []; sp.adjAny = [];
   for (let word of (t.match(/[^\s,]+|,/g) || [])) {
-    if (word === ',' || word === 'or' || word === 'and' || word === 'and/or') { grp = null; continue; }
+    if (word === ',' || word === 'or' || word === 'and' || word === 'and/or') { if (segs[segs.length - 1].length) segs.push([]); continue; }
     if (word.endsWith('s') && SPEC_TYPES.includes(word.slice(0, -1))) word = word.slice(0, -1);
-    if (SPEC_TYPES.includes(word)) { sp.types.push(word); if (!grp) sp.groups.push(grp = []); grp.push(word); }
-    else if (/^non-?./.test(word)) sp.non.push(word.replace(/^non-?/, ''));
-    else if (SPEC_ADJ.includes(word)) sp.adj.push(word);
-    else sp.loose = true;                                    // a word I don't know: the player has to judge
+    segs[segs.length - 1].push(word);
   }
+  const parts = []; let pend = [];
+  for (const seg of segs) {
+    const q = { types: [], adj: [], non: [], any: null };
+    for (const word of seg) {
+      if (SPEC_TYPES.includes(word)) q.types.push(word);
+      else if (/^non-?./.test(word)) q.non.push(word.replace(/^non-?/, ''));
+      else if (SPEC_ADJ.includes(word)) q.adj.push(word);
+      else sp.loose = true;                                  // a word I don't know: the player has to judge
+    }
+    if (!q.types.length) { if (q.adj.length === 1 && !q.non.length) pend.push(q.adj[0]); else sp.adj.push(...q.adj); sp.non.push(...q.non); continue; }
+    if (pend.length) { if (q.adj.length) q.any = [...pend, q.adj.shift()]; else sp.adj.push(...pend); pend = []; }
+    parts.push(q);
+  }
+  sp.adj.push(...pend);
+  const own = parts.length > 1 && parts.slice(1).some(q => q.adj.length || q.any || q.non.length);      // "artifact creature or black creature": each kind has its own words
+  for (const q of parts) {
+    sp.types.push(...q.types); sp.groups.push(q.types);
+    if (!own) { sp.adj.push(...q.adj); sp.non.push(...q.non); if (q.any) sp.adjAny.push(q.any); }
+  }
+  if (own) sp.gReq = parts.map(q => ({ adj: q.adj, non: q.non, any: q.any }));
   if (!sp.types.length) { sp.types = ['permanent']; if (!sp.adj.includes('token') && !sp.adj.includes('commander')) sp.loose = true; }      // "token you control" is a full description
   if (sp.withs === 'lesser power') { sp.lesser = true; sp.withs = ''; }      // mentor: less power than the creature whose ability it is
   if (sp.withs && !/^(power|toughness) \d+ or (less|greater)$|^mana value \d+ or (less|greater)$/.test(sp.withs) && !KEYWORDS.includes(sp.withs) && !WITH_CTR.test(sp.withs)) sp.loose = true;
@@ -5942,38 +5984,74 @@ function specMatch(sp, x, xp, me, srcUid) {
   const NOT_PERM = ['player', 'opponent', 'spell', 'instant', 'sorcery'];
   const pts = sp.types.filter(t => !NOT_PERM.includes(t));
   if (!pts.length) return false;
-  const gs = sp.groups && sp.groups.length ? sp.groups.map(g => g.filter(t => !NOT_PERM.includes(t))).filter(g => g.length) : pts.map(t => [t]);
-  if (!gs.some(g => g.every(t => t === 'permanent' || T(t)))) return false;
   const cols = x.faceDown ? new Set() : colorsOf(x.card);
-  for (const n of sp.non) { if (n === 'token') { if (x.token) return false; } else if (COLOR_WORD[n]) { if (cols.has(COLOR_WORD[n])) return false; } else if (T(n)) return false; }
+  const nonOK = n => n === 'token' ? !x.token : COLOR_WORD[n] ? !cols.has(COLOR_WORD[n]) : !T(n);
+  const adjOK = a => {
+    if (a === 'attacking') return x.atkP != null;
+    if (a === 'blocking') return x.blk != null;
+    if (a === 'tapped') return !!x.tapped;
+    if (a === 'untapped') return !x.tapped;
+    if (a === 'legendary' || a === 'basic') return T(a);
+    if (a === 'token') return !!x.token;
+    if (COLOR_WORD[a]) return cols.has(COLOR_WORD[a]);
+    if (a === 'multicolored') return cols.size >= 2;
+    if (a === 'colorless') return !cols.size;
+    if (a === 'other' || a === 'another') return x.uid !== srcUid;
+    if (a === 'commander') return !!x.cmdr;
+    if (a === 'goaded') return !!x.goad;
+    if (a === 'modified') return Object.values(x.lkCtr || x.counters || {}).some(v => v > 0) || G.players.some(pl => pl.z.battlefield.some(y => y.att === x.uid && /\b(Aura|Equipment)\b/.test(y.card.type || '')));
+    return true;
+  };
+  // each kind the phrase names, with the words that belong to that kind alone ("artifact creature or black creature")
+  const gs = (sp.groups && sp.groups.length ? sp.groups.map((g, i) => ({ g: g.filter(t => !NOT_PERM.includes(t)), r: sp.gReq ? sp.gReq[i] : null })) : pts.map(t => ({ g: [t], r: null }))).filter(o => o.g.length);
+  const fitsG = o => o.g.every(t => t === 'permanent' || T(t)) && (!o.r || (o.r.adj.every(adjOK) && o.r.non.every(nonOK) && (!o.r.any || o.r.any.some(adjOK))));
+  if (!gs.some(fitsG)) return false;
+  for (const n of sp.non) if (!nonOK(n)) return false;
   if (sp.ctrl === 'you' && xp !== me) return false;
   if (sp.ctrl === 'opp' && xp === me) return false;
   if (sp.lesser) { const sf = srcUid != null && srcUid >= 0 ? findInst(srcUid) : null; if (!sf || sf.zone !== 'battlefield' || !(pt(x, xp)[0] < pt(sf.x, sf.p)[0])) return false; }
   if (sp.ctrl === 'that' && (sp.onlyP != null ? xp !== sp.onlyP : xp === me)) return false;
-  for (const a of sp.adj) {
-    if (a === 'attacking' && x.atkP == null) return false;
-    if (a === 'blocking' && x.blk == null) return false;
-    if (a === 'tapped' && !x.tapped) return false;
-    if (a === 'untapped' && x.tapped) return false;
-    if ((a === 'legendary' || a === 'basic') && !T(a)) return false;
-    if (a === 'token' && !x.token) return false;
-    if (COLOR_WORD[a] && !cols.has(COLOR_WORD[a])) return false;
-    if (a === 'multicolored' && cols.size < 2) return false;
-    if (a === 'colorless' && cols.size) return false;
-    if ((a === 'other' || a === 'another') && x.uid === srcUid) return false;
-    if (a === 'commander' && !x.cmdr) return false;
-    if (a === 'goaded' && !x.goad) return false;
-    if (a === 'modified' && !(Object.values(x.lkCtr || x.counters || {}).some(v => v > 0) || G.players.some(pl => pl.z.battlefield.some(y => y.att === x.uid && /\b(Aura|Equipment)\b/.test(y.card.type || ''))))) return false;
-  }
+  for (const a of sp.adj) if (!adjOK(a)) return false;
+  for (const any of sp.adjAny || []) if (!any.some(adjOK)) return false;      // "white or blue", "attacking or blocking": one of them is enough
   if (sp.without && !x.faceDown && kws(x, xp).has(sp.without)) return false;
   if (sp.withs) {
     let m;
-    if ((m = sp.withs.match(/^(power|toughness) (\d+) or (less|greater)$/))) { const v = pt(x, xp)[m[1] === 'power' ? 0 : 1]; if (m[3] === 'less' ? v > +m[2] : v < +m[2]) return false; }
+    if ((m = sp.withs.match(/^(power|toughness) (\d+) or (less|greater)$/))) {
+      // "artifact, enchantment, or creature with power 4 or greater": the power is asked of the creature only
+      const spared = gs.length > 1 && gs.slice(0, -1).some(fitsG);
+      if (!spared) { const v = pt(x, xp)[m[1] === 'power' ? 0 : 1]; if (m[3] === 'less' ? v > +m[2] : v < +m[2]) return false; }
+    }
     else if ((m = sp.withs.match(/^mana value (\d+) or (less|greater)$/))) { const v = x.card.cmc || 0; if (m[2] === 'less' ? v > +m[1] : v < +m[1]) return false; }
     else if (KEYWORDS.includes(sp.withs)) { if (!kws(x, xp).has(sp.withs)) return false; }
-    else if ((m = sp.withs.match(WITH_CTR))) { const cs = x.lkCtr || x.counters || {}; if (m[1] ? !(cs[m[1]] > 0) : !Object.values(cs).some(v => v > 0)) return false; }
+    else if ((m = sp.withs.match(WITH_CTR))) { const cs = x.lkCtr || x.counters || {}, any = Object.values(cs).some(v => v > 0); if (m[1] === 'no' ? any : m[1] ? !(cs[m[1]] > 0) : !any) return false; }
   }
   return true;
+}
+// A spell on the stack against the words of a phrase ("blue instant spell", "creature or legendary spell", "spell with mana value 2 or less")
+function spellFits(sp, f) {
+  const ty = (f.x.card.type || '').split(' // ')[0], cols = colorsOf(f.x.card);
+  const adjOK = a => COLOR_WORD[a] ? cols.has(COLOR_WORD[a]) : a === 'multicolored' ? cols.size >= 2 : a === 'colorless' ? !cols.size : a === 'legendary' ? typeIs(ty, 'legendary') : true;
+  const nonOK = n => COLOR_WORD[n] ? !cols.has(COLOR_WORD[n]) : !typeIs(ty, n);
+  const mixed = spellOrPerm(sp);
+  const gs = (sp.groups || []).map((g, i) => ({ g: g.filter(t => t !== 'spell'), r: sp.gReq ? sp.gReq[i] : null, i })).filter(o => mixed ? o.i === 0 : true);
+  const want = gs.filter(o => o.g.length);
+  const fitsG = o => o.g.every(t => typeIs(ty, t)) && (!o.r || (o.r.adj.every(adjOK) && o.r.non.every(nonOK) && (!o.r.any || o.r.any.some(adjOK))));
+  // "artifact or creature spell": one of the kinds named. "creature or legendary spell": the second has no kind, only a word
+  if (sp.gReq ? !gs.some(fitsG) : want.length && !want.some(fitsG)) return false;
+  if (!sp.gReq || !mixed) { if (!sp.non.every(nonOK) || !sp.adj.every(adjOK) || !(sp.adjAny || []).every(any => any.some(adjOK))) return false; }
+  const m = (sp.withs || '').match(/^mana value (\d+) or (less|greater)$/);
+  if (m) { const v = (f.x.card.cmc || 0) + (f.x.xv || 0) * ((String(f.x.card.mana || '').match(/\{X\}/g) || []).length); if (m[2] === 'less' ? v > +m[1] : v < +m[1]) return false; }
+  return true;
+}
+// "spell or permanent", "spell or creature", "spell or nonland permanent": a spell, or one of those on the battlefield
+const spellOrPerm = sp => !!sp.groups && sp.groups.length > 1 && sp.groups[0].length === 1 && sp.groups[0][0] === 'spell';
+// Back to its owner's hand from the stack (Venser, Unsubstantiate): it is not countered, it just never resolves
+function bounceSpell(uid, name) {
+  const f = findInst(uid); if (!f || f.zone !== 'stack' || f.x.abil) return;
+  log(`${name} returns ${f.x.card.name} from the stack to its owner's hand`, 't');
+  const to = f.x.fb ? 'exile' : f.x.cmdr ? 'command' : 'hand';
+  for (const k of ['tg', 'xv', 'kicked', 'modes', 'fb', 'cf']) delete f.x[k];
+  moveInst(uid, f.x.owner, to);
 }
 const allMatching = (sp, me, src) => { const out = []; G.players.forEach((pl, i) => pl.z.battlefield.forEach(x => { if (specMatch(sp, x, i, me, src ? src.uid : -1)) out.push({ p: i, x }); })); return out; };
 // Legal targets for player `me` (rule 115): shroud, hexproof and protection are respected. src = the spell or permanent doing it
@@ -5981,15 +6059,13 @@ function candidates(sp, me, src) {
   const out = [], srcUid = src ? src.uid : -1;
   if (sp.bad) return out;
   if (sp.types.includes('spell')) {
-    const want = sp.types.filter(t => t !== 'spell');
     for (const f of stackItems()) {
       if (f.x.uid === srcUid || f.x.abil) continue;
-      const ty = (f.x.card.type || '').split(' // ')[0];
-      if ((want.length && !want.some(w => typeIs(ty, w))) || sp.non.some(w => typeIs(ty, w))) continue;
+      if (!spellFits(sp, f)) continue;
       if ((sp.ctrl === 'opp' && f.p === me) || (sp.ctrl === 'you' && f.p !== me)) continue;
       out.push({ k: 'spell', uid: f.x.uid, p: f.p });
     }
-    return out;
+    if (!spellOrPerm(sp)) return out;
   }
   if (sp.types.includes('player') || sp.types.includes('opponent'))
     G.players.forEach((pl, i) => { if (!pl.lost && !((sp.ctrl === 'opp' || !sp.types.includes('player')) && i === me)) out.push({ k: 'player', p: i }); });
@@ -6352,6 +6428,9 @@ function parseSentence(s, T) {
     for (let i = 0; i < k; i++) { const st = parseSentence(one1, T); if (!st || st.some(x => x.op === 'manual')) { T.length = keep; all.length = 0; break; } all.push(...st.map(x => ({ ...x, text }))); }
     if (all.length) return all;
   }
+  // ----- Animate Dead -----
+  if ((m = s.match(/^put a creature card from a graveyard onto the battlefield( tapped)? under your control and attach ~ to it$/i))) return one({ op: 'animate', tapped: !!m[1] });
+  if (/^the creature it was attached to is sacrificed$/i.test(s)) return one({ op: 'sacWasAtt' });
   // ----- hideaway -----
   if ((m = s.match(new RegExp(`^look at the top ${NW} cards of your library, exile one face down, then put the rest on the bottom(?: of your library)? in a random order$`, 'i')))) return one({ op: 'hideaway', n: m[1] });
   if ((m = s.match(/^play the exiled card without paying its mana cost(?: if (.+))?$/i))) return [{ op: 'hidPlay', iffRaw: m[1] || '', may, cond, text }];
@@ -7309,7 +7388,11 @@ async function runProgram(prog, c) {
         else { say(`destroys ${cname(f.x, 'battlefield')}`); toGrave(f.x); }
       } break;
       case 'exile': for (const f of perms(s)) { if (s.noCmdr && f.x.cmdr) continue; say(`exiles ${cname(f.x, 'battlefield')}`); if (!f.x.token) moved.push(f.x.uid); moveInst(f.x.uid, f.x.owner, away(f.x) || 'exile'); } break;
-      case 'bounce': for (const f of perms(s)) { say(`returns ${cname(f.x, 'battlefield')} to its owner's hand`); moveInst(f.x.uid, f.x.owner, away(f.x) || 'hand'); } break;
+      case 'bounce': {
+        const t = s.tg != null ? live(s.tg) : null;
+        if (t && t.k === 'spell') { last = t; bounceSpell(t.uid, c.name); break; }      // "Return target spell or permanent to its owner's hand"
+        for (const f of perms(s)) { say(`returns ${cname(f.x, 'battlefield')} to its owner's hand`); moveInst(f.x.uid, f.x.owner, away(f.x) || 'hand'); }
+      } break;
       case 'libtop': for (const f of perms(s)) { say(`puts ${cname(f.x, 'battlefield')} on top of its owner's library`); moveInst(f.x.uid, f.x.owner, away(f.x) || 'library', 'top'); } break;
       case 'counter': {
         const t = live(s.tg); if (!t) break;
@@ -7506,6 +7589,25 @@ async function runProgram(prog, c) {
         let x = opts.slice().sort((a, b) => cmcOf(b) - cmcOf(a))[0];
         if (human && opts.length > 1) { const i = await pickOption(`${c.name}: which card gains flashback?`, opts.map(o => `<span data-prev="${esc(o.card.id)}">${esc(o.card.name)}</span>`)); if (i != null) x = opts[i]; }
         x.fbT = turnKey(); say(`${x.card.name} gains flashback until end of turn (its flashback cost is its mana cost)`);
+      } break;
+      case 'animate': {
+        const me = selfF(); if (!me) { say('it is no longer on the battlefield'); break; }
+        const pool = []; G.players.forEach((q, i) => q.z.graveyard.forEach(x => { if (/\bCreature\b/.test((x.card.type || '').split(' // ')[0])) pool.push({ x, i }); }));
+        if (!pool.length) { say('there is no creature card in any graveyard'); if (/\bAura\b/.test(me.x.card.type || '')) me.x.orphan = true; break; }
+        let o = pool.slice().sort((a, b) => cmcOf(b.x) - cmcOf(a.x))[0];
+        if (human && pool.length > 1) { const i = await pickOption(`${c.name}: which creature card comes back?`, pool.map(q => `<span data-prev="${esc(q.x.card.id)}">${esc(q.x.card.name)}</span> <span class="dim">(${esc(G.players[q.i].name)}'s graveyard)</span>`)); if (i != null) o = pool[i]; }
+        else if (!human && !pl.bot) { say(`${pl.name} chooses a creature card from a graveyard, by hand`); break; }
+        putOnto(o.x, c.p, s.tapped);
+        const cur = findInst(o.x.uid), now = selfF();
+        if (cur && cur.zone === 'battlefield' && now) {
+          now.x.att = cur.x.uid; delete now.x.orphan; if (!/\bAura\b/.test(now.x.card.type || '')) now.x.becameAura = true;
+          last = snap(cur); say(`${o.x.card.name} comes back from ${G.players[o.i].name}'s graveyard${s.tapped ? ' tapped' : ''} under ${pl.name}'s control, and ${c.name} is attached to it`);
+        }
+      } break;
+      case 'sacWasAtt': {
+        const sx = c.src || (c.srcUid != null ? (findInst(c.srcUid) || {}).x : null), u = sx ? sx.lkAtt : null, f = u != null ? findInst(u) : null;      // the Aura itself is in the graveyard by now
+        if (!f || f.zone !== 'battlefield') { say('the creature it was attached to is already gone'); break; }
+        say(`${G.players[f.p].name} sacrifices ${f.x.card.name}`); watchSac(f.x, f.p); toGrave(f.x);
       } break;
       case 'hideaway': {
         const top = pl.z.library.slice(0, n); if (!top.length) { say('the library is empty'); break; }
@@ -8008,6 +8110,10 @@ async function playCard(f0, opt = {}) {
     prog = effectProgram(altSel && altSel.kind === 'overload' ? says.replace(/\btarget\b/gi, 'each') : says);      // rule 702.96a
   } else if (/\bAura\b/.test(type)) {
     const m = faceText(c, false).match(/(?:^|\n)Enchant ([^\n(]+)/i);
+    if (m && /^creature card in a graveyard$/i.test(m[1].trim())) {      // Animate Dead: what it enchants is chosen as it enters
+      if (G.rules && !G.players.some(q => q.z.graveyard.some(y => /\bCreature\b/.test((y.card.type || '').split(' // ')[0])))) { if (!bot) toast(`${c.name}: there is no creature card in any graveyard for it to enchant`, 3400); return; }
+      prog = { T: [], steps: [], manual: [] };
+    } else
     if (m) { prog = { T: [{ ...parseSpec(m[1].trim()), opt: false }], steps: [], manual: [] }; pol = /*detect*//gets? -\d|can't attack|can't block|doesn't untap|loses? all|loses? flying|is goaded/i.test(c.text || '') ? -1 : 1; }
   }
   const cost = parseCost(opt.alt != null ? opt.alt : altSel ? altSel.mana : c.mana);

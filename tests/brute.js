@@ -27,6 +27,7 @@ window.addEventListener('load', () => setTimeout(async () => {
     const drain = async () => { for (let i = 0; i < 40 && stackItems().length; i++) { rich(); stat.resolved++; await resolveTop(); } if (stackItems().length) throw new Error('the stack never empties'); };
     const main = () => { G.active = 0; G.phase = 'main1'; delete G.blkDone; delete G.blkGo; G.passed = []; rich(); G.players[0].landsPlayed = 0; G.players[0].energy = 9; };
     const errsSeen = () => window.__errs.length;
+    const wasCast = new Set(), ct0 = castTriggers; castTriggers = function (uid) { wasCast.add(uid); return ct0.apply(this, arguments); };
     const step = async (name, fn) => {
       const e0 = errsSeen();
       try {
@@ -71,13 +72,15 @@ window.addEventListener('load', () => setTimeout(async () => {
       const x = give(c, 0), here = () => findInst(x.uid), onTable = () => { const f = here(); return f && f.zone === 'battlefield' ? f : null; };
       // 3. cast or play it
       lastToast = '';
+      wasCast.delete(x.uid);
       await step('cast', async () => { await playCard(here()); await drain(); });
       let f1 = here();
       if (f1 && f1.zone === 'hand' && /no legal target/.test(lastToast) && /\bInstant\b/.test(type)) {      // perhaps it wants a spell to aim at (a counterspell): the opponent casts one
         await step('cast in response', async () => { const s = inst(mk('Volley', 'Sorcery', '{1}{R}', 'Volley deals 1 damage to each opponent.', '', 2), 1); G.players[1].z.stack.push(s); (G.stk = G.stk || []).push(s.uid); lastToast = ''; await playCard(here()); await drain(); });
         f1 = here();
       }
-      if (f1 && f1.zone === 'hand') note('NOCAST', 'cast', lastToast.replace(c.name.split(' // ')[0], '~') || 'stayed in hand, no reason given'); else stat.cast++;
+      // back in the hand after it was cast (buyback, a creature that returns itself) is the card working, not the card failing
+      if (f1 && f1.zone === 'hand' && !wasCast.has(x.uid)) note('NOCAST', 'cast', lastToast.replace(c.name.split(' // ')[0], '~') || 'stayed in hand, no reason given'); else { stat.cast++; if (f1 && f1.zone === 'hand') stat.backInHand = (stat.backInHand || 0) + 1; }
       sane('cast');
       if (onTable()) { stat.onTable++;
         // 4. every step of a turn
