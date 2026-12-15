@@ -185,7 +185,7 @@ window.addEventListener('load', () => setTimeout(async () => {
 
     // ---------- saying what is not done ----------
     const un = c => unreadLines(c, trigLines(c)).map(u => (u.part ? 'PART ' : '') + u.text);
-    ok('Coat of Arms is reported: the game can\'t count what it counts', un(coat).length === 1, un(coat).join(' | '));
+    ok('Coat of Arms is read: creatures that share a creature type count each other', un(coat).length === 0, un(coat).join(' | '));
     ok('Glorious Anthem, Elesh Norn, Nim Lasher, Padeem\'s grant, Avacyn are not reported', !un(anthem).length && !un(norn).length && !un(lasher).length && !un(avacyn).length && !un(padeem).some(t => /hexproof/.test(t)), [un(anthem), un(norn), un(lasher), un(avacyn), un(padeem)].map(a => a.join('|')).join(' ## '));
     ok('Caduceus is reported as partly done (the quoted prevention is not applied)', un(caduceus).some(t => /^PART /.test(t) && /Prevent all damage/.test(t)), un(caduceus).join(' | '));
     ok('Frogify is not reported: its colour and type are changed too now', !un(frogify).length, un(frogify).join(' | '));

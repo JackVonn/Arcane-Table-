@@ -23,7 +23,7 @@ window.addEventListener('load', () => setTimeout(async () => {
     const T5 = 'Look at the top X cards of your library, where X is the number of cards in your hand, then put them back in any order.';
     const T6 = 'Look at the top seven cards of your library. Put up to two land cards from among them onto the battlefield tapped. Put the rest on the bottom of your library in a random order.';
     const T7 = 'Look at the top two cards of your library. Put one of them into your graveyard.';
-    const T8 = 'Reveal the top five cards of your library. An opponent separates those cards into two piles. Put one pile into your hand and the other into your graveyard.';
+    const T8 = 'Reveal the top five cards of your library. An opponent arranges those cards by weight. Put one pile into your hand and the other into your graveyard.';      // a sentence no card has: Fact or Fiction itself is understood now (tests92)
     const T9 = 'Reveal the top two cards of your library. Put all creature and land cards revealed this way into your hand and the rest on the bottom of your library in any order.';
     const T10 = 'Reveal the top four cards of your library. You may put a creature card from among them onto the battlefield. Then put all cards revealed this way that weren\'t put onto the battlefield into your graveyard.';
     const s1 = mk('Test Survey', 'Sorcery', '{1}{G}', T1, '', 2), s2 = mk('Test Sift', 'Sorcery', '{2}{U}', T2, '', 3), s3 = mk('Test Bounty', 'Sorcery', '{3}{R}', T3, '', 4);
