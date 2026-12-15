@@ -7646,6 +7646,24 @@ function lookRewrite(text) {
 // "a creature card", "a land card", "a permanent card", "an Elf card", "a Dragon creature card" from among cards looked at.
 // Returns a test for one card, or null when the words are not understood.
 function digFilter(what) { return String(what || '').trim() ? cardFilter(what) : null; }
+/* "Look at the top five cards of your library. Put two of them into your hand and the rest into your graveyard."
+   "Reveal the top four cards of your library. Put all land cards revealed this way into your hand and the rest into your
+   graveyard." "…You may put a creature card and/or a land card from among them into your hand. Put the rest into your
+   graveyard." "…Put up to two creature cards with mana value 3 or less from among them onto the battlefield. Put the
+   rest on the bottom of your library in any order." One effect does them all: how many are looked at, how many may or must
+   be taken, of which kind, where those go, where the rest go. */
+const DIG_N = '(two|three|four|five|six|seven|eight|nine|ten|\\d+)', DIG_REST = '(?:the )?(?:rest|others?)(?: of (?:them|the cards|those cards))? (on the bottom of your library(?: in (?:any|a random) order)?|into your graveyard)';
+const DIG_A = new RegExp('(look at|reveal) the top ' + DIG_N + ' cards of your library\\. put (one|two|three|four|up to (?:one|two|three|four)) (?:of (?:them|those cards) )?into your hand and ' + DIG_REST + '\\.?', 'ig');
+const DIG_B = new RegExp('(look at|reveal) the top ' + DIG_N + ' cards of your library\\. you may (?:reveal (an?|up to (?:two|three|four)) ([^.]+?) from among them and put (?:it|them|that card|those cards) (into your hand)|put (an?|up to (?:two|three|four)) ([^.]+?) from among them (into your hand|onto the battlefield(?: tapped)?))\\. put ' + DIG_REST + '\\.?', 'ig');
+const DIG_D = new RegExp('reveal the top ' + DIG_N + ' cards of your library\\. put all ([^.]+?) cards revealed this way into your hand and ' + DIG_REST + '\\.?', 'ig');
+const DIG_E = new RegExp('(look at|reveal) the top ' + DIG_N + ' cards of your library\\. put up to (one|two|three|four) ([^.]+?) from among them onto the battlefield\\. put ' + DIG_REST + '\\.?', 'ig');
+function digToken(whole, how, n, cnt, what, dest, rest) {
+  const noCard = w => String(w || '').replace(/\s*\bcards?\b/i, '').replace(/\s+/g, ' ').trim();      // "creature cards with mana value 3 or less" → "creature with mana value 3 or less"
+  const two = String(what || '').match(/^(.+?) cards? and\/or an? (.+)$/i), kinds = two ? [noCard(two[1]), noCard(two[2])] : [noCard(what)];
+  if (kinds.some(w => w && !digFilter(w))) return whole;      // a kind of card the game can't tell: left as written
+  const upto = /^up to /i.test(cnt), c = cnt.replace(/^up to /i, '').toLowerCase();
+  return `§digx:${n.toLowerCase()}:${/^reveal/i.test(how) ? 'r' : 'l'}:${c}:${upto ? 1 : 0}:${/battlefield tapped/i.test(dest) ? 'bft' : /battlefield/i.test(dest) ? 'bf' : 'hand'}:${/graveyard/i.test(rest) ? 'gy' : 'bottom'}:${/random/i.test(rest) ? 1 : 0}:${encodeURIComponent(kinds.join('|'))}.`;
+}
 /* Which cards a phrase means, wherever they are (library, graveyard, hand): "creature", "artifact, creature, or land",
    "Elf", "instant or sorcery", "nonland permanent", "red or green creature", "legendary creature", "Aura or Equipment",
    and any of them "with mana value 3 or less" / "with power 2 or less" / "with toughness 2 or less".
@@ -8230,6 +8248,7 @@ function parseSentence(s, T) {
   if ((m = s.match(/^§duress:([op]):(.*)$/))) { T.push({ ...parseSpec(m[1] === 'o' ? 'opponent' : 'player'), opt: false }); return one({ op: 'duress', tg: T.length - 1, what: decodeURIComponent(m[2]) }); }
   if ((m = s.match(/^§(look|topif):(.+)$/))) { let o = null; try { o = JSON.parse(decodeURIComponent(m[2])); } catch (e) {} return o ? one({ op: m[1] === 'look' ? 'look' : 'topIf', ...o }) : null; }
   if ((m = s.match(/^§dig:(\w+)$/))) return one({ op: 'dig', n: m[1] });
+  if ((m = s.match(/^§digx:(\w+):([rl]):(\w+):([01]):(hand|bft|bf):(bottom|gy):([01]):(.*)$/))) return one({ op: 'digx', n: m[1], reveal: m[2] === 'r', take: m[3], upto: m[4] === '1', dest: m[5], rest: m[6], random: m[7] === '1', kinds: decodeURIComponent(m[8]).split('|') });
   if ((m = s.match(/^§digf:(\w+):(hand|bft|bf):(.+)$/))) return one({ op: 'digf', n: m[1], dest: m[2], what: decodeURIComponent(m[3]) });
   if ((m = s.match(/^§revealuntil:(\w+):(\w+)$/))) return one({ op: 'revealUntil', type: m[1], dest: m[2] });
   if ((m = s.match(/^create a token that's a copy of (target .+)$/i)) && refOK(m[1])) return one({ op: 'copytok', ...ref(m[1]) });
@@ -8340,7 +8359,12 @@ function effectProgram(text) {
       // "Look at the top five cards of your library. You may reveal a creature card from among them and put it into your hand. Put the rest on the bottom…"
       .replace(/look at the top (two|three|four|five|six|seven|eight|nine|ten|x) cards of your library\. you may (?:reveal an? ([^.]+?) card from among them and put it (into your hand|onto the battlefield(?: tapped)?)|put an? ([^.]+?) card from among them (into your hand|onto the battlefield(?: tapped)?))\. put the rest on the bottom(?: of your library)? in (?:any|a random) order\.?/ig,
         (s, n, w1, d1, w2, d2) => { const w = (w1 || w2).trim(), d = (d1 || d2).toLowerCase(); return digFilter(w) ? `§digf:${n}:${/hand/.test(d) ? 'hand' : /tapped/.test(d) ? 'bft' : 'bf'}:${encodeURIComponent(w)}.` : s; })
-      .replace(/reveal cards from the top of your library until you reveal an? (\w+) card\. put that card (into your hand|onto the battlefield) and the rest on the bottom of your library in (?:any|a random) order\.?/ig, (s, t, d) => `§revealuntil:${t}:${/hand/i.test(d) ? 'hand' : 'bf'}`));
+      .replace(/reveal cards from the top of your library until you reveal an? (\w+) card\. put that card (into your hand|onto the battlefield) and the rest on the bottom of your library in (?:any|a random) order\.?/ig, (s, t, d) => `§revealuntil:${t}:${/hand/i.test(d) ? 'hand' : 'bf'}`))
+      // the wordings lookRewrite leaves as they were: "a creature card and/or a land card", "Put up to two creature cards … from among them onto the battlefield."
+      .replace(DIG_A, (s0, how, n, cnt, rest) => digToken(s0, how, n, cnt, '', 'into your hand', rest))
+      .replace(DIG_B, (s0, how, n, c1, w1, d1, c2, w2, d2, rest) => digToken(s0, how, n, 'up to ' + (/^an?$/i.test(c1 || c2) ? 'one' : (c1 || c2).replace(/^up to /i, '')), w1 || w2, d1 || d2, rest))
+      .replace(DIG_D, (s0, n, w, rest) => digToken(s0, 'reveal', n, 'all', w, 'into your hand', rest))
+      .replace(DIG_E, (s0, how, n, cnt, w, rest) => digToken(s0, how, n, 'up to ' + cnt, w, 'onto the battlefield', rest));
     for (const line of whole.split('\n')) {
       const sents = line.split(/(?<=\.)\s+/).map(s => s.trim()).filter(Boolean);
       let prev = [];                                          // the steps of the sentence before, for "…instead"
@@ -9077,6 +9101,33 @@ async function runProgram(prog, c) {
         else if (!human && !pl.bot) { say(`${pl.name} looks at the top ${look.length} cards, by hand`); break; }
         moveInst(x.uid, c.p, 'hand'); toBottom(look.filter(o => o !== x));
         say(`${pl.name} looks at the top ${look.length} cards: one into their hand, ${look.length - 1} on the bottom`);
+      } break;
+      case 'digx': {                                           // look at / reveal the top N: some to hand or battlefield, the rest to the bottom or the graveyard
+        const look = pl.z.library.slice(0, n); if (!look.length) break;
+        actSpent();
+        if (!human && !pl.bot) { say(`${pl.name} ${s.reveal ? 'reveals' : 'looks at'} the top ${look.length} card${look.length === 1 ? '' : 's'}: ${oneLine(s.text, 120)} — by hand`); break; }
+        if (s.reveal) say(`${pl.name} reveals ${look.map(o => o.card.name).join(', ')}`);
+        const names = look.map(o => o.card.name).join(', '), tag = o => ({ uid: o.uid, card: o.card }), took = [];
+        const landsHave = pl.z.battlefield.filter(x => /\bLand\b/.test(typeOf(x))).length;
+        const best = xs => xs.slice().sort((a, b) => (landsHave < 4 ? (/\bLand\b/.test(b.card.type || '') ? 1 : 0) - (/\bLand\b/.test(a.card.type || '') ? 1 : 0) : 0) || cmcOf(b) - cmcOf(a));
+        for (const kind of s.kinds) {                          // one kind, or "a creature card and/or a land card": up to one of each
+          const fit = kind ? digFilter(kind) : () => true, opts = look.filter(o => !took.includes(o) && fit(o.card));
+          const max = s.take === 'all' ? opts.length : Math.min(num(s.take), opts.length), need = s.upto ? 0 : max;
+          if (!max) continue;
+          let got = best(opts).slice(0, max);
+          if (human && s.take !== 'all' && !(need && opts.length === need)) {
+            const title = `${c.name}: top ${look.length} card${look.length === 1 ? '' : 's'} — ${names}. ${need ? `Choose ${need}` : `Choose up to ${max}`}${kind ? ` ${kind} card${max === 1 ? '' : 's'}` : ''} to put ${s.dest === 'hand' ? 'into your hand' : 'onto the battlefield'}`;
+            const uids = await pickCards(title, opts.map(tag), { need, max });
+            got = opts.filter(o => (uids || []).includes(o.uid)).slice(0, max);
+          }
+          took.push(...got);
+        }
+        const restCards = look.filter(o => !took.includes(o));
+        for (const x of took) { if (s.dest === 'hand') moveInst(x.uid, c.p, 'hand'); else await putOntoA(x, c.p, s.dest === 'bft'); }
+        if (s.rest === 'gy') for (const x of restCards) moveInst(x.uid, c.p, 'graveyard');
+        else toBottom(s.random ? shuffle(restCards.slice()) : restCards);
+        const shown = s.reveal || s.dest !== 'hand' || s.kinds.some(Boolean);      // a card of a kind is revealed as it is taken
+        say(`${pl.name} ${s.reveal ? 'takes' : `looks at the top ${look.length} card${look.length === 1 ? '' : 's'}:`} ${took.length ? (shown ? took.map(x => x.card.name).join(', ') : took.length === 1 ? 'one' : String(took.length)) + (s.dest === 'hand' ? ' into their hand' : ' onto the battlefield') : 'none taken'}, ${restCards.length} ${s.rest === 'gy' ? 'into the graveyard' : 'on the bottom'}`);
       } break;
       case 'digf': {                                           // look at the top N, you may take one card of a kind, the rest go to the bottom
         const look = pl.z.library.slice(0, n); if (!look.length) break;

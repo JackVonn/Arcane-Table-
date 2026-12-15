@@ -13,7 +13,9 @@ awk -v t="$T" -v noidb="$NOIDB" '
 { print }' "$HERE/../arcane-table.html" > t.html
 EDGE="/c/Program Files (x86)/Microsoft/Edge/Application/msedge.exe"
 rm -rf "$WORK/prof"
-"$EDGE" --headless --disable-gpu --user-data-dir="$(cygpath -w "$WORK/prof")" --host-resolver-rules="MAP * ~NOTFOUND" --virtual-time-budget="$MS" --dump-dom "file:///$WORK/t.html" 2>/dev/null > out.html
+# A page that loops without ever waiting never uses up its virtual time: the browser is stopped after HARD real seconds
+# (the file then reports "passed: 0", which all.sh counts as a problem).
+timeout "${HARD:-300}" "$EDGE" --headless --disable-gpu --user-data-dir="$(cygpath -w "$WORK/prof")" --host-resolver-rules="MAP * ~NOTFOUND" --virtual-time-budget="$MS" --dump-dom "file:///$WORK/t.html" 2>/dev/null > out.html
 RES=$(tr '\n' '\001' < out.html | grep -o '<pre id="testout">[^<]*END</pre>' | tr '\001' '\n' | sed 's/<pre id="testout">//; s/&#39;/'"'"'/g; s/&quot;/"/g; s/&gt;/>/g; s/&lt;/</g; s/&amp;/\&/g')
 echo "$RES" | grep -v "^PASS\|^END"
 echo "passed: $(echo "$RES" | grep -c '^PASS')"
