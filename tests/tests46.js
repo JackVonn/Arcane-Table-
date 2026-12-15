@@ -190,7 +190,7 @@ window.addEventListener('load', () => setTimeout(async () => {
     const hh = P(0).z.hand.length;
     await cast(devo);
     ok('"draw X cards, where X is your devotion to green" (5)', P(0).z.hand.length === hh + 5, P(0).z.hand.length - hh);
-    ok('an amount in words the game does not know is not read as zero', effectProgram('Draw X cards, where X is the number of times this spell was kicked.').manual.length === 1);
+    ok('an amount in words the game does not know is not read as zero', effectProgram('Draw X cards, where X is the number of dice you have rolled this game.').manual.length === 1);
   } catch (e) { ok('threw', false, (e && (e.stack || e.message)) || String(e)); }
   const pre = document.createElement('pre'); pre.id = 'testout';
   pre.textContent = out.join('\n') + '\n' + (window.__errs || []).map(e => 'ERROR ' + e).join('\n') + '\nEND';

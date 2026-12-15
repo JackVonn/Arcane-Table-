@@ -54,6 +54,7 @@ window.addEventListener('load', () => setTimeout(async () => {
     // ---- draw watchers
     fresh();
     put(mk('Sheoldred-ish', 'Creature — Praetor', '{2}{B}{B}', 'Whenever you draw a card, you gain 2 life.\nWhenever an opponent draws a card, they lose 2 life.', '4/5'), 0);
+    G.draws = null;                                   // the card drawn as the turn began is not part of this
     draw(0, 1); await settle();
     ok('"Whenever you draw a card": gains 2 life', G.players[0].life === 42, G.players[0].life);
     put(mk('Second Draw', 'Enchantment', '{U}', 'Whenever you draw your second card each turn, create a 1/1 blue Bird creature token with flying.'), 0);

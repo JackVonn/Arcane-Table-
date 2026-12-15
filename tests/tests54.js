@@ -168,6 +168,15 @@ window.addEventListener('load', () => setTimeout(async () => {
     start(); put(copier, 1); yes = false; want = [{ p: 1 }]; await cast(bolt, 0); yes = true;
     ok("…an opponent's spell is not copied", P(1).life === 37, P(1).life);
 
+    // "Copy it" inside a spell is not that spell copying itself (it used to go on for ever)
+    const reenact = mk('Test Reenact', 'Instant', '{U}', 'Exile target card from a graveyard. Copy it. You may cast the copy without paying its mana cost.', '', 1);
+    const ricochet = mk('Test Ricochet', 'Instant', '{R}', 'You may choose new targets for target instant or sorcery spell. Then copy that spell. You may choose new targets for the copy.', '', 1);
+    Cards.add([reenact, ricochet]);
+    start(); give(bear, 1, 'graveyard'); x = await cast(reenact, 0);
+    ok('"Exile target card… Copy it": the spell does not copy itself; that part is left to the players', !stackItems().length && where(x) === 'graveyard' && said(/do this part by hand: Copy it/i) && effectProgram(reenact.text).manual.length > 0, `${stackItems().length} ${where(x)} ${G.log.slice(-6).map(e => e.msg).join(' // ')} :: ${JSON.stringify(effectProgram(reenact.text).manual)}`);
+    start(); want = [{ p: 1 }]; x = await hold(bolt, 0); await hold(ricochet, 0); await settle();
+    ok('"Then copy that spell" after a part the game cannot do: also left to the players', !stackItems().length && P(1).life === 37, `${stackItems().length} ${P(1).life}`);
+
     // ---------- coins ----------
     const rnd = Math.random;
     start(); for (let i = 0; i < 5; i++) give(land, 0, 'library'); Math.random = () => 0.1; h0 = hand(0); await cast(coin, 0);
