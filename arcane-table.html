@@ -2139,7 +2139,7 @@ function toGrave(x) {
 // Regeneration (rule 701.15): instead of being destroyed it is tapped, leaves combat and loses its damage
 function regenerate(x, p) {
   x.regen--; if (!(x.regen > 0)) delete x.regen;
-  x.tapped = true; delete x.dmg; delete x.dt; delete x.atk; delete x.atkP; delete x.atkTapped; delete x.atkPend; delete x.blk;
+  x.tapped = true; delete x.dmg; delete x.dt; delete x.atk; delete x.atkP; delete x.atkTapped; delete x.atkPend; delete x.blk; delete x.blkX;
   log(`${x.card.name} regenerates: instead of being destroyed it is tapped and out of combat`, 't');
 }
 // Something would destroy x: a regeneration shield (unless it "can't be regenerated") or an Aura with umbra armor takes the blow.
@@ -2380,7 +2380,7 @@ function ciHTML(x, hidden = false, bp = -1) {
     }
     if (x.atkP != null) cls += ' atking' + (x.atkPend ? ' atkpend' : '');
     if (x.blk != null) cls += ' blking';
-    if (x.blk != null) { const a = findInst(x.blk); if (a) badges += `<div class="atkb blk" title="Blocking ${esc(a.x.card.name)}">🛡 ${esc(a.x.card.name)}</div>`; }
+    if (x.blk != null) { const as = blocksOf(x).map(u => findInst(u)).filter(Boolean).map(a => a.x.card.name); if (as.length) badges += `<div class="atkb blk" title="Blocking ${esc(as.join(', '))}">🛡 ${esc(as[0])}${as.length > 1 ? ' +' + (as.length - 1) : ''}</div>`; }
     if (x.att != null) { const h = findInst(x.att); if (h) badges += `<div class="atkb att" title="Attached to ${esc(h.x.card.name)}">↪ ${esc(h.x.card.name)}</div>`; }
     if (x.uid === selBlk) cls += ' sel';
     if (x.faceDown) badges += `<div class="atkb att" title="A face-down 2/2 creature${x.fdK === 'disguise' || x.fdK === 'cloak' ? ' with ward {2}' : ''}. Its controller can right-click it to see what it is or to turn it face up.">▼ face down</div>`;
@@ -3290,7 +3290,7 @@ function endCombat() {
     const before = pl.z.battlefield.length;
     pl.z.battlefield = pl.z.battlefield.filter(x => !x.eoc);
     n += before - pl.z.battlefield.length;
-    pl.z.battlefield.forEach(x => { delete x.atk; delete x.atkP; delete x.atkTapped; delete x.atkPend; delete x.blk; });
+    pl.z.battlefield.forEach(x => { delete x.atk; delete x.atkP; delete x.atkTapped; delete x.atkPend; delete x.blk; delete x.blkX; });
   }
   selBlk = null; atkPick = false; atkTarget = null; atkSel = null;
   if (n) log(`End of combat: ${n} myriad token${n > 1 ? 's' : ''} exiled`);
@@ -3607,6 +3607,11 @@ function combatPart(part) {
   if ((m = t.match(/^can't be blocked by (.+)$/i))) { const f = blockerSpec(m[1]); return f ? [{ k: 'notBy', by: f, text: m[1] }] : null; }
   if ((m = t.match(/^can block only creatures with (flying|reach|shadow|horsemanship)$/i))) return [{ k: 'blockOnly', kw: m[1].toLowerCase() }];
   if (/^attacks each (?:combat|turn) if able$/i.test(t)) return [{ k: 'mustAttack' }];
+  if (/^blocks each (?:combat|turn) if able$/i.test(t)) return [{ k: 'mustBlock' }];
+  if (/^attacks or blocks each (?:combat|turn) if able$/i.test(t)) return [{ k: 'mustAttack' }, { k: 'mustBlock' }];
+  if (/^must be blocked if able$/i.test(t)) return [{ k: 'mustBeBlocked' }];
+  if (/^can block an additional creature each combat$/i.test(t)) return [{ k: 'xBlk', n: 1 }];
+  if (/^can block any number of creatures$/i.test(t)) return [{ k: 'xBlk', n: 99 }];
   return null;
 }
 // a whole clause ("gets +2/+2 and can't block") → its rules, and the pieces that are neither a rule nor a bonus
@@ -3737,7 +3742,7 @@ function cardGrants(card) {
         let pwOver = '';
         if ((m = body.match(/^creatures with power less than (?:~|this creature)'s power can't block it$/i))) { combat.push({ scope: 'self', cond: cond.toLowerCase().trim(), rules: [{ k: 'notByWeaker' }] }); got++; if (cond && !grantCondKnown(cond.toLowerCase().trim())) part++; continue; }
         if ((m = body.match(/^creatures with power greater than (the number of cards in your hand) (can't attack)$/i))) { pwOver = m[1]; body = 'Creatures ' + m[2]; }      // Ensnaring Bridge
-        if (!(m = body.match(/^(.+?) ((?:gets?|ha(?:s|ve)|loses?|is|are|can't|can block only|attacks? each) .+)$/i))) continue;
+        if (!(m = body.match(/^(.+?) ((?:gets?|ha(?:s|ve)|loses?|is|are|can't|can block only|can block an additional|can block any number|must be blocked|attacks? each|attacks? or blocks? each|blocks? each) .+)$/i))) continue;
         const subj = m[1].trim(); let clause = m[2], c2, scope = '', group = null;
         if (!cond && (c2 = clause.match(/^(.+?) (?:for )?as long as (.+)$/i))) { clause = c2[1]; cond = c2[2]; }
         else if (!cond && (c2 = clause.match(/^(.+?) during (your turn|turns other than yours)$/i))) { clause = c2[1]; cond = /^your/i.test(c2[2]) ? "it's your turn" : "it's not your turn"; }
@@ -5096,6 +5101,7 @@ function blockTriggers() {
     }
     eachLine((y, q, line) => { const m = line.match(/^whenever (an?|another) (.+?) becomes blocked, (.+)$/i); if (m && !/^(~|this )/i.test(m[2]) && !(y.uid === a.x.uid && /^another$/i.test(m[1])) && fitsPhrase(m[1], m[2], a.x, a.p, y, q)) { trig(y, q, m[3], { ent: a.x.uid }); n++; } });
     for (const b of bl) {
+      if (b.x.blk !== a.x.uid) continue;
       n += fire(b.x, b.p, 'blocks', { ent: a.x.uid });
       eachLine((y, q, line) => { const m = line.match(/^whenever (an?|another) (.+?) blocks, (.+)$/i); if (m && !/^(~|this )/i.test(m[2]) && !(y.uid === b.x.uid && /^another$/i.test(m[1])) && fitsPhrase(m[1], m[2], b.x, b.p, y, q)) { trig(y, q, m[3], { ent: b.x.uid }); n++; } });
     }
@@ -6170,11 +6176,11 @@ async function castTriggers(uid, p, fromZone) {
 }
 // Called by moveInst: a permanent left the battlefield, or (stays = true) changed controller
 function leaveBattlefield(x, stays) {
-  delete x.atk; delete x.atkP; delete x.atkTapped; delete x.atkPend; delete x.blk;
+  delete x.atk; delete x.atkP; delete x.atkTapped; delete x.atkPend; delete x.blk; delete x.blkX;
   if (stays) { x.sick = true; return; }
   x.lkCtr = G.rules ? { ...x.counters } : undefined;       // what it looked like as it left: "a creature with a +1/+1 counter on it dies"
   if (x.att != null) x.lkAtt = x.att; else delete x.lkAtt;  // what it was attached to as it left (Animate Dead)
-  for (const k of ['atk1', 'dmg', 'dt', 'bonP', 'bonT', 'kwP', 'kwT', 'abT', 'tribute', 'prep', 'doors', 'level', 'pair', 'raN', 'suspected', 'detain', 'abP', 'prevAll', 'prevN', 'noDmg', 'noDmgC', 'prot', 'defeated', 'crafted', 'att', 'sick', 'orphan', 'becameAura', 'exh', 'solved', 'saddledT', 'saddledBy', 'devoured', 'mustAtk', 'legOK', 'kwW', 'loyT', 'chosen', 'chosenCol', 'chosenMode', 'onceT', 'protT', 'crewT', 'mt', 'attackedT', 'omHit', 'omEnt', 'omDis', 'lossT', 'wasKicked', 'wasX', 'regen', 'renowned', 'chosenAny', 'chosenP', 'starNote', 'tapSeen', 'omAt', 'omLv', 'omGv', 'omSac', 'omGy', 'omTap', 'gainT', 'monstrous', 'frozen', 'pin', 'stay', 'dieExile', 'wasCf', 'kickN', 'impend', 'unbl', 'ctlWas']) delete x[k];
+  for (const k of ['atk1', 'dmg', 'dt', 'bonP', 'bonT', 'kwP', 'kwT', 'abT', 'tribute', 'prep', 'doors', 'level', 'pair', 'raN', 'suspected', 'detain', 'abP', 'prevAll', 'prevN', 'noDmg', 'noDmgC', 'prot', 'defeated', 'crafted', 'att', 'sick', 'orphan', 'becameAura', 'exh', 'solved', 'saddledT', 'saddledBy', 'devoured', 'mustAtk', 'legOK', 'kwW', 'loyT', 'chosen', 'chosenCol', 'chosenMode', 'onceT', 'protT', 'crewT', 'mt', 'attackedT', 'omHit', 'omEnt', 'omDis', 'lossT', 'wasKicked', 'wasX', 'regen', 'renowned', 'chosenAny', 'chosenP', 'starNote', 'tapSeen', 'omAt', 'omLv', 'omGv', 'omSac', 'omGy', 'omTap', 'gainT', 'monstrous', 'frozen', 'pin', 'stay', 'dieExile', 'wasCf', 'kickN', 'impend', 'unbl', 'ctlWas', 'lureT', 'mbbT', 'xBlkT']) delete x[k];
   if (x.noCr) { x.wasNoCr = true; delete x.noCr; }
   delete x.noCrDev; delete x.defFree; delete x.cl; delete x.clCtr; delete x.stOn; delete x.enc;
   for (const pl of G.players) for (const y of pl.z.battlefield) {
@@ -6183,7 +6189,8 @@ function leaveBattlefield(x, stays) {
       if (y.view === 'bestow') { delete y.view; bandSync(y); log(`${y.card.name} is no longer attached: it is a creature again (bestow)`, 't'); }
       else if ((/\bAura\b/.test(y.card.type || '') || y.becameAura) && !/\bbestow\b/i.test(y.card.text || '')) y.orphan = true;
     }   // rule 704.5m, applied by checkState
-    if (y.blk === x.uid) delete y.blk;
+    if (y.blk === x.uid) { if (y.blkX && y.blkX.length) y.blk = y.blkX.shift(); else delete y.blk; }
+    else if (y.blkX && y.blkX.includes(x.uid)) y.blkX = y.blkX.filter(u => u !== x.uid);
   }
   if (selBlk === x.uid) selBlk = null;
 }
@@ -6197,7 +6204,60 @@ function remind(label, mine, anyones) {
   if (names.length) log(`Trigger check (${label}): ${names.join(', ')}`, 't');
 }
 const attackers = () => { const out = []; G.players.forEach((pl, p) => pl.z.battlefield.forEach(x => { if (x.atkP != null) out.push({ x, p }); })); return out; };
-const blockersOf = uid => { const out = []; G.players.forEach((pl, p) => pl.z.battlefield.forEach(x => { if (x.blk === uid) out.push({ x, p }); })); return out; };
+// x.blk = the attacker it blocks; x.blkX = the others, for a creature that can block more than one (rule 509.1b)
+const blocksOf = x => x.blk == null ? [] : [x.blk, ...(x.blkX || [])];
+const blockersOf = uid => { const out = []; G.players.forEach((pl, p) => pl.z.battlefield.forEach(x => { if (x.blk === uid || (x.blkX && x.blkX.includes(uid))) out.push({ x, p }); })); return out; };
+const blockingCount = () => G.players.reduce((n, pl) => n + pl.z.battlefield.filter(x => x.blk != null).length, 0);
+// How many creatures it can block: one, plus "can block an additional creature each combat", or any number
+function blockCap(x, p) {
+  let n = 1;
+  for (const r of combatOn(x, p)) if (r.k === 'xBlk') n += r.n;
+  if (x.xBlkT && x.xBlkT.t === turnKey()) n += x.xBlkT.n;
+  return n;
+}
+// "All creatures able to block this creature do so." (Lure, Elvish Bard) · "This creature must be blocked if able."
+function lureOn(a, ap) {
+  if (a.lureT === turnKey()) return true;
+  if (!a.faceDown && says(a, ap, /^all creatures able to block (?:~|this creature|it) do so$/i)) return true;
+  return G.players.some((pl, q) => pl.z.battlefield.some(y => y.att === a.uid && !y.faceDown && says(y, q, /^all creatures able to block (?:enchanted|equipped) creature do so$/i)));
+}
+const mustBeBlockedOn = (a, ap) => a.mbbT === turnKey() || combatOn(a, ap).some(r => r.k === 'mustBeBlocked');
+// "No more than one creature can attack each combat." "No more than two creatures can block each combat." (Silent Arbiter, Caverns of Despair)
+function combatLimit(re) {
+  let best = null;
+  eachSaying((t, y) => { const m = t.match(re); if (m && (!best || num(m[1]) < best.n)) best = { n: num(m[1]), name: y.card.name }; });
+  return best;
+}
+const attackLimit = () => combatLimit(/^no more than (one|two|three|four|\d+) creatures? can attack each combat$/i);
+const blockLimit = () => combatLimit(/^no more than (one|two|three|four|\d+) creatures? can block each combat$/i);
+// "You may have this creature assign its combat damage as though it weren't blocked." (Thorn Elemental)
+function thruOn(a, ap) {
+  if (!a.faceDown && says(a, ap, /^you may have (?:~|this creature) assign its combat damage as though it weren't blocked$/i)) return true;
+  return G.players.some((pl, q) => pl.z.battlefield.some(y => y.att === a.uid && !y.faceDown && q === ap && says(y, q, /^enchanted creature's controller may have it assign its combat damage as though it weren't blocked$/i)));
+}
+// A block the rules ask for that has not been declared (rule 509.1c), said in words — or ''
+function blockReqMissing() {
+  const atk = attackers(), isReq = u => { const o = atk.find(q => q.x.uid === u); return !!o && (lureOn(o.x, o.p) || mustBeBlockedOn(o.x, o.p)); };
+  const able = (b, d, a) => isCreature(b) && !b.tapped && !cantBlock(b, d, a.x, a.p);
+  for (const a of atk) {
+    const d = a.x.atkP, pl = G.players[d]; if (!pl || pl.bot || pl.lost) continue;
+    if (lureOn(a.x, a.p)) {
+      const b = pl.z.battlefield.find(b => able(b, d, a) && !blocksOf(b).includes(a.x.uid) && (blocksOf(b).length < blockCap(b, d) || !blocksOf(b).some(u => { const o = atk.find(q => q.x.uid === u); return !!o && lureOn(o.x, o.p); })));
+      if (b) return `${b.card.name} has to block ${a.x.card.name} (all creatures able to block it do so)`;
+    } else if (mustBeBlockedOn(a.x, a.p) && !blockersOf(a.x.uid).length) {
+      const b = pl.z.battlefield.find(b => able(b, d, a) && (blocksOf(b).length < blockCap(b, d) || !blocksOf(b).some(isReq)));
+      if (b) return `${a.x.card.name} must be blocked if able (${b.card.name} can block it)`;
+    }
+  }
+  for (let d = 0; d < G.players.length; d++) {
+    const pl = G.players[d]; if (pl.bot || pl.lost) continue;
+    for (const b of pl.z.battlefield) {
+      if (!isCreature(b) || b.tapped || b.blk != null || !combatOn(b, d).some(r => r.k === 'mustBlock')) continue;
+      if (atk.some(a => a.x.atkP === d && !cantBlock(b, d, a.x, a.p))) return `${b.card.name} blocks each combat if able`;
+    }
+  }
+  return '';
+}
 
 /* ---------- Combat ---------- */
 function cantBlock(b, bp, a, ap) {
@@ -6249,11 +6309,22 @@ function clickBlock(f) {
     if (x.atkP !== b.p) { toast(`${x.card.name} isn't attacking ${G.players[b.p].name}`, 2600); return render(); }
     const why = cantBlock(b.x, b.p, x, p);
     if (why) { toast(why, 3200); return render(); }
-    b.x.blk = x.uid;
+    if (b.x.blk == null) {
+      const lim = blockLimit();
+      if (lim && blockingCount() >= lim.n) { toast(`${lim.name}: no more than ${lim.n === 1 ? 'one creature' : lim.n + ' creatures'} can block each combat`, 3600); return render(); }
+      b.x.blk = x.uid;
+    } else {
+      if (blocksOf(b.x).includes(x.uid)) return render();
+      if (blocksOf(b.x).length >= blockCap(b.x, b.p)) { toast(`${b.x.card.name} can't block another creature`, 3000); return render(); }
+      b.x.blkX = [...(b.x.blkX || []), x.uid];
+    }
     log(`${b.x.card.name} blocks ${x.card.name}`);
     return render();
   }
-  if (x.blk != null) { delete x.blk; log(`${x.card.name} no longer blocks`); return render(); }
+  if (x.blk != null) {
+    if (selBlk !== x.uid && blocksOf(x).length < blockCap(x, p)) { selBlk = x.uid; toast(`${x.card.name} can block another creature: click that attacker — or click ${x.card.name} again to take its blocks back`, 4200); return render(); }
+    selBlk = null; delete x.blk; delete x.blkX; log(`${x.card.name} no longer blocks`); return render();
+  }
   if (x.tapped) return toast(`${x.card.name} is tapped and can't block`);
   selBlk = selBlk === x.uid ? null : x.uid;
   render();
@@ -6572,10 +6643,18 @@ function botBlocks() {
     const atk = attackers().filter(a => a.x.atkP === d).sort((a, b) => pt(b.x, b.p)[0] - pt(a.x, a.p)[0]);
     if (!atk.length) return;
     const free = a => readyCreatures(d).filter(b => b.blk == null && !cantBlock(b, d, a.x, a.p)).sort((x, y) => cmcOf(x) - cmcOf(y));
-    const assign = (b, a) => { b.blk = a.x.uid; log(`${b.card.name} blocks ${a.x.card.name}`); };
+    const blim = blockLimit();
+    const assign = (b, a) => { if (b.blk != null || (blim && blockingCount() >= blim.n)) return; b.blk = a.x.uid; log(`${b.card.name} blocks ${a.x.card.name}`); };
+    // what the rules ask for comes first (rule 509.1c): lure, then "must be blocked if able"
+    for (const a of atk) if (lureOn(a.x, a.p)) for (const b of free(a)) assign(b, a);
+    for (const a of atk) if (!blockersOf(a.x.uid).length && mustBeBlockedOn(a.x, a.p)) {
+      const can = free(a).map(b => ({ b, r: fight(a.x, a.p, b, d) })), pick = can.find(c => c.r.aDies && !c.r.bDies) || can.find(c => !c.r.bDies) || can.find(c => c.r.aDies) || can[0];
+      if (pick) assign(pick.b, a);
+    }
     const single = a => !kws(a.x, a.p).has('menace');           // menace needs two blockers: bots let those through
     const total = atk.reduce((s, a) => s + Math.max(0, pt(a.x, a.p)[0]), 0), hurt = total * 2 >= pl.life;      // a big swing: trade more willingly
     for (const a of atk.filter(single)) {
+      if (blockersOf(a.x.uid).length) continue;
       const can = free(a).map(b => ({ b, r: fight(a.x, a.p, b, d) }));
       const pick = can.find(c => c.r.aDies && !c.r.bDies) || can.find(c => c.r.aDies && (hurt || cmcOf(c.b) <= cmcOf(a.x))) || can.find(c => !c.r.bDies);
       if (pick) { assign(pick.b, a); continue; }
@@ -6593,6 +6672,11 @@ function botBlocks() {
       if (incoming() < pl.life) break;
       const b = free(a)[0];
       if (b) assign(b, a);
+    }
+    for (const b of readyCreatures(d)) {                         // "blocks each combat if able"
+      if (b.blk != null || !combatOn(b, d).some(r => r.k === 'mustBlock')) continue;
+      const can = atk.filter(a => !cantBlock(b, d, a.x, a.p)).map(a => ({ a, r: fight(a.x, a.p, b, d) })), pick = can.find(c => !c.r.bDies) || can[0];
+      if (pick) assign(b, pick.a);
     }
   });
 }
@@ -7897,7 +7981,9 @@ function parseSentence(s, T) {
   if ((m = s.match(/^(it|that creature|that land|that artifact|that permanent|they|those creatures|those lands|those permanents|~|this creature|this land|this artifact) (?:doesn't|don't) untap during (?:its|their|your) (?:controller'?s?'? )?next untap steps?$/i))) return one({ op: 'freeze', own: SELF_RE.test(m[1]) });
   if ((m = s.match(/^(lands|creatures|permanents|artifacts) you control don't untap during your next untap step$/i))) return one({ op: 'freezeMine', what: m[1].toLowerCase().replace(/s$/, '') });
   if ((m = s.match(/^(?:it|that creature|that land|that artifact|that permanent|they|those creatures) (?:doesn't|don't) untap during (?:its|their) controller'?s?'? untap steps? for as long as (you control (?:~|this \w+)|(?:~|this \w+) remains tapped)$/i))) return one({ op: 'hold', mode: /remains tapped/i.test(m[1]) ? 'tapped' : 'ctrl' });
-  if (/^(it|that creature|target creature) must be blocked this turn if able$/i.test(s)) return one({ op: 'note', note: 'must be blocked this turn if able: the defending player has to block it' });
+  if ((m = s.match(/^(it|that creature|target creature|~|this creature) must be blocked (?:this turn|this combat|each combat this turn) if able$/i)) && refOK(m[1])) return one({ op: 'cflag', f: 'mbbT', ...ref(m[1]) });
+  if ((m = s.match(/^all creatures able to block (it|that creature|target creature|~|this creature) this turn do so$/i)) && refOK(m[1])) return one({ op: 'cflag', f: 'lureT', ...ref(m[1]) });
+  if ((m = s.match(/^(it|that creature|target creature|~|this creature) can block (an additional creature|any number of creatures) this turn$/i)) && refOK(m[1])) return one({ op: 'cflag', f: 'xBlkT', n: /any number/i.test(m[2]) ? 99 : 1, ...ref(m[1]) });
   if ((m = s.match(/^search your library for (an?) (.*?) ?card((?: with (?:mana value|power|toughness) \d+(?: or (?:less|greater))?)?),(?: reveal (?:it|that card),)? then shuffle and put (?:that card|the card|it) on top$/i)) && cardFilter(m[2] + m[3])) return one({ op: 'search', max: 1, filter: cardFilter(m[2] + m[3]), dest: 'top', what: (m[2] + m[3]) || 'a' });
   if ((m = s.match(/^search your library for (an?|up to (?:one|two|three|four|five)|two|three|four|five) (.*?) ?cards?((?: with (?:mana value|power|toughness) \d+(?: or (?:less|greater))?)?), (.+?),? then shuffle$/i))) {
     m = [m[0], m[1], m[2] + m[3], m[4]];
@@ -7982,6 +8068,7 @@ function effectProgram(text) {
       .replace(/if it was a creature, return it to the battlefield under its owner's control\. it's an enchantment\.?(?: \(it's not a creature\.\))?/ig, '§enduring.')
       .replace(/you may cast target (instant|sorcery|instant or sorcery) card from your graveyard without paying its mana cost\. if that spell would be put into (?:your|a) graveyard(?: this turn)?, exile it instead\.?/ig, '§gycast:$1.')
       .replace(/defending player reveals the top card of their library\. if it's a land card, that player puts it into their hand\.?/ig, '§guide.')
+      .replace(/\b(gets? [+-]\d+\/[+-]\d+ until end of turn) and (must be blocked this turn if able|can block an additional creature this turn|can block any number of creatures this turn)/ig, '$1. It $2')
       .replace(/look at the top card of your library\. if it's an? (\w+) creature card, you may reveal it and put it into your hand\.?/ig, '§looktop:$1')
       .replace(/look at the top (two|three|four|five|six|seven) cards of your library\. put one of them into your hand and the rest on the bottom of your library in (?:any|a random) order\.?/ig, '§dig:$1')
       // "Look at the top five cards of your library. You may reveal a creature card from among them and put it into your hand. Put the rest on the bottom…"
@@ -9104,6 +9191,14 @@ async function runProgram(prog, c) {
       case 'dieExile':
         if (s.hurt) { for (const u of new Set(c.hurt || [])) { const f = findInst(u); if (f && f.zone === 'battlefield') f.x.dieExile = turnKey(); } say('what was dealt damage this way is exiled instead if it would die this turn'); break; }
         for (const f of perms({ it: true })) { f.x.dieExile = turnKey(); say(`if ${f.x.card.name} would die this turn, it is exiled instead`); } break;
+      case 'cflag':
+        for (const f of perms(s)) {
+          const x = f.x, nm = cname(x, 'battlefield');
+          if (s.f === 'xBlkT') { x.xBlkT = { t: turnKey(), n: (x.xBlkT && x.xBlkT.t === turnKey() ? x.xBlkT.n : 0) + s.n }; say(`${nm} can block ${s.n > 1 ? 'any number of creatures' : 'an additional creature'} this turn`); }
+          else { x[s.f] = turnKey(); say(s.f === 'lureT' ? `all creatures able to block ${nm} this turn do so` : `${nm} must be blocked this turn if able`); }
+          last = snap(f);
+        }
+        break;
       case 'dieExileAll': G.dieExAll = { t: turnKey(), by: c.p, opp: !!s.opp }; say(`creatures${s.opp ? ` ${pl.name}'s opponents control` : ''} that would die this turn are exiled instead`); break;
       case 'gainLost': { if (lostWay > 0) { pl.life += lostWay; say(`${pl.name} gains ${lostWay} life (→ ${pl.life})`); } } break;
       case 'giveFb': {
@@ -10779,12 +10874,16 @@ function nextPhase() {
     const bad = attackers().filter(a => { const n = blockersOf(a.x.uid).length; return n > 0 && n < need(a); });
     if (bad.length) {
       if (bad.some(a => blockersOf(a.x.uid).some(b => !G.players[b.p].bot))) return toast(`${bad[0].x.card.name} can't be blocked by fewer than ${need(bad[0])} creatures: add a blocker, or take the block back`, 3800);
-      for (const a of bad) for (const b of blockersOf(a.x.uid)) { delete b.x.blk; log(`${b.x.card.name} no longer blocks ${a.x.card.name} (it takes ${need(a)} to block it)`); }
+      for (const a of bad) for (const b of blockersOf(a.x.uid)) { delete b.x.blk; delete b.x.blkX; log(`${b.x.card.name} no longer blocks ${a.x.card.name} (it takes ${need(a)} to block it)`); }
     }
     const lone = G.players.flatMap((pl, q) => pl.z.battlefield.filter(x => x.blk != null).map(x => ({ x, p: q })));
     if (lone.length === 1 && combatOn(lone[0].x, lone[0].p).some(r => r.k === 'noBlock' && r.alone)) {
       if (!G.players[lone[0].p].bot) return toast(`${lone[0].x.card.name} can't block alone`, 3200);
-      delete lone[0].x.blk;
+      delete lone[0].x.blk; delete lone[0].x.blkX;
+    }
+    {                                                          // lure, "must be blocked if able", "blocks each combat if able": said once, then it is the players' call
+      const miss = blockReqMissing(), key = turnKey() + '/' + (G.batk || '') + '/b';
+      if (miss && G.reqAsk !== key) { G.reqAsk = key; toast(`${miss}: declare that block, or press again to go on without it`, 5200); return; }
     }
   }
   emptyPools();
@@ -10829,7 +10928,8 @@ function nextPhase() {
     }
   } else if (cur === 'block') {
     if (!G.blkDone) { G.blkDone = true; let nb = blockTriggers(); for (const a of attackers()) if (!blockersOf(a.x.uid).length) nb += fire(a.x, a.p, 'unblocked'); if (nb) { G.blkGo = true; render(); return; } }      // "whenever this blocks / becomes blocked" resolve before damage
-    const ask = attackers().filter(a => !G.players[a.p].bot && canControl(a.p) && blockersOf(a.x.uid).length > 1);
+    for (const a of attackers()) if (G.players[a.p].bot && blockersOf(a.x.uid).length && thruOn(a.x, a.p)) (G.thru = G.thru || {})[a.x.uid] = true;      // a bot sends it at the player
+    const ask = attackers().filter(a => !G.players[a.p].bot && canControl(a.p) && (blockersOf(a.x.uid).length > 1 || (blockersOf(a.x.uid).length === 1 && thruOn(a.x, a.p))));
     if (ask.length && !assigning) { assigning = true; askAssign(ask).then(() => { assigning = false; G.phase = 'damage'; combatDamageStep(); render(); }); return; }
     if (assigning) return;
     G.phase = 'damage'; combatDamageStep();
@@ -11007,6 +11107,7 @@ async function toggleAttack(x, p, defArg) {
   const held = attachedSays(x, /(?:enchanted|equipped) creature can't attack\b/i);          // Pacifism and the like
   const why = x.tapped ? 'it is tapped' : k.has('defender') && !defenderFree(x, p) ? 'it has defender' : (x.sick && !k.has('haste')) ? 'it is summoning sick' : held ? `${held} says it can't attack` : '';
   if (why) return toast(`${x.card.name} can't attack: ${why}`, 2600);
+  { const al = G.rules ? attackLimit() : null; if (al && attackers().length >= al.n) { if (!G.players[p].bot) toast(`${al.name}: no more than ${al.n === 1 ? 'one creature' : al.n + ' creatures'} can attack each combat`, 3600); return; } }
   const opp = opponentsOf(p).filter(i => !G.players[i].lost);
   if (!opp.length) return toast('No opponents to attack');
   const valid = d => d != null && (opp.includes(d) || attackable(pwTarget(d), p));
@@ -11033,6 +11134,8 @@ async function toggleAttack(x, p, defArg) {
   // "As long as this is tapped, no more than one creature can attack you each combat."
   const lim = G.players[seat].z.battlefield.find(y => !y.faceDown && hasText(y, /no more than one creature can attack you each combat/i) && (!hasText(y, /as long as [^.\n]*\bis tapped, no more than one creature can attack you/i) || y.tapped));
   if (lim && attackers().some(a => a.x.atkP === seat)) { if (!G.players[p].bot) toast(`${lim.card.name}: no more than one creature can attack ${G.players[seat].name} each combat`, 3600); return; }
+  const lim2 = G.players[seat].z.battlefield.find(y => !y.faceDown && says(y, seat, /^no more than two creatures can attack you each combat$/i));
+  if (lim2 && attackers().filter(a => a.x.atkP === seat).length >= 2) { if (!G.players[p].bot) toast(`${lim2.card.name}: no more than two creatures can attack ${G.players[seat].name} each combat`, 3600); return; }
   if (tax) {
     const plan = planPayment(p, { colored: [], generic: tax, xs: 0 });
     if (!plan) { if (!G.players[p].bot) toast(`${x.card.name} can't attack ${G.players[seat].name}: you would have to pay {${tax}} (${taxNames.join(', ')}) and can't`, 3800); return; }
@@ -11053,6 +11156,11 @@ async function askAssign(list) {
   G.assign = {};
   for (const a of list) {
     const bl = blockersOf(a.x.uid), power = strikeOf(a.x, a.p), k = kws(a.x, a.p);
+    if (bl.length && power && thruOn(a.x, a.p)) {              // "as though it weren't blocked"
+      const to = a.x.atkPW != null ? 'the planeswalker it attacks' : G.players[a.x.atkP].name;
+      if (await confirmBox(`${a.x.card.name} is blocked by ${bl.map(b => b.x.card.name).join(', ')}. Have it assign its ${power} combat damage to ${to} as though it weren't blocked?`)) { (G.thru = G.thru || {})[a.x.uid] = true; continue; }
+    }
+    if (bl.length < 2) continue;
     if (!power || k.has('first strike') || k.has('double strike') || bl.some(b => { const bk = kws(b.x, b.p); return bk.has('first strike') || bk.has('double strike'); })) continue;
     let rem = power; const def = bl.map((b, i) => { const lethal = k.has('deathtouch') ? 1 : Math.max(0, pt(b.x, b.p)[1] - (b.x.dmg || 0)); const g = (i === bl.length - 1 && !k.has('trample')) ? rem : Math.min(rem, lethal); rem -= g; return g; });
     const v = await askText(`${a.x.card.name} (${power} power${k.has('trample') ? ', trample: what is left over goes through' : ''}) is blocked by ${bl.map(b => `${b.x.card.name} ${pt(b.x, b.p).join('/')}`).join(', ')}. Damage to each blocker, in that order:`, def.join(', '));
@@ -11073,6 +11181,8 @@ function combatDamageStep() {
   const anyFirst = all.some(strikesFirst);
   const here = c => { const f = findInst(c.x.uid); return f && f.zone === 'battlefield'; };
   const face = (a, n) => a.x.atkPW != null ? { s: a, pw: a.x.atkPW, n } : { s: a, player: a.x.atkP, n };
+  const hitsWhom = b => blocksOf(b.x).find(u => atk.some(q => q.x.uid === u && here(q)));      // a creature blocking several attackers deals its damage to the first of them still there
+  const thru = G.thru || {};
   for (const step of anyFirst ? ['first', 'regular'] : ['regular']) {
     G.batch = (G.batch || 0) + 1;
     const deals =c => step === 'first' ? strikesFirst(c) : (K.get(c.x.uid).has('double strike') || !K.get(c.x.uid).has('first strike'));
@@ -11082,7 +11192,7 @@ function combatDamageStep() {
       const bl = blockersOf(a.x.uid), k = K.get(a.x.uid), plan = !anyFirst && G.assign && G.assign[a.x.uid];
       if (deals(a)) {
         let rem = strikeOf(a.x, a.p);
-        if (rem && !blocked.has(a.x.uid)) ev.push(face(a, rem));
+        if (rem && (!blocked.has(a.x.uid) || thru[a.x.uid])) ev.push(face(a, rem));
         else if (rem) {
           bl.forEach((b, i) => {
             const lethal = k.has('deathtouch') ? 1 : Math.max(0, pt(b.x, b.p)[1] - (b.x.dmg || 0));
@@ -11093,7 +11203,7 @@ function combatDamageStep() {
           if (rem > 0 && k.has('trample')) ev.push(face(a, rem));
         }
       }
-      for (const b of bl) if (deals(b)) { const n = strikeOf(b.x, b.p); if (n) ev.push({ s: b, to: a, n }); }
+      for (const b of bl) if (deals(b) && hitsWhom(b) === a.x.uid) { const n = strikeOf(b.x, b.p); if (n) ev.push({ s: b, to: a, n }); }
     }
     if (G.rules && ev.length && G.noPrev !== turnKey()) {     // damage that is prevented outright is not dealt at all: nothing that watches for it sees it
       const now = turnKey(), was = ev.length;
@@ -11131,7 +11241,7 @@ function combatDamageStep() {
     } finally { sbaBusy = false; }
     checkState();
   }
-  delete G.assign;
+  delete G.assign; delete G.thru;
 }
 
 /* ---------- Sidebar ---------- */
@@ -11926,7 +12036,7 @@ function drawArrows() {
       const l = Math.min(...rs.map(r => r.left)), r = Math.max(...rs.map(r => r.right)), t = Math.min(...rs.map(r => r.top)), b = Math.max(...rs.map(r => r.bottom));
       lines.push([[(l + r) / 2, (t + b) / 2], mid(to), '#ff5a4d']);
     }
-    G.players.forEach(pl => pl.z.battlefield.forEach(b => { if (b.blk == null) return; const p1 = mid(fxCardRect(b.uid)), p2 = mid(fxCardRect(b.blk)); if (p1 && p2) lines.push([p1, p2, '#5aa9ff']); }));
+    G.players.forEach(pl => pl.z.battlefield.forEach(b => { if (b.blk == null) return; for (const u of blocksOf(b)) { const p1 = mid(fxCardRect(b.uid)), p2 = mid(fxCardRect(u)); if (p1 && p2) lines.push([p1, p2, '#5aa9ff']); } }));
   }
   const sig = lines.map(l => l.flat().map(v => typeof v === 'number' ? Math.round(v) : v).join()).join('|');
   if (svg.dataset.sig === sig) return;
