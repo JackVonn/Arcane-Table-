@@ -2131,6 +2131,7 @@ function moveInst(uid, toP, toZone, pos = 'top') {
   G.players[fromP].z[fromZone].splice(i, 1);
   if (fromZone === 'battlefield') leaveBattlefield(x, toZone === 'battlefield');
   if (fromZone === 'battlefield' && toZone !== 'battlefield' && BATCH) BATCH.left.push({ x, p: fromP });
+  if (fromZone === 'battlefield' && toZone !== 'battlefield' && G.rules) G.players[fromP].leftT = turnKey();      // "if a permanent left the battlefield under your control this turn" (revolt)
   if (G.stk) G.stk = G.stk.filter(u => u !== uid);
   if (toZone !== 'stack') delete x.paid;
   const who = G.players[toP].name;
@@ -4524,6 +4525,7 @@ function chooseOnEnter(x, p, t) {
 }
 function gainedLife(p, amount) {
   const key = turnKey() + '/' + p;
+  { const pl0 = G.players[p], k = turnKey(); pl0.gainT = { k, n: (pl0.gainT && pl0.gainT.k === k ? pl0.gainT.n : 0) + amount }; }      // "if you gained life this turn"
   G.players.forEach((pl, q) => pl.z.battlefield.forEach(y => {
     if (y.faceDown) return;
     for (const line of linesOf(y)) {
@@ -4663,6 +4665,7 @@ function ctrPut(x, p, kind, n, by) {
 function watchAttackDecl(at) {
   if (!at.length) return;
   const ap = at[0].p;
+  G.players[ap].atkT = turnKey();                             // "if you attacked this turn" (raid)
   if (at.length === 1) {
     fire(at[0].x, ap, 'alone');
     eachLine((y, q, line) => { const m = line.match(/^whenever (an?|another) (.+?) attacks alone, (.+)$/i); if (m && !/^(~|this )/i.test(m[2]) && !(y.uid === at[0].x.uid && /^another$/i.test(m[1])) && fitsPhrase(m[1], m[2], at[0].x, ap, y, q)) trig(y, q, m[3], { ent: at[0].x.uid, hitP: at[0].x.atkP }); });
@@ -6278,7 +6281,28 @@ function countPhrase(raw, p, src, dry) {
     const f = src ? findInst(src.uid) : null, cs = f && f.zone === 'battlefield' ? f.x.counters : src ? src.lkCtr || src.counters || {} : {};
     return m[1] ? cs[m[1]] || 0 : Object.values(cs).reduce((a, v) => a + (v > 0 ? v : 0), 0);
   }
+  if (/^creatures? that died this turn$/.test(ph)) return dry ? 0 : (G.diedN && G.diedN.k === turnKey() ? G.diedN.n : 0);
   if (/\b(it|its|that|those|this way|each of)\b/.test(ph)) return null;
+  // domain: "for each basic land type among lands you control"
+  if (/^basic land types? among lands you control$/.test(ph)) return dry ? 0 : ['Plains', 'Island', 'Swamp', 'Mountain', 'Forest'].filter(w => G.players[p].z.battlefield.some(y => !y.faceDown && typeIs(typeOf(y), 'land') && isSub(y, w))).length;
+  if (/^differently named lands you control$/.test(ph)) return dry ? 0 : new Set(G.players[p].z.battlefield.filter(y => !y.faceDown && typeIs(typeOf(y), 'land')).map(y => y.card.name)).size;
+  if (/^colors? among permanents you control$/.test(ph)) return dry ? 0 : new Set(G.players[p].z.battlefield.filter(y => !y.faceDown).flatMap(y => [...colorsOf(y.card)])).size;
+  if ((m = ph.match(/^card types? among cards in (your graveyard|all graveyards)$/))) {
+    if (dry) return 0;
+    const seen = new Set(), from = m[1] === 'your graveyard' ? [G.players[p]] : G.players;
+    for (const q of from) for (const y of q.z.graveyard) for (const w of ['Artifact', 'Battle', 'Creature', 'Enchantment', 'Instant', 'Kindred', 'Land', 'Planeswalker', 'Sorcery']) if (typeIs((y.card.type || '').split(' // ')[0], w)) seen.add(w);
+    return seen.size;
+  }
+  // party: at most one each of Cleric, Rogue, Warrior and Wizard, and no creature counted twice (rule 700.8)
+  if (/^creatures? in your party$/.test(ph)) {
+    if (dry) return 0;
+    const roles = ['Cleric', 'Rogue', 'Warrior', 'Wizard'], cr = G.players[p].z.battlefield.filter(y => isCreature(y) && !y.faceDown).map(y => roles.filter(r => isSub(y, r))).filter(a => a.length);
+    let best = 0; const go = (i, used) => { best = Math.max(best, used.size); if (i >= cr.length || best === 4) return; for (const r of cr[i]) if (!used.has(r)) { used.add(r); go(i + 1, used); used.delete(r); } go(i + 1, used); };
+    go(0, new Set()); return best;
+  }
+  if (/^times? you've cast (?:your|a) commander from the command zone this game$/.test(ph)) return dry ? 0 : Object.values(G.players[p].tax || {}).reduce((a, v) => a + (+v || 0), 0);
+  if (/^experience counters? you have$/.test(ph)) return dry ? 0 : G.players[p].exp || 0;
+  if (/^cards? you've drawn this turn$/.test(ph)) return dry ? 0 : (G.draws && G.draws.key === turnKey() ? G.draws.by[p] || 0 : 0);
   if (/^spells? you've cast this turn$/.test(ph)) return dry ? 0 : (G.casts && G.casts.key === turnKey() ? (G.casts.by[p] || []).length : 0);
   if (/^opponents?( you have)?$/.test(ph)) return dry ? 0 : opponentsOf(p).filter(i => !G.players[i].lost).length;
   if (/^players?$/.test(ph)) return dry ? 0 : G.players.filter(q => !q.lost).length;
@@ -6394,6 +6418,23 @@ function condCheck(raw, p, src, last, dry) {
   if ((m = t.match(new RegExp(`^(you|an opponent) controls? (no|${NW} or fewer) (.+)$`))) && okPhrase(m[4])) return dry ? true : seatOf(m[1]).some(q => countFor(q, m[4]) <= (m[2] === 'no' ? 0 : num(m[3])));
   if ((m = t.match(new RegExp(`^an opponent has ${NW} or more poison counters$`)))) return dry ? true : seatOf('an opponent').some(q => (G.players[q].poison || 0) >= num(m[1]));
   if (/^a creature died this turn$/.test(t)) return dry ? true : G.diedT === turnKey();      // morbid
+  if (/^you attacked this turn$/.test(t)) return dry ? true : G.players[p].atkT === turnKey();      // raid
+  if ((m = t.match(new RegExp(`^you(?:'ve| have)? gained (?:${NW} or more )?life this turn$`)))) { if (dry) return true; const g = G.players[p].gainT; return (g && g.k === turnKey() ? g.n : 0) >= (m[1] ? num(m[1]) : 1); }
+  if (/^(?:a permanent left the battlefield under your control this turn|a permanent you controlled left the battlefield this turn)$/.test(t)) return dry ? true : G.players[p].leftT === turnKey();      // revolt
+  if ((m = t.match(new RegExp(`^you(?:'ve| have)? drawn ${NW} or more cards this turn$`)))) return dry ? true : (G.draws && G.draws.key === turnKey() ? (G.draws.by[p] || 0) : 0) >= num(m[1]);
+  if ((m = t.match(/^you(?:'ve| have)? cast (?:an?|another) (noncreature |creature |instant or sorcery |)spell this turn$/))) {
+    if (dry) return true;
+    const mine = (G.casts && G.casts.key === turnKey() && G.casts.by[p]) || [], w = m[1].trim();
+    return mine.some(e => { const ty = e.split('|')[0]; return !w ? true : w === 'noncreature' ? !/\bCreature\b/.test(ty) : w === 'creature' ? /\bCreature\b/.test(ty) : /\b(Instant|Sorcery)\b/.test(ty); });
+  }
+  if (/^you(?:'re| are) the monarch$/.test(t)) return dry ? true : G.monarch === p;
+  if (/^you have a full party$/.test(t)) return dry ? true : countPhrase('creatures in your party', p, src) === 4;
+  if ((m = t.match(/^an opponent controls more (lands|creatures) than you$/))) return dry ? true : opponentsOf(p).some(q => !G.players[q].lost && countControlled(q, m[1]) > countControlled(p, m[1]));
+  if (/^you control your commander$/.test(t)) return dry ? true : G.players[p].z.battlefield.some(y => y.cmdr && y.owner === p);
+  if (/^this spell was cast from (?:a|your) graveyard$/.test(t)) return dry ? true : !!src && src.castFrom === 'graveyard';
+  if ((m = t.match(new RegExp(`^an opponent has ${NW} or more cards in (?:their|his or her) graveyard$`)))) return dry ? true : opponentsOf(p).some(q => !G.players[q].lost && G.players[q].z.graveyard.length >= num(m[1]));
+  if (/^you have more cards in hand than each opponent$/.test(t)) return dry ? true : opponentsOf(p).every(q => G.players[q].lost || G.players[q].z.hand.length < G.players[p].z.hand.length);
+  if ((m = t.match(/^creatures you control have total power (\d+) or greater$/))) return dry ? true : G.players[p].z.battlefield.reduce((a, y) => a + (isCreature(y) && !y.faceDown ? Math.max(0, pt(y, p)[0]) : 0), 0) >= +m[1];
   if ((m = t.match(new RegExp(`^you have ${NW} or (more|fewer) cards in hand$`)))) return dry ? true : (m[2] === 'more' ? G.players[p].z.hand.length >= num(m[1]) : G.players[p].z.hand.length <= num(m[1]));
   if (/^you have no cards in hand$/.test(t)) return dry ? true : !G.players[p].z.hand.length;
   if ((m = t.match(/^(?:~|it|this (?:artifact|creature|permanent|land|enchantment)) is (un)?tapped$/))) return dry ? true : !!src && !!src.tapped === !m[1];      // Mana Vault
@@ -8647,7 +8688,7 @@ function leftTriggers(x, p, toZone) {
     const back = x.held; delete x.held;
     for (const uid of back) { const f = findInst(uid); if (f && f.zone === 'exile') { log(`${f.x.card.name} returns to the battlefield (${x.card.name} left)`, 't'); moveInst(uid, f.x.owner, 'battlefield'); } }
   }
-  if (toZone === 'graveyard' && (x.lkPT || /\bCreature\b/.test((x.card.type || '').split(' // ')[0]))) G.diedT = turnKey();      // "if a creature died this turn" (morbid)
+  if (toZone === 'graveyard' && (x.lkPT || /\bCreature\b/.test((x.card.type || '').split(' // ')[0]))) { G.diedT = turnKey(); G.diedN = { k: G.diedT, n: (G.diedN && G.diedN.k === G.diedT ? G.diedN.n : 0) + 1 }; }      // "if a creature died this turn" (morbid), "for each creature that died this turn"
   if (x.blitz) { delete x.blitz; if (toZone === 'graveyard') pushAbility(x, p, 'Draw a card.', { ctx: {}, kind: 'trig' }); }
   if (toZone === 'graveyard' && !x.faceDown) fire(x, p, 'dies');
   if (toZone === 'graveyard' && !x.faceDown && !x.wasNoCr && (x.lkPT || /\b(Creature|Planeswalker)\b/.test((x.card.type || '').split(' // ')[0]))) watchDies(x, p);
