@@ -14,7 +14,7 @@ window.addEventListener('load', () => setTimeout(async () => {
     const done = await installStarters(true);
     ok('five decks are built in', STARTERS.length === 5 && decks.length === 5, decks.map(d => d.name).join(' | '));
     ok('no card name went unfound', !done.some(l => /not found/.test(l)), done.filter(l => /not found/.test(l)).join(' / '));
-    const WANT = { 'mono-u-bruvac': ['Bruvac the Grandiloquent', 'U', ['The Mindskinner']], 'mono-r-imodane': ['Imodane, the Pyrohammer', 'R', []], 'mono-g-fynn': ['Fynn, the Fangbearer', 'G', []],
+    const WANT = { 'mono-u-bruvac': ['Bruvac the Grandiloquent', 'U', ['The Mindskinner']], 'mono-r-hawkeye': ['Hawkeye, Young Avenger', 'R', []], 'mono-g-fynn': ['Fynn, the Fangbearer', 'G', []],
                    'mono-b-shirei': ["Shirei, Shizo's Caretaker", 'B', ['Massacre Girl', 'Massacre Girl, Known Killer']], 'mono-w-myrel': ['Myrel, Shield of Argive', 'W', []] };
     for (const d of decks) {
       const [cmdr, col, must] = WANT[d.starter] || [], is = deckIssues(d), ents = deckEntries(d), names = ents.map(e => e.card.name);
@@ -27,6 +27,16 @@ window.addEventListener('load', () => setTimeout(async () => {
       ok(`${col}: nothing to complain about, and it may be played`, !is.notes.length && !deckBlock(d), is.notes.join(' / ') + deckBlock(d));
       ok(`${col}: 33 to 37 lands`, lands >= 33 && lands <= 37, String(lands));
       ok(`${col}: has the cards asked for`, must.every(n => names.includes(n)), must.filter(n => !names.includes(n)).join());
+    }
+    // an install from before the red deck changed: its Imodane deck becomes the Hawkeye deck, it is not left beside it
+    {
+      const fresh = decks; decks = [];
+      const old = newDeck('Imodane: Burn the Messenger (mono-red burn)', 'commander'); old.starter = 'mono-r-imodane'; old.cards = [{ id: 'x-old', n: 1, cmdr: false }];
+      await installStarters(true);
+      const red = decks.filter(d => d.starter === 'mono-r-hawkeye');
+      ok('an older install gets the new red deck in place of its old one, not beside it', decks.length === 5 && red.length === 1 && red[0].id === old.id && !decks.some(d => d.starter === 'mono-r-imodane'), decks.map(d => d.starter + ' / ' + d.name).join(' | '));
+      ok('...which is named for its new commander and holds the new 100 cards', red.length === 1 && /^Hawkeye/.test(red[0].name) && deckIssues(red[0]).count === 100, red[0] && (red[0].name + ' ' + deckIssues(red[0]).count));
+      decks = fresh;
     }
     show();
     // every deck in a bot's hands, two games of five players each

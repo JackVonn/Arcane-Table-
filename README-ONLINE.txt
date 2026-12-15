@@ -63,7 +63,7 @@ DECKS
 - "+ Add the built-in decks" on the Decks tab adds five Commander decks, one
   for each colour, if you want them. Nothing is added unless you press it.
     Blue   Bruvac the Grandiloquent  (mill, with The Mindskinner)
-    Red    Imodane, the Pyrohammer   (burn)
+    Red    Hawkeye, Young Avenger    (burn: every point of damage gets bigger)
     Green  Fynn, the Fangbearer      (deathtouch and poison)
     Black  Shirei, Shizo's Caretaker (small creatures that come back, with
                                       both Massacre Girls)

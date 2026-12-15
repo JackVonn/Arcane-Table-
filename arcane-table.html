@@ -1226,404 +1226,410 @@ async function importInto(d, replace, text) {
 /* ====================== Built-in decks ====================== */
 const STARTERS = [
   // One deck for each colour, each built around its commander. Every card was checked against the full
-  // Commander-legal list for its name, its colour identity and for being the only copy.
+  // Commander-legal list for its name, its colour identity and for being the only copy (tests/decks.sh).
   { key: 'mono-u-bruvac', name: "Bruvac: Mind Over Library (mono-blue mill)", format: 'commander', list: `Commander
 1 Bruvac the Grandiloquent
 Deck
+1 Sol Ring
+1 Arcane Signet
+1 Mind Stone
+1 Thought Vessel
+1 Fellwar Stone
+1 Sapphire Medallion
+1 Commander's Sphere
+1 Lightning Greaves
+1 Swiftfoot Boots
 1 The Mindskinner
+1 Zellix, Sanity Flayer
 1 Hedron Crab
 1 Ruin Crab
-1 Zellix, Sanity Flayer
-1 Fleet Swallower
-1 Dreamborn Muse
-1 Persistent Petitioners
 1 Overwhelmed Apprentice
-1 Terisian Mindbreaker
+1 Dreamborn Muse
+1 Spellseeker
+1 Snapcaster Mage
+1 Mulldrifter
+1 Consecrated Sphinx
+1 Fleet Swallower
+1 Jace, Memory Adept
+1 Court of Cunning
 1 Sphinx's Tutelage
 1 Teferi's Tutelage
 1 Psychic Corrosion
 1 Memory Erosion
 1 Fraying Sanity
-1 Drowned Secrets
-1 Court of Cunning
 1 Jace's Erasure
+1 Mesmeric Orb
+1 Altar of the Brood
+1 Grindstone
+1 Millstone
+1 Keening Stone
+1 Sword of Body and Mind
 1 Maddening Cacophony
-1 Tasha's Hideous Laughter
 1 Fractured Sanity
 1 Traumatize
-1 Cut Your Losses
 1 Archive Trap
 1 Brain Freeze
 1 Increasing Confusion
-1 Sanity Grinding
-1 Mesmeric Orb
-1 Altar of the Brood
-1 Keening Stone
-1 Mindcrank
-1 Grindstone
-1 Sword of Body and Mind
-1 Jace, Memory Adept
-1 Jace, the Perfected Mind
+1 Mystic Remora
+1 Rhystic Study
+1 Propaganda
 1 Counterspell
-1 Swan Song
+1 Mana Drain
+1 Force of Will
 1 Arcane Denial
+1 Swan Song
 1 An Offer You Can't Refuse
-1 Didn't Say Please
-1 Thought Collapse
 1 Fierce Guardianship
-1 Pongify
-1 Rapid Hybridization
-1 Reality Shift
+1 Thought Collapse
+1 Didn't Say Please
 1 Cyclonic Rift
 1 Aetherize
-1 Propaganda
-1 Rhystic Study
-1 Mystic Remora
-1 Visions of Beyond
-1 Into the Story
-1 Fact or Fiction
+1 Reality Shift
+1 Pongify
 1 Brainstorm
 1 Ponder
 1 Preordain
-1 Sol Ring
-1 Arcane Signet
-1 Mind Stone
-1 Thought Vessel
-1 Sky Diamond
-1 Sapphire Medallion
-1 Wayfarer's Bauble
-1 Lightning Greaves
-1 Swiftfoot Boots
+1 Windfall
+1 Fact or Fiction
+1 Into the Story
+1 Visions of Beyond
+1 Mystical Tutor
+1 Merchant Scroll
 1 Reliquary Tower
-1 Mystic Sanctuary
 1 Myriad Landscape
-1 Shelldock Isle
-1 Halimar Depths
-1 Castle Vantress
 1 Otawara, Soaring City
+1 Mystic Sanctuary
+1 Castle Vantress
 1 War Room
 1 Lonely Sandbar
 1 Remote Isle
-25 Island` },
-  { key: 'mono-r-imodane', name: "Imodane: Burn the Messenger (mono-red burn)", format: 'commander', list: `Commander
-1 Imodane, the Pyrohammer
+26 Island` },
+  { key: 'mono-r-hawkeye', name: "Hawkeye: Never Miss (mono-red burn)", format: 'commander', oldKey: 'mono-r-imodane', was: ["Imodane: Burn the Messenger (mono-red burn)"], list: `Commander
+1 Hawkeye, Young Avenger
 Deck
-1 Stuffy Doll
-1 Brash Taunter
-1 Mogg Maniac
-1 Solphim, Mayhem Dominus
-1 Torbran, Thane of Red Fell
-1 Neheb, the Eternal
-1 Guttersnipe
-1 Firebrand Archer
-1 Thermo-Alchemist
-1 Electrostatic Field
-1 Young Pyromancer
-1 Storm-Kiln Artist
-1 Runaway Steam-Kin
-1 Dualcaster Mage
-1 Bonecrusher Giant
-1 Fiery Emancipation
-1 City on Fire
-1 Dictate of the Twin Gods
-1 Pyromancer's Goggles
+1 Sol Ring
+1 Arcane Signet
+1 Mind Stone
+1 Fellwar Stone
+1 Thought Vessel
+1 Ruby Medallion
+1 Commander's Sphere
+1 Mana Vault
+1 Chrome Mox
+1 Jeska's Will
+1 Lightning Greaves
+1 Swiftfoot Boots
+1 Bonesplitter
+1 Deflecting Swat
+1 Wheel of Fortune
+1 Big Score
+1 Thrill of Possibility
+1 Faithless Looting
+1 Light Up the Stage
+1 Unexpected Windfall
 1 Lightning Bolt
 1 Chain Lightning
 1 Burst Lightning
-1 Lightning Strike
+1 Fireblast
+1 Stoke the Flames
+1 Exquisite Firecraft
 1 Incinerate
 1 Flame Slash
 1 Roast
-1 Lightning Axe
-1 Magma Jet
-1 Stoke the Flames
-1 Exquisite Firecraft
-1 Fireblast
-1 Soul's Fire
-1 Fling
-1 Fireball
+1 Fiery Confluence
 1 Banefire
-1 Red Sun's Zenith
 1 Devil's Play
-1 Fork
-1 Reverberate
-1 Increasing Vengeance
-1 Blasphemous Act
+1 Abrade
 1 Chaos Warp
 1 Vandalblast
-1 Abrade
-1 Deflecting Swat
-1 Faithless Looting
-1 Thrill of Possibility
-1 Big Score
-1 Unexpected Windfall
-1 Light Up the Stage
-1 Jeska's Will
-1 Wheel of Misfortune
-1 Reforge the Soul
-1 Past in Flames
-1 Mizzix's Mastery
-1 Sol Ring
-1 Arcane Signet
-1 Ruby Medallion
-1 Mind Stone
-1 Fire Diamond
-1 Thought Vessel
-1 Wayfarer's Bauble
-1 Lightning Greaves
-1 Swiftfoot Boots
-1 Valakut, the Molten Pinnacle
+1 Anger of the Gods
+1 Blasphemous Act
+1 Thermo-Alchemist
+1 Firebrand Archer
+1 Guttersnipe
+1 Electrostatic Field
+1 Young Pyromancer
+1 Storm-Kiln Artist
+1 Professional Face-Breaker
+1 Pia and Kiran Nalaar
+1 Siege-Gang Commander
+1 Walking Ballista
+1 Stuffy Doll
+1 Brash Taunter
+1 Impact Tremors
+1 Purphoros, God of the Forge
+1 Goblin Bombardment
+1 Torbran, Thane of Red Fell
+1 Solphim, Mayhem Dominus
+1 Fiery Emancipation
+1 Glorybringer
+1 Goldspan Dragon
+1 Terror of the Peaks
+1 Etali, Primal Storm
+1 Hordeling Outburst
+1 Mogg Fanatic
+1 Krenko, Mob Boss
+1 Lightning Strike
+1 Kaervek's Torch
+1 Sword of Fire and Ice
+1 Searing Spear
 1 Castle Embereth
+1 Arena of Glory
 1 Sokenzan, Crucible of Defiance
-1 Ramunap Ruins
+1 Valakut, the Molten Pinnacle
+1 Spinerock Knoll
+1 Shivan Gorge
+1 Dwarven Mine
 1 Myriad Landscape
 1 War Room
-1 Forgotten Cave
-1 Spinerock Knoll
-27 Mountain` },
+24 Mountain` },
   { key: 'mono-g-fynn', name: "Fynn: Two Fangs (mono-green deathtouch poison)", format: 'commander', list: `Commander
 1 Fynn, the Fangbearer
 Deck
-1 Narnam Renegade
-1 Sedge Scorpion
-1 Deadly Recluse
-1 Moss Viper
-1 Ambush Viper
-1 Gnarlwood Dryad
-1 Fang of Shigeki
-1 Wren's Run Vanquisher
-1 Hornet Nest
-1 Hornet Queen
-1 Poison Dart Frog
-1 Nightshade Peddler
-1 Mirkwood Spider
+1 Sol Ring
+1 Arcane Signet
+1 Llanowar Elves
+1 Elvish Mystic
+1 Fyndhorn Elves
+1 Birds of Paradise
+1 Delighted Halfling
+1 Sakura-Tribe Elder
+1 Wood Elves
+1 Nature's Lore
+1 Rampant Growth
+1 Cultivate
+1 Kodama's Reach
+1 Nissa, Who Shakes the World
 1 Ohran Frostfang
 1 Saryth, the Viper's Fang
+1 Questing Beast
+1 Kura, the Boundless Sky
 1 Rhonas the Indomitable
-1 Toski, Bearer of Secrets
-1 Vorinclex, Monstrous Raider
-1 Bloated Contaminator
-1 Tyrranax Rex
-1 Evolution Sage
+1 Hornet Queen
+1 Hornet Nest
+1 Thornweald Archer
+1 Deadly Recluse
+1 Ambush Viper
+1 Nightshade Dryad
+1 Dragon Sniper
+1 Virulent Emissary
 1 Venerated Rotpriest
-1 Champion of Lambholt
+1 Bloated Contaminator
+1 Evolution Sage
+1 Vorinclex, Monstrous Raider
+1 Tyrranax Rex
+1 Avenger of Zendikar
+1 Craterhoof Behemoth
 1 Eternal Witness
 1 Reclamation Sage
 1 Beast Whisperer
-1 Llanowar Elves
-1 Elvish Mystic
-1 Sakura-Tribe Elder
-1 Wood Elves
-1 Bow of Nylea
+1 Toski, Bearer of Secrets
+1 Tireless Tracker
 1 Basilisk Collar
-1 Whispersilk Cloak
-1 Trailblazer's Boots
-1 Nemesis Mask
 1 Contagion Clasp
 1 Sword of Truth and Justice
+1 Whispersilk Cloak
+1 Lightning Greaves
+1 Swiftfoot Boots
+1 Garruk's Uprising
+1 Rancor
+1 Sylvan Library
+1 Guardian Project
+1 Survival of the Fittest
 1 Triumph of the Hordes
 1 Overwhelming Stampede
-1 Nylea, God of the Hunt
-1 Infectious Bite
-1 Ram Through
-1 Rabid Bite
 1 Beast Within
-1 Kenrith's Transformation
-1 Nature's Claim
 1 Heroic Intervention
 1 Snakeskin Veil
 1 Tamiyo's Safekeeping
-1 Unnatural Restoration
-1 Expand the Sphere
-1 Harmonize
+1 Veil of Summer
+1 Ram Through
+1 Infectious Bite
 1 Return of the Wildspeaker
-1 Guardian Project
-1 Sylvan Library
-1 Cultivate
-1 Kodama's Reach
-1 Rampant Growth
-1 Nature's Lore
-1 Three Visits
-1 Sol Ring
-1 Arcane Signet
-1 Emerald Medallion
-1 Lightning Greaves
-1 Swiftfoot Boots
-1 Rogue's Passage
+1 Nature's Claim
+1 Harmonize
+1 Worldly Tutor
+1 Green Sun's Zenith
+1 Natural Order
+1 Scute Swarm
 1 Karn's Bastion
-1 Inkmoth Nexus
-1 Pendelhaven
-1 Boseiju, Who Endures
-1 Castle Garenbrig
+1 Rogue's Passage
 1 Myriad Landscape
-1 War Room
+1 Inkmoth Nexus
+1 Boseiju, Who Endures
+1 Gaea's Cradle
+1 Castle Garenbrig
 1 Tranquil Thicket
-1 Slippery Karst
-24 Forest` },
+25 Forest` },
   { key: 'mono-b-shirei', name: "Shirei: The Small Hours (mono-black recursion)", format: 'commander', list: `Commander
 1 Shirei, Shizo's Caretaker
 Deck
-1 Massacre Girl
-1 Massacre Girl, Known Killer
-1 Viscera Seer
-1 Carrion Feeder
-1 Yawgmoth, Thran Physician
-1 Priest of Forgotten Gods
-1 Blood Artist
-1 Zulaport Cutthroat
-1 Pitiless Plunderer
-1 Morbid Opportunist
-1 Syr Konrad, the Grim
-1 Crypt Rats
-1 Bone Shredder
-1 Big Game Hunter
-1 Plagued Rusalka
-1 Typhoid Rats
-1 Reassembling Skeleton
-1 Stitcher's Supplier
-1 Burglar Rat
-1 Elderfang Disciple
-1 Virus Beetle
-1 Dusk Legion Zealot
-1 Apprentice Necromancer
-1 Hell's Caretaker
-1 Blood Pet
-1 Basal Thrull
-1 Soldevi Adnate
-1 Triskelion
-1 Perilous Myr
-1 Pilgrim's Eye
-1 Massacre Wurm
-1 Crypt Ghast
+1 Sol Ring
+1 Arcane Signet
+1 Mind Stone
+1 Fellwar Stone
+1 Jet Medallion
+1 Commander's Sphere
 1 Skullclamp
 1 Ashnod's Altar
 1 Phyrexian Altar
-1 Champion's Helm
 1 Lightning Greaves
 1 Swiftfoot Boots
-1 Attrition
+1 Dark Ritual
+1 Viscera Seer
+1 Carrion Feeder
+1 Stitcher's Supplier
+1 Blood Artist
+1 Zulaport Cutthroat
+1 Reassembling Skeleton
+1 Priest of Forgotten Gods
+1 Burglar Rat
+1 Typhoid Rats
+1 Apprentice Necromancer
+1 Bone Shredder
+1 Plagued Rusalka
+1 Perilous Myr
+1 Dusk Legion Zealot
+1 Elderfang Disciple
+1 Ophiomancer
+1 Morbid Opportunist
+1 Pitiless Plunderer
+1 Syr Konrad, the Grim
+1 Yawgmoth, Thran Physician
+1 Massacre Girl
+1 Massacre Girl, Known Killer
+1 Massacre Wurm
+1 Gray Merchant of Asphodel
+1 Sheoldred, the Apocalypse
+1 Crypt Rats
+1 Archon of Cruelty
 1 Grave Pact
 1 Dictate of Erebos
-1 Pestilence
-1 Dark Prophecy
-1 Phyrexian Arena
 1 Bastion of Remembrance
-1 Phyrexian Reclamation
-1 The Meathook Massacre
-1 Black Sun's Zenith
-1 Toxic Deluge
-1 Feed the Swarm
-1 Go for the Throat
-1 Infernal Grasp
-1 Undying Evil
-1 Reanimate
+1 Phyrexian Arena
+1 Read the Bones
+1 Bitterblossom
 1 Animate Dead
+1 The Meathook Massacre
+1 Demonic Tutor
+1 Vampiric Tutor
+1 Reanimate
 1 Victimize
 1 Village Rites
 1 Deadly Dispute
-1 Sol Ring
-1 Arcane Signet
-1 Jet Medallion
-1 Mind Stone
-1 Charcoal Diamond
-1 Wayfarer's Bauble
-1 Cabal Coffers
-1 Urborg, Tomb of Yawgmoth
-1 Phyrexian Tower
-1 High Market
+1 Infernal Grasp
+1 Go for the Throat
+1 Toxic Deluge
+1 Damnation
+1 Phyrexian Reclamation
+1 Feed the Swarm
+1 Black Sun's Zenith
+1 Dread Return
+1 Night's Whisper
+1 Sign in Blood
+1 Diabolic Intent
+1 Pestilence
+1 Ravenous Chupacabra
 1 Bojuka Bog
-1 Castle Locthwain
-1 Takenuma, Abandoned Mire
-1 Shizo, Death's Storehouse
 1 Myriad Landscape
+1 Urborg, Tomb of Yawgmoth
 1 War Room
-1 Barren Moor
-24 Swamp` },
+1 Phyrexian Tower
+1 Cabal Coffers
+1 Takenuma, Abandoned Mire
+1 High Market
+1 Shizo, Death's Storehouse
+1 Castle Locthwain
+1 Mortuary Mire
+22 Swamp` },
   { key: 'mono-w-myrel', name: "Myrel: Hold the Line (mono-white Soldiers)", format: 'commander', list: `Commander
 1 Myrel, Shield of Argive
 Deck
+1 Sol Ring
+1 Arcane Signet
+1 Mind Stone
+1 Fellwar Stone
+1 Commander's Sphere
+1 Pearl Medallion
+1 Skullclamp
+1 Lightning Greaves
+1 Swiftfoot Boots
 1 Esper Sentinel
 1 Thraben Inspector
 1 Recruitment Officer
 1 Thalia, Guardian of Thraben
 1 Thalia's Lieutenant
-1 Precinct Captain
-1 Ballyrush Banneret
-1 Veteran Swordsmith
-1 Valiant Veteran
 1 Resolute Reinforcements
-1 Siege Veteran
+1 Valiant Veteran
+1 Haliya, Guided by Light
+1 Precinct Captain
 1 Mentor of the Meek
-1 Recruiter of the Guard
-1 Field Marshal
-1 Thalia, Heretic Cathar
-1 Brimaz, King of Oreskos
-1 Odric, Lunarch Marshal
-1 Odric, Master Tactician
 1 Ranger-Captain of Eos
-1 Preeminent Captain
-1 Benalish Commander
+1 Recruiter of the Guard
+1 Thalia, Heretic Cathar
+1 Bastion Protector
+1 Siege Veteran
+1 Field Marshal
+1 Benalish Marshal
+1 Baird, Steward of Argive
+1 Odric, Lunarch Marshal
+1 Archangel of Thune
 1 Daru Warchief
 1 Captain of the Watch
-1 Darien, King of Kjeldor
+1 Leonin Warleader
 1 Adeline, Resplendent Cathar
-1 Knight of the White Orchid
+1 Hero of Bladehold
 1 Mondrak, Glory Dominus
-1 Moonshaker Cavalry
 1 Metallic Mimic
+1 Elesh Norn, Grand Cenobite
+1 Sun Titan
 1 Elspeth, Knight-Errant
 1 Elspeth, Sun's Champion
 1 Mobilization
-1 Tocasia's Welcome
-1 Intangible Virtue
-1 Cathars' Crusade
-1 Anointed Procession
-1 Smothering Tithe
 1 Land Tax
-1 Reconnaissance
-1 Coat of Arms
-1 Vanquisher's Banner
+1 Smothering Tithe
+1 Anointed Procession
+1 Cathars' Crusade
+1 Intangible Virtue
+1 Tocasia's Welcome
+1 Ghostly Prison
 1 Herald's Horn
-1 Eldrazi Monument
-1 Idol of Oblivion
-1 Skullclamp
-1 Sword of the Animist
-1 Martial Coup
-1 Finale of Glory
-1 Austere Command
+1 Vanquisher's Banner
+1 Coat of Arms
+1 Door of Destinies
 1 Swords to Plowshares
 1 Path to Exile
 1 Generous Gift
+1 Teferi's Protection
 1 Flawless Maneuver
 1 Unbreakable Formation
-1 Teferi's Protection
 1 Akroma's Will
-1 Sol Ring
-1 Arcane Signet
-1 Pearl Medallion
-1 Mind Stone
-1 Marble Diamond
-1 Wayfarer's Bauble
-1 Lightning Greaves
-1 Swiftfoot Boots
-1 Emeria, the Sky Ruin
-1 Windbrisk Heights
-1 Kjeldoran Outpost
-1 Eiganjo, Seat of the Empire
-1 Castle Ardenvale
-1 Minas Tirith
-1 Unclaimed Territory
+1 Enlightened Tutor
+1 Austere Command
+1 Martial Coup
+1 Finale of Glory
+1 Raise the Alarm
+1 Restoration Angel
+1 Rogue's Passage
 1 Myriad Landscape
 1 War Room
-1 Rogue's Passage
+1 Unclaimed Territory
+1 Eiganjo, Seat of the Empire
+1 Minas Tirith
+1 Windbrisk Heights
+1 Castle Ardenvale
+1 Emeria, the Sky Ruin
 1 Secluded Steppe
 24 Plains` },
 ];
 const startersPending = () => STARTERS.some(s => { const d = decks.find(x => x.starter === s.key); return !d || (s.v && (d.starterV || 1) < s.v); });
+// The copy of a built-in deck in the list: under its key or, when it is about to be replaced (adopt), under the key an earlier
+// version gave it, in which case the deck takes the new key
+const starterDeck = (s, adopt) => { let d = decks.find(x => x.starter === s.key); if (!d && adopt && s.oldKey) { d = decks.find(x => x.starter === s.oldKey); if (d) d.starter = s.key; } return d; };
 async function installStarters(force) {
   const done = [];
   for (const s of STARTERS) {
-    let d = decks.find(x => x.starter === s.key);
+    let d = starterDeck(s, force);
     if (d && !force) {
       if (s.v && (d.starterV || 1) < s.v) {                 // an older copy: new name and commanders, same cards
         if ((s.was || []).includes(d.name)) d.name = s.name;
@@ -3269,7 +3275,7 @@ function dmgToMill(p, target, n, srcName) {
 // Combat damage from creature x (controlled by p) to a player: life or poison, lifelink, commander damage
 // "If a source you control would deal damage to a permanent or player, it deals double that damage instead." (Fiery
 // Emancipation, Torbran, Gratuitous Violence, Dictate of the Twin Gods): who deals it, to whom, and what becomes of it.
-const DMG_MOD = /^if (.+?) would deal (noncombat |combat )?damage(?: to (.+?))?, (?:it|that source) deals (?:(double|triple|twice|half) that(?: much)? damage(?:, rounded (?:down|up),)?|that much damage (plus|minus) (\d+))(?: to (?:(?:that|the|this) [a-z ]+|you|~|(?:equipped|enchanted) creature))? instead$/i;
+const DMG_MOD = /^if (.+?) would deal (noncombat |combat )?damage(?: to (.+?))?, (?:instead )?(?:it|that source) deals (?:(double|triple|twice|half) that(?: much)? damage(?:, rounded (?:down|up),)?|that much damage (plus|minus) (\d+|X, where X is (?:~|this creature)['’]s power))(?: to (?:(?:that|the|this) [a-z ]+|you|~|(?:equipped|enchanted) creature))?(?: instead)?$/i;
 function dmgSrcTest(ph0) {                                   // → (source, its controller, the permanent that says so, that one's controller) => fits; null = not understood
   let w = String(ph0).trim();
   if (/^(~|this creature|this permanent)$/i.test(w)) return (sx, sp, y) => !!sx && sx.uid === y.uid;
@@ -3321,7 +3327,7 @@ function dmgChange(n, sx, sp, tgt, combat) {
     if (m[2] && (/^non/i.test(m[2]) ? combat : !combat)) return;
     const a = dmgSrcTest(m[1]), b = dmgTgtTest(m[3]);
     if (!a || !b || !a(sx, sp, y, i) || !b(tgt, i, y)) return;
-    if (m[4]) { const w = m[4].toLowerCase(); if (w === 'half') half++; else mul *= w === 'triple' ? 3 : 2; } else add += (m[5].toLowerCase() === 'plus' ? 1 : -1) * +m[6];
+    if (m[4]) { const w = m[4].toLowerCase(); if (w === 'half') half++; else mul *= w === 'triple' ? 3 : 2; } else add += (m[5].toLowerCase() === 'plus' ? 1 : -1) * (/^\d+$/.test(m[6]) ? +m[6] : Math.max(0, pt(y, i)[0]));      // "plus X, where X is ~'s power" (Hawkeye, Young Avenger)
     said.push(y.card.name);
   });
   if (!said.length) return n;
