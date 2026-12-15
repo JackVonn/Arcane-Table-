@@ -66,7 +66,7 @@ window.addEventListener('load', () => setTimeout(() => {
       let lines; try { lines = linesOf({ card, chosen: /the chosen type/i.test(card.text || '') ? 'Elf' : undefined }); } catch (e) { add('!!', '(reading the card)', e.message); return rows; }
       let st = null, abs = [], mana = [], grants = { team: [], host: [], self: [], status: new Map() };
       try { st = spell ? spellText(card) : null; abs = abilitiesOf(card); mana = manaAbilities(card); grants = cardGrants(card); } catch (e) { add('!!', '(reading the card)', e.message); return rows; }
-      const name = card.name.split(' // ')[0];
+      const name = card.name.split(' // ')[0]; let g2 = null;
       for (const l of lines) {
         if (!/[.:]/.test(l) && l.length <= 90 && !/^•/.test(l)) {                       // a keyword line
           if (/^choose (one|two|three|one or both|one or more|any number|up to \w+)\b/i.test(l)) { add('S ', l); continue; }
@@ -104,7 +104,10 @@ window.addEventListener('load', () => setTimeout(() => {
           continue;
         }
         if (abs.some(a => /^(Equip|Crew|Cycling|Eternalize|Embalm)/.test(a.label) && new RegExp('^' + a.kind, 'i').test(l))) { add('A ', l); continue; }
-        { const gs = grants.status && grants.status.get(l); if (gs === 'ok') { add('G ', l); continue; } if (gs === 'part') { add('Gp', l); continue; } }
+        { let gs = grants.status && grants.status.get(l);
+          // "Creatures you control of the chosen type get +1/+1" reads as "Elf creatures you control get +1/+1" once a type is chosen: the game judges that line (unreadLines does the same)
+          if (gs == null && /the chosen type/i.test(card.text || '')) { try { g2 = g2 || cardGrants({ ...card, id: card.id + '~audit', text: lines.join('\n') }); gs = g2.status.get(l); } catch (e) { gs = null; } }
+          if (gs === 'ok') { add('G ', l); continue; } if (gs === 'part') { add('Gp', l); continue; } }
         if (staticRead(l, card)) {
           add('S~', l);
           if (Q === 'statics') {      // which pattern in the code is taken as reading this line
