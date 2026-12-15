@@ -7795,7 +7795,14 @@ function renderInvite() {
   $('#ivLocal').onclick = () => { location.href = local; };
   $('#ivWeb').onclick = () => { try { sessionStorage.setItem('at-web-' + room, '1'); } catch { } INVITE = null; netJoin(room); };
 }
-function openRoomLink(room) { if (inviteVisitor(room)) { INVITE = room; showTab('play'); render(); } else netJoin(room, viaFromHash()); }
+async function openRoomLink(room) {
+  if (inviteVisitor(room)) { INVITE = room; showTab('play'); render(); return; }
+  const b = viaFromHash();
+  if (b && !(await confirmBox(`Join room ${room} on ${b}?\n\nThis connects your game to that computer. Only join rooms from people you know.`))) {
+    history.replaceState(null, '', location.pathname); return render();
+  }
+  netJoin(room, b);
+}
 
 let botDeckChoice = '';   // the host's pick in the lobby ('' = a random deck for each bot)
 let serverInfo = null;
@@ -14540,7 +14547,7 @@ async function renderLobby() {
     ${!links.length && !getLink ? `<div class="dim">Only the host's computer can reach this room right now. The host can press "Open to online players" on their screen.</div>` : ''}
     ${!rb && !info.public && info.isHost && !(Array.isArray(info.lan) && info.lan.length) ? '<small class="dim">Friends on your own Wi-Fi can also join without the internet link: run <b>Allow friends on my Wi-Fi.bat</b> once, then restart the game.</small>' : ''}
     <h3 style="margin-bottom:0">Players (${seats.length}/${MAX_SEATS})</h3>
-    <div style="display:flex;flex-direction:column;gap:4px">${seats.map((x, i) => `<div class="ditem"><span>${i + 1}. ${x.av ? avHTML(x.av, 26) + ' ' : ''}${presenceDot(x.cid)}${esc(x.name)}${buildOff(x, seats, lob) ? ' <span class="tag" style="background:var(--red);color:#fff" title="This player\'s Arcane Table is a different version from the host\'s. Things can go wrong in the game: everyone should have the newest version.">different version</span>' : ''}${x.cid === lob.host ? ' <span class="tag">HOST</span>' : ''}${x.cid === NET.cid ? ' (you)' : ''}</span><small>${esc(x.deckName)} · ${x.count} cards</small></div>`).join('') || '<span class="dim">Nobody yet.</span>'}</div>
+    <div style="display:flex;flex-direction:column;gap:4px">${seats.map((x, i) => `<div class="ditem"><span>${i + 1}. ${x.av ? avHTML(x.av, 26) + ' ' : ''}${presenceDot(x.cid)}${esc(x.name)}${buildOff(x, seats, lob) ? ' <span class="tag" style="background:var(--red);color:#fff" title="This player\'s Arcane Table is a different version from the host\'s. Things can go wrong in the game: everyone should have the newest version.">different version</span>' : ''}${x.cid === lob.host ? ' <span class="tag">HOST</span>' : ''}${x.cid === NET.cid ? ' (you)' : ''}</span><small>${esc(x.deckName)} · ${Math.max(0, Math.floor(+x.count) || 0)} cards</small></div>`).join('') || '<span class="dim">Nobody yet.</span>'}</div>
     ${mine < 0 ? (seats.length < MAX_SEATS
       ? (p ? `<div class="row"><span>Joining as ${avHTML(p.av, 20)} <b>${esc(p.name)}</b></span><label>Your deck <select id="jDeck">${opts}</select></label><button class="primary" id="jJoin">Join</button></div>`
            : `<div class="row"><button class="primary" id="jProfile">Make your profile to join</button><span class="dim">just a name and a picture</span></div>`) +

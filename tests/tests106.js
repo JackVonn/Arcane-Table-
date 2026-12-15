@@ -28,6 +28,13 @@ window.addEventListener('load', () => setTimeout(async () => {
     const put = async data => { const r = await (await fetch(`${HOST}/room/${code}?base=${v}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })).json(); v = r.v; };
     await put({ lobby: { host: 'host-cid', life: 40, seats: [{ cid: 'host-cid', name: 'Jack', av: '', deckName: 'His deck', count: 100, entries: [], build: 'someotherver' }] }, game: null });
 
+    // a link that points my game at another computer asks first, and No means no
+    let askedTxt = ''; confirmBox = async t => { askedTxt = t; return false; };
+    location.hash = roomHash(code, HOST); await wait(600);
+    ok('a link to a room on another computer asks first, naming that computer', askedTxt.includes(HOST) && askedTxt.includes(code), askedTxt);
+    ok('…and No joins nothing', !NET && !location.hash, NET ? NET.base : location.hash);
+    confirmBox = async () => true;
+
     // the invite opens in my game: #room=CODE&via=<the host's address>
     location.hash = roomHash(code, HOST);
     ok('the invite opens the room on the host\'s computer', await until(() => NET && NET.room === code && NET.base === HOST && !!$('#jJoin')), $('#setup').textContent.slice(0, 120));
@@ -43,6 +50,9 @@ window.addEventListener('load', () => setTimeout(async () => {
     renderLobby(); await wait(300);
     ok('a player on a different version of the game is pointed out', /different version/.test($('#setup').textContent));
     const same = JSON.parse(JSON.stringify(there.data)); same.lobby.seats[0].build = serverInfo.build; await put(same);
+    const odd = JSON.parse(JSON.stringify(same)); odd.lobby.seats[0].count = '<b id="injected">9</b>'; await put(odd);
+    await until(() => typeof NET.data.lobby.seats[0].count === 'string'); renderLobby(); await wait(300);
+    ok('what a room says about a deck\'s size is shown as a number only', !document.getElementById('injected') && /His deck · 0 cards/.test($('#setup').textContent), $('#setup').textContent.match(/His deck[^·]*·[^c]*cards/));
     ok('…and not when the versions match', await until(() => NET.data.lobby.seats[0].build === serverInfo.build) && (renderLobby(), await wait(300), !/different version/.test($('#setup').textContent)));
 
     // pasting the whole invite link in "Got a room code or invite link?"
