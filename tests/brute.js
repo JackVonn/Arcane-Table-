@@ -14,7 +14,7 @@ window.addEventListener('load', () => setTimeout(async () => {
   try {
     // every question the game can ask is answered at once
     pickOption = async () => 0; confirmBox = async () => true; askText = async (t, d) => d; pickMany = async (t, labels, checked) => (checked && checked.some(Boolean) ? labels.map((l, i) => i).filter(i => checked[i]) : labels.length ? [0] : []);
-    pickPlayer = async (t, choices, def) => (def != null ? def : choices[0]); playersEffect = async () => null; askAssign = async () => { };
+    pickPlayer = async (t, choices, def) => (def != null ? def : choices[0]); pickCards = async (t, items, o) => items.slice(0, (o && o.need) || 1).map(i => i.uid); playersEffect = async () => null; askAssign = async () => { };
     toast = m => { lastToast = String(m); };
     const realRender = render; render = () => { };
     let seq = 0;
