@@ -281,6 +281,12 @@ label{color:var(--dim)}
 .lstack>.ci+.ci{margin-left:calc(var(--cw)*-.78)}
 .lstack>.ci.tapped+.ci.tapped{margin-left:calc(var(--cw)*-.72)}
 .lstack .lcount{position:absolute;right:2px;top:2px;background:#000d;color:#fff;border:1px solid #fff5;border-radius:9px;font-size:11px;font-weight:700;padding:0 5px;pointer-events:none;z-index:3}
+.attg{display:flex;flex-direction:column;align-items:center;flex:none;position:relative}
+.attg>*+*{margin-top:calc(var(--cw)*-1.18) !important}
+.attg>.ci.under,.attg>.attg{filter:brightness(.92)}
+.attg>.ci.under:hover{filter:none}
+.ci.under .atkb.atto,.ci.under .ptb{display:none}
+.ci.under.tapped{transform:rotate(12deg)}
 /* Library, graveyard, exile and command zone sit in your lower-left corner beside the hand (the hand goes over them);
    an opponent's are in the matching corner of their side: the upper right. */
 #boards.split .splitBot .piles{position:absolute;left:6px;bottom:6px;z-index:2;--cw:var(--cwQ);padding:0;gap:4px;display:flex}
@@ -2426,6 +2432,27 @@ function buildGame(seats, life, hideHands) {
 }
 
 /* ---------- Table render ---------- */
+// What is attached to each permanent on the battlefield (Auras, Equipment, Fortifications), from every player's side:
+// uid of the permanent -> [[attached permanent, its controller]]. An Aura someone else controls still sits with the card it enchants.
+function attachMap() {
+  const m = new Map();
+  G.players.forEach((pl, q) => pl.z.battlefield.forEach(y => {
+    if (y.att == null || y.att === y.uid) return;
+    const h = findInst(y.att); if (!h || h.zone !== 'battlefield') return;
+    if (!m.has(y.att)) m.set(y.att, []); m.get(y.att).push([y, q]);
+  }));
+  m.tucked = new Set([...m.values()].flat().map(([y]) => y.uid));
+  return m;
+}
+// One permanent with whatever is attached to it tucked behind it; a card attached to something is drawn there, not on its own
+function bfCardHTML(x, i, am, depth = 0) {
+  const under = depth < 4 ? am.get(x.uid) : null;
+  if (!under || !under.length) return ciHTML(x, false, i);
+  return `<div class="attg" title="${esc(under.map(([y]) => y.card.name).join(', '))} attached to ${esc(x.card.name)}">` +
+    under.map(([y, q]) => bfCardHTML(y, q, am, depth + 1).replace(/^<div class="ci /, '<div class="ci under ')).join('') + ciHTML(x, false, i) + '</div>';
+}
+// how much room a row of permanents takes, counting the tucked cards that peek out
+const attRoom = (cards, am) => cards.reduce((t, x) => t + (am.get(x.uid) || []).length * .2, 0);
 function ciHTML(x, hidden = false, bp = -1) {
   const c = x.card, back = x.faceDown || hidden;
   let cls = '', badges = '';
@@ -2438,7 +2465,7 @@ function ciHTML(x, hidden = false, bp = -1) {
     if (x.atkP != null) cls += ' atking' + (x.atkPend ? ' atkpend' : '');
     if (x.blk != null) cls += ' blking';
     if (x.blk != null) { const as = blocksOf(x).map(u => findInst(u)).filter(Boolean).map(a => a.x.card.name); if (as.length) badges += `<div class="atkb blk" title="Blocking ${esc(as.join(', '))}">🛡 ${esc(as[0])}${as.length > 1 ? ' +' + (as.length - 1) : ''}</div>`; }
-    if (x.att != null) { const h = findInst(x.att); if (h) badges += `<div class="atkb att" title="Attached to ${esc(h.x.card.name)}">↪ ${esc(h.x.card.name)}</div>`; }
+    if (x.att != null) { const h = findInst(x.att); if (h) badges += `<div class="atkb att atto" title="Attached to ${esc(h.x.card.name)}">↪ ${esc(h.x.card.name)}</div>`; }
     if (x.attP != null && G.players[x.attP]) badges += `<div class="atkb att" title="Enchants ${esc(G.players[x.attP].name)}">↪ ${esc(G.players[x.attP].name)}</div>`;
     if (x.uid === selBlk) cls += ' sel';
     if (x.faceDown) badges += `<div class="atkb att" title="A face-down 2/2 creature${x.fdK === 'disguise' || x.fdK === 'cloak' ? ' with ward {2}' : ''}. Its controller can right-click it to see what it is or to turn it face up.">▼ face down</div>`;
@@ -2492,12 +2519,14 @@ function render() {
   if (G.rules) checkState();
   if (G.over) profRecord();                  // a finished game goes on the signed-in profile's record
   $('#setup').style.display = 'none'; $('#table').style.display = 'flex';
+  const AM = attachMap();
   const boardHTML = (pl, i) => {
-    const bf = pl.z.battlefield;
+    const bf = pl.z.battlefield.filter(x => !AM.tucked.has(x.uid));
     // lands, and mana rocks (artifacts that are not creatures and make mana), go in the back row, piled up by name
     const isBack = x => { if (x.faceDown) return false; const t = x.card.type.split(' // ')[0]; return (/\bLand\b/.test(t) && !/Creature/.test(x.card.type)) || (/\bArtifact\b/.test(t) && !isCreature(x) && x.att == null && manaAbilities(x.card).length > 0); };
     const lands = bf.filter(isBack);
-    const piled = (() => { const gs = new Map(); for (const x of lands) { const k = x.card.name + (x.tapped ? '|t' : '|u'); if (!gs.has(k)) gs.set(k, []); gs.get(k).push(x); } return [...gs.values()].map(g => g.length > 1 ? `<div class="lstack" title="${g.length} × ${esc(g[0].card.name)}${g[0].tapped ? ' (tapped)' : ''}">${g.map(x => ciHTML(x, false, i)).join('')}<span class="lcount">×${g.length}</span></div>` : ciHTML(g[0], false, i)).join(''); })();
+    const alone = x => !AM.has(x.uid);                        // a land with an Aura on it is not piled with the others
+    const piled = (() => { const gs = new Map(); for (const x of lands) { const k = alone(x) ? x.card.name + (x.tapped ? '|t' : '|u') : 'u' + x.uid; if (!gs.has(k)) gs.set(k, []); gs.get(k).push(x); } return [...gs.values()].map(g => g.length > 1 ? `<div class="lstack" title="${g.length} × ${esc(g[0].card.name)}${g[0].tapped ? ' (tapped)' : ''}">${g.map(x => ciHTML(x, false, i)).join('')}<span class="lcount">×${g.length}</span></div>` : bfCardHTML(g[0], i, AM)).join(''); })();
     const other = bf.filter(x => !lands.includes(x));
     return `<div class="pboard ${i === G.active ? 'active' : ''}" data-p="${i}">
       <div class="phead">${avOf(pl) ? avHTML(avOf(pl), 24) + ' ' : ''}${presenceDot(pl.cid)}<b>${esc(pl.name)}</b>${i === G.active ? '<span class="tag">TURN</span>' : ''}${pl.bot ? '<span class="tag" style="background:var(--accent)">BOT</span>' : ''}${pl.lost ? '<span class="tag" style="background:var(--red);color:#fff">OUT</span>' : ''}
@@ -2512,7 +2541,7 @@ function render() {
         ${cmdDmgHTML(pl)}
       </div>
       <div class="pbody">
-        <div class="bf drop" data-zone="battlefield"><div class="bfrow">${other.map(x => ciHTML(x, false, i)).join('')}</div><div class="bfrow land">${piled}</div></div>
+        <div class="bf drop" data-zone="battlefield"><div class="bfrow">${other.map(x => bfCardHTML(x, i, AM)).join('')}</div><div class="bfrow land">${piled}</div></div>
         <div class="piles">${pileHTML(pl, 'library')}${pileHTML(pl, 'graveyard')}${pileHTML(pl, 'exile')}${pileHTML(pl, 'command')}</div>
       </div></div>`;
   };
@@ -2640,14 +2669,15 @@ function stageHTML(focus) {
   const hw = d => a.h1 + (a.h2 - a.h1) * (d - a.d1) / (a.d2 - a.d1);          // half-width of the outline at distance d
   const dOut = Math.min(a.d2, a.ld - a.lr - 26), D = dOut - a.d1, dIn = a.d1 + .1 * D, dMid = a.d1 + .6 * D;
   const sw = a.lr * .95, sh = a.lr * 1.3, sx = a.lr * 2.1, sy = a.ld + a.lr * .17;
+  const AM = attachMap();
   const box = (cards, i, x, W, y0, H) =>
-    `<div class="wband drop" data-zone="battlefield" style="left:${UU(x)};top:${UU(y0)};width:${UU(W)};height:${UU(H)};--cw:${UU(fitCw(cards.length || 1, W, H))}">${cards.map(c => ciHTML(c, false, i)).join('')}</div>`;
+    `<div class="wband drop" data-zone="battlefield" style="left:${UU(x)};top:${UU(y0)};width:${UU(W)};height:${UU(H)};--cw:${UU(fitCw((cards.length || 1) + attRoom(cards, AM), W, H))}">${cards.map(c => bfCardHTML(c, i, AM)).join('')}</div>`;
   const band = (cards, i, y0, y1) => { const W = 2 * hw(y0) * .96; return box(cards, i, -W / 2, W, y0, y1 - y0); };
   // Wide tables (3 and 4 players) have room either side of the life circle: lands go there, everything else gets the middle
   const pockX = sx + sw / 2 + 10, pockW = hw(dOut) * .97 - pockX, pockH = a.d2 - dOut, pockets = pockW >= 120 && pockH >= 60;
   const wedges = G.players.map((pl, i) => {
     const rot = ((i - base + N) % N) * 360 / N;                             // you sit at the bottom; turn order goes clockwise
-    const bf = pl.z.battlefield, gy = pl.z.graveyard;
+    const bf = pl.z.battlefield.filter(x => !AM.tucked.has(x.uid)), gy = pl.z.graveyard;
     const lands = bf.filter(x => !x.faceDown && /\bLand\b/.test(x.card.type.split(' // ')[0]) && !/Creature/.test(x.card.type));
     const other = bf.filter(x => !lands.includes(x));
     const slot = (zone, side, inner, n, tip) =>
@@ -2790,15 +2820,15 @@ function bfDraw() {
 }
 // The cards and counters of every player, placed in their seat
 function bfSeatsHTML(focus) {
-  const g = BFV.geo, N = g.n, base = G.viewHand || 0, { DEPTH, M } = BFV;
+  const g = BFV.geo, N = g.n, base = G.viewHand || 0, { DEPTH, M } = BFV, AM = attachMap();
   BFV.order = [];
   return G.players.map((pl, i) => {
     const k = (i - base + N) % N, s = g.seats[k], o = s.L(0, 0), sl = bfSlots(s);     // you sit at the bottom; turn order goes clockwise
     BFV.order[k] = i;
-    const bf = pl.z.battlefield, gy = pl.z.graveyard, ex = pl.z.exile;
+    const bf = pl.z.battlefield.filter(x => !AM.tucked.has(x.uid)), gy = pl.z.graveyard, ex = pl.z.exile;
     const lands = bf.filter(x => !x.faceDown && /\bLand\b/.test(x.card.type.split(' // ')[0]) && !/Creature/.test(x.card.type));
     const other = bf.filter(x => !lands.includes(x)), front = other.filter(x => x.faceDown || isCreature(x)), back = other.filter(x => !front.includes(x));
-    const box = (cards, x, W, yTop, H, maxCw) => `<div class="wband drop" data-zone="battlefield" style="left:${x.toFixed(1)}px;top:${yTop}px;width:${W.toFixed(1)}px;height:${H}px;--cw:${Math.min(maxCw, fitCw((cards.length || 1) + .4 * cards.filter(c => c.tapped).length, W, H)).toFixed(1)}px">${cards.map(c => ciHTML(c, false, i)).join('')}</div>`;      // tapped cards lie sideways and need more room
+    const box = (cards, x, W, yTop, H, maxCw) => `<div class="wband drop" data-zone="battlefield" style="left:${x.toFixed(1)}px;top:${yTop}px;width:${W.toFixed(1)}px;height:${H}px;--cw:${Math.min(maxCw, fitCw((cards.length || 1) + .4 * cards.filter(c => c.tapped).length + attRoom(cards, AM), W, H)).toFixed(1)}px">${cards.map(c => bfCardHTML(c, i, AM)).join('')}</div>`;      // tapped cards lie sideways and need more room
     const band = (cards, dNear, dFar, maxCw) => { const W = 2 * s.halfAt(dFar) * M * .96; return box(cards, -W / 2, W, -dFar, dFar - dNear, maxCw); };
     const slot = (zone, inner, n, tip, act) => `<div class="wslot drop ${zone === 'command' ? 'bfcmd' : ''}" data-zone="${zone}" ${act ? 'data-act="view"' : ''} title="${tip}" style="left:${(sl[zone] - 55).toFixed(1)}px;top:-185px;width:110px;height:150px;--cw:100px">${inner}${n != null ? `<span class="wcount">${n}</span>` : ''}</div>`;
     const landW = Math.max(120, sl.hw - 290 - 100), half = Math.ceil(lands.length / 2), r0 = s.halfAt(DEPTH) / s.halfAt(0);
