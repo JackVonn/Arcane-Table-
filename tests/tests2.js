@@ -34,7 +34,8 @@ window.addEventListener('load', () => setTimeout(async () => {
     ok('parse: cultivate', P('Search your library for up to two basic land cards, reveal those cards, put one onto the battlefield tapped and the other into your hand, then shuffle.').steps[0].dest === 'split');
     ok('parse: farseek', (P('Search your library for a Plains, Island, Swamp, or Mountain card, put it onto the battlefield tapped, then shuffle.').steps[0] || {}).op === 'search');
     ok('parse: unknown text is left by hand', P('Each player exchanges life totals with the moon.').manual.length === 1 && P('Each player sacrifices a creature of their choice.').manual.length === 0);
-    ok('parse: odd target phrase is left by hand', P('Destroy target creature that was dealt damage this turn.').manual.length === 1);
+    ok('parse: odd target phrase is left by hand', P('Destroy target creature whose controller cast it from a graveyard.').manual.length === 1);
+    ok('parse: "that was dealt damage this turn" is understood', P('Destroy target creature that was dealt damage this turn.').manual.length === 0);
     ok('parse: exiling a card from a graveyard is understood now', P('Exile target card from a graveyard.').manual.length === 0);
     ok('parse: pump with keyword', (() => { const s = P('Target creature gets +3/+3 and gains trample until end of turn.').steps[0]; return s.op === 'pump' && s.kw[0] === 'trample'; })());
     ok('parse: tokens', (() => { const s = P('Create two 1/1 white Soldier creature tokens.').steps[0]; return s.op === 'token' && s.pt === '1/1'; })());

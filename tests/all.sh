@@ -8,7 +8,7 @@ fails=0; total=0; COUNTS="$HERE/counts.txt"; NOW="${TEMP:-/tmp}/arcane-table-tes
 for f in tests*.js; do
   r=$(bash run.sh "$f" 150000 2>&1 | grep -v "^' + esc(out")
   bad=$(echo "$r" | grep -cE "^FAIL|^ERROR|^EXCEPTION|^THREW"); p=$(echo "$r" | grep -o 'passed: [0-9]*' | grep -o '[0-9]*')
-  want=$([ -f "$COUNTS" ] && grep "^$f " "$COUNTS" | cut -d' ' -f2)
+  want=$([ -f "$COUNTS" ] && grep "^$f " "$COUNTS" | cut -d' ' -f2 | tr -d '\r')
   short=0; if [ "${p:-0}" -eq 0 ] || { [ -n "$want" ] && [ "${p:-0}" -lt "$want" ]; }; then short=1; fi
   total=$((total + ${p:-0})); fails=$((fails + bad + short)); echo "$f ${p:-0}" >> "$NOW"
   [ "$bad" -gt 0 ] && printf "%-12s %4s <<< %s\n" "$f" "$p" "$(echo "$r" | grep -E '^FAIL|^ERROR|^EXCEPTION|^THREW' | head -4 | cut -c1-300)"
