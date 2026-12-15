@@ -2,7 +2,7 @@
 # Like run.sh, but the page is served by a real server.ps1 on port 8799, so rooms can be tested.
 #   bash run-server.sh tests9.js
 # It starts the server, opens the test page in headless Edge, prints the result and stops the server.
-# The internet link ("Get an invite link") is never opened by the tests.
+# The internet link ("Open to online players") is never opened by the tests.
 HERE=$(cygpath -m "$(cd "$(dirname "$0")" && pwd)")
 ROOT=$(cygpath -m "$(cd "$(dirname "$0")/.." && pwd)")
 WORK=$(cygpath -m "${TEMP:-/tmp}")/arcane-table-tests

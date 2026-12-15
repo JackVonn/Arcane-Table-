@@ -68,7 +68,9 @@ window.addEventListener('load', () => setTimeout(async () => {
       ok('room code is 6 letters or numbers', /^[A-Z0-9]{6}$/.test(code), code);
       ok('the address bar holds the room link', location.hash === '#room=' + code);
       ok('I am in it as the host, with my picture', /Ana/.test($('#setup').textContent) && /HOST/.test($('#setup').textContent) && NET.data.lobby.seats[0].av === me().av);
-      ok('the host is offered "Get an invite link"', !!$('#jTunnel') && /Get an invite link/.test($('#jTunnel').textContent));
+      ok('the host is offered "Open to online players"', !!$('#jTunnel') && /Open to online players/.test($('#jTunnel').textContent));
+      ok('the waiting screen shows the code for joining', !!$('#jCode') && $('#jCode').textContent.trim() === code && /Code for joining/.test($('#setup').textContent));
+      ok('…with a button to copy it', !!$('#jCopyCode'));
       const onServer = await (await fetch('/room/' + code + '?v=0')).json();
       ok('the room is on the server', onServer.data.lobby.seats.length === 1 && onServer.data.lobby.seats[0].name === 'Ana');
       // a friend joins with the code (Mike, signed in on the same browser for the test)
