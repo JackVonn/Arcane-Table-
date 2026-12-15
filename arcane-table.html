@@ -2280,6 +2280,7 @@ function moveInst(uid, toP, toZone, pos = 'top') {
   if (G.rules && fromZone === 'hand' && (toZone === 'graveyard' || mad)) { x.discT = turnKey(); watchDiscard(fromP, x); }
   if (mad) { x.mad = true; pushAbility(x, x.owner, `Madness: you may cast ~ for ${mad}. If you don't, put it into your graveyard.`, { ctx: {}, kind: 'trig', zc: { k: 'madness', uid: x.uid, cost: mad } }); }
   if (G.rules && toZone === 'graveyard' && fromZone !== 'battlefield' && !x.abil) watchGraveAny(x);
+  if (G.rules && toZone === 'graveyard' && fromZone !== 'graveyard' && !x.abil && !x.token && !x.copy) watchGraveCard(x, fromZone);
   if (G.rules && fromZone === 'graveyard' && toZone !== 'graveyard') watchGyLeave(x, fromP);
   render();
 }
@@ -3766,6 +3767,7 @@ function cardGrants(card) {
     const eachKnown = e => /^(aura|equipment|aura and equipment|equipment and aura)s? attached to (?:it|enchanted creature|equipped creature)$/i.test(e) || countPhrase(e, 0, null, true) != null || (/\byou control$/i.test(e) && !parseSpec(e.toLowerCase()).loose && !parseSpec(e.toLowerCase()).bad);
     for (const line of trigLines(card)) {
       if (isTrigLine(line) || /^•/.test(line) || /^[^:."]+: /.test(line)) continue;
+      if (/^creatures you control are every creature type\b/i.test(line)) { status.set(line, 'ok'); continue; }      // isSub, cardFilter (Maskwood Nexus)
       {                                                       // soulbond: "As long as ~ is paired with another creature, both creatures have flying."
         const sb = line.match(/^as long as (?:~|this creature) is paired with another creature, (?:both creatures|each of those creatures) ((?:gets?|ha(?:s|ve)) .+?)\.?$/i);
         if (sb) {
@@ -3802,7 +3804,7 @@ function cardGrants(card) {
         const left = g ? g.rest.filter(r => !combatPart(r) && !/^its activated abilities can't be activated/i.test(r) && !(scope === 'host' && HANDLED.test(r))) : cb.left;
         if (cb.rules.some(r => r.cond && !combatCondKnown(r.cond))) part++;
         // an ability in quotes that has to be activated is not put on the menu of what gets it
-        const dead = !!g && g.abil.some(a => isTrigLine(a) ? !trigWatched(a) : !/^[^:.]+: /.test(a));      // a quoted ability that is neither a trigger the game watches nor one to activate
+        const dead = !!g && g.abil.some(a => isTrigLine(a) ? !trigWatched(a) : !/^[^:.]+: /.test(a) && !(/^ward—/i.test(a) && gateCostOf(a.replace(/^ward—/i, '').replace(/\.$/, ''))));      // a quoted ability that is neither a trigger the game watches, nor one to activate, nor a ward the game asks for
         if (left.length || dead || (cnd && !grantCondKnown(cnd)) || (g && g.each && !eachKnown(g.each)) || (g && g.xa && amountOf(g.xa, 0, null, null, true) == null)) part++;
       }
       if (got) status.set(line, got === n && !part ? 'ok' : 'part');
@@ -4522,7 +4524,7 @@ function entersWithCounters(x, p) {
 }
 // What a spell costs less: "This spell costs {6} less to cast if…", "…for each…", "Dragon spells you cast cost {1} less to cast"
 function costCut(card, p, tg, quiet, from) {
-  const type = (card.type || '').split(' // ')[0], entry = type + '|' + [...colorsOf(card)].join(''), why = [];
+  const type = (card.type || '').split(' // ')[0], entry = type + '|' + [...colorsOf(card)].join('') + everyMark(card, p), why = [];
   let cut = 0, more = 0;
   const opps = opponentsOf(p).filter(i => !G.players[i].lost), pl0 = G.players[p], whyMore = [];
   const truth = cond => {
@@ -4790,7 +4792,19 @@ function isSub(x, sub) {
   const t = typeOf(x);
   if (x.chosen && !x.faceDown && String(x.chosen).toLowerCase() === String(sub).toLowerCase() && /is the chosen type in addition to its other types/i.test(x.card.text || '')) return true;      // Metallic Mimic
   if (new RegExp('\\b' + sub + '\\b', 'i').test(t)) return true;
-  return !x.faceDown && /\bCreature\b/.test(t) && !CARD_TYPE_WORDS.test(sub) && /(?:^|\n)changeling\b/i.test(x.card.text || '');
+  if (x.faceDown || !/\bCreature\b/.test(t) || CARD_TYPE_WORDS.test(sub)) return false;
+  if (/(?:^|\n)changeling\b/i.test(x.card.text || '')) return true;
+  const ev = everyTypeSeats(); if (!ev.size) return false;      // "Creatures you control are every creature type." (Maskwood Nexus)
+  const f = findInst(x.uid); return !!f && ev.has(f.zone === 'battlefield' || f.zone === 'stack' ? f.p : x.owner);      // "The same is true for creature spells you control and creature cards you own that aren't on the battlefield."
+}
+const EVERYT = { seq: -1, g: null, seats: new Set() };
+function everyTypeSeats() {
+  if (!G || !G.rules) return new Set();
+  if (EVERYT.seq !== G.seq || EVERYT.g !== G) {
+    EVERYT.seq = G.seq; EVERYT.g = G; EVERYT.seats = new Set();
+    G.players.forEach((pl, i) => { if (pl.z.battlefield.some(y => !y.faceDown && /(?:^|\n)creatures you control are every creature type\b/i.test(y.card.text || ''))) EVERYT.seats.add(i); });
+  }
+  return EVERYT.seats;
 }
 const subAlts = w => [...new Set([w, w.replace(/s$/, ''), w.replace(/es$/, ''), w.replace(/ies$/, 'y'), w.replace(/ves$/, 'f'), w.replace(/men$/, 'man')])];
 // Every subtype printed on a card (creature types, land types, Aura, Equipment, Vehicle, Food…), so that a phrase such as
@@ -4813,6 +4827,16 @@ function fitsPhrase(article, rawPhrase, x, p, y, q) {
   if (notSubs.some(has)) return false;
   return !subs.length || (anyOf ? subs.some(has) : subs.every(has));
 }
+// "if you cast it", "if it wasn't cast", "if you cast it from your hand", …: asked of a permanent that has just entered
+function castCondOf(t) {
+  t = String(t).toLowerCase().trim();
+  if (t === 'you cast it' || t === 'it was cast') return x => !!x.wasCast;
+  if (t === 'you cast it from your hand' || t === 'it was cast from your hand') return x => x.wasCast === 'hand';
+  if (t === "it wasn't cast" || t === "you didn't cast it") return x => !x.wasCast;
+  if (t === "you didn't cast it from your hand" || t === "it wasn't cast from your hand") return x => x.wasCast !== 'hand';
+  if (t === 'you cast it from anywhere other than your hand') return x => !!x.wasCast && x.wasCast !== 'hand';
+  return null;
+}
 function watchEnter(x, p) {
   let n = 0;
   eachLine((y, q, line) => {
@@ -4821,6 +4845,7 @@ function watchEnter(x, p) {
     const orSelf = / or another$/i.test(m[1]);
     const many = /^one or more/i.test(m[1]), art = many ? (/other/i.test(m[1]) ? 'another' : 'a') : orSelf ? 'a' : m[1], ph = m[2] + (m[3] ? ' you control' : '');
     if (!(orSelf && x.uid === y.uid) && !fitsPhrase(art, ph, x, p, y, q) && !(many && fitsPhrase(art, ph.replace(/^((?:non-?token )?[a-z]+?)s(?= |$)/i, '$1'), x, p, y, q))) return;
+    { const cm = m[4].match(/^if ([^,]+), /i), cc = cm && y.uid !== x.uid ? castCondOf(cm[1]) : null; if (cc && !cc(x)) return; }      // "…enters, if you cast it, …": a token, or a creature put onto the battlefield, sets nothing off
     if (many && several(y, 'omEnt')) return;                  // several arriving together count once
     pushAbility(y, q, m[4], { ctx: { ent: x.uid }, kind: 'trig' }); n++;
   });
@@ -5121,7 +5146,9 @@ function watchLeaves(x, p, toZone) {
     let m = line.match(/^whenever (an?|another|one or more(?: other)?) (.+?) leaves? the battlefield, (.+)$/i);
     if (m && !/^(~|this )/i.test(m[2])) {
       const many = /^one or more/i.test(m[1]), art = many ? (/other/i.test(m[1]) ? 'another' : 'a') : m[1];
-      if ((fitsPhrase(art, oneOf(m[2]), x, p, y, q) || fitsPhrase(art, m[2], x, p, y, q)) && !(many && several(y, 'omLv'))) trig(y, q, m[3], { hitP: p });
+      const had = x.lkCtr && Object.values(x.lkCtr).some(v => v > 0) ? { ...x.lkCtr } : null;      // the counters it had as it left (The Ozolith)
+      if (/^if it had counters on it,/i.test(m[3]) && !had) return;
+      if ((fitsPhrase(art, oneOf(m[2]), x, p, y, q) || fitsPhrase(art, m[2], x, p, y, q)) && !(many && several(y, 'omLv'))) trig(y, q, m[3], { hitP: p, ...(had ? { ctrs: had } : {}) });
       return;
     }
     if (!dead) return;
@@ -5145,6 +5172,23 @@ function watchLeaves(x, p, toZone) {
 // A card went to a graveyard from somewhere other than the battlefield: "When this is put into a graveyard from anywhere, …"
 function watchGraveAny(x) {
   for (const line of trigLines(x.card)) { const m = line.match(TRIG.graveAny); if (m) trig(x, x.owner, m[1]); }
+}
+// A card was put into a graveyard: "Whenever a creature card is put into your graveyard from anywhere, …", "Whenever one
+// or more land cards are put into your graveyard from your library, …", "Whenever a card is put into an opponent's
+// graveyard from anywhere, …", "…a creature card is put into a graveyard from anywhere other than the battlefield, …"
+function watchGraveCard(x, fromZone) {
+  eachLine((y, q, line) => {
+    const m = line.match(/^whenever (an?|one or more|another) (.*?) ?cards? (?:is|are) put into (your|an opponent's|an?|a player's) graveyards? from (anywhere other than the battlefield|anywhere|your library|their library|a library), (.+)$/i);
+    if (!m) return;
+    const whose = m[3].toLowerCase(), from = m[4].toLowerCase(), kind = m[2].trim();
+    if (whose === 'your' ? x.owner !== q : /opponent/.test(whose) ? x.owner === q : false) return;
+    if (/library/.test(from) ? fromZone !== 'library' : /other than/.test(from) ? fromZone === 'battlefield' : false) return;
+    if (y.uid === x.uid) return;
+    const f = kind ? cardFilter(kind) : null;
+    if (kind && (!f || !fitsCard(f, x.card))) return;
+    if (/more/i.test(m[1]) && several(y, 'omGyIn')) return;
+    trig(y, q, m[5], { hitP: x.owner });
+  });
 }
 // A creature was dealt damage: "Whenever this creature is dealt damage, …", "Whenever a Dinosaur you control is dealt damage, …"
 function dealtDamage(x, p, n) {
@@ -5295,12 +5339,12 @@ function tapBonus(x, p, o, dry) {
 function watchGyLeave(x, p) {
   const type = (x.card.type || '').split(' // ')[0];
   eachLine((y, q, line) => {
-    const m = line.match(/^whenever one or more (creature |land |artifact |instant and\/or sorcery |)cards leave your graveyard(?: during your turn)?, (.+)$/i);
-    if (!m || q !== p) return;
-    const w = m[1].trim().toLowerCase();
-    if (w && !(w.startsWith('instant') ? /\b(Instant|Sorcery)\b/.test(type) : typeIs(type, w))) return;
+    const m = line.match(/^whenever (one or more|an?) (creature |land |artifact |instant and\/or sorcery |artifact and\/or creature |)cards? leaves? (your|an opponent's) graveyard(?: during your turn)?, (.+)$/i);
+    if (!m || (/^your$/i.test(m[3]) ? q !== p : q === p)) return;
+    const w = m[2].trim().toLowerCase();
+    if (w && !(w.startsWith('instant') ? /\b(Instant|Sorcery)\b/.test(type) : w.startsWith('artifact and') ? /\b(Artifact|Creature)\b/.test(type) : typeIs(type, w))) return;
     if (/during your turn/i.test(line) && G.active !== q) return;
-    if (!several(y, 'omGy')) trig(y, q, m[2]);
+    if (!/^one or more$/i.test(m[1]) || !several(y, 'omGy')) trig(y, q, m[4]);
   });
 }
 // A land was played: "Whenever an opponent plays a land, …"; a token was made: "Whenever you create a token, …"
@@ -5406,7 +5450,9 @@ function staticRead(line, card) {
     if ((m = l0.match(XTRIG_EV))) return !!xtrigSpec(m[1]);
     if ((m = l0.match(XTRIG_OF))) return !!xtrigOfTest(m[1]);
     if ((m = l0.match(/^ward—(.+)$/i))) return !!gateCostOf(m[1]);
+    if (/^spells your opponents cast that target (?:this creature|this permanent|~) cost an additional \d+ life to cast$/i.test(l0)) return true;      // wardOther
     if (/^recover—pay half your life, rounded up$/i.test(l0)) return true;      // watchDies offers it
+    if (BREACH.test(l0)) return true;                         // escapeOf
     if ((m = l0.match(/^(?:if (.+?), )?you may (.+?) rather than pay (?:this spell's|~'s|its) mana cost(?: if .+)?$/i))) return /^pay (?:\{[^}]+\})+$/i.test(m[2]) || !!altCostOf(m[2]);      // altCosts
     if ((m = l0.match(/^evoke\s*[—-]\s*([^{].*)$/i))) return !!altCostOf(m[1]);
     if (/^as an additional cost to cast this spell, /i.test(l0)) return !!(addlParse(line) || optAddlParse(line));      // charged only when the cost is understood
@@ -6293,8 +6339,14 @@ function trigLines(card) {
     lines = lines.map(l => { const b = l.match(/^Backup (\d+)$/i); return b ? `When ~ enters, §backup:${b[1]}.` : l; });      // the abilities printed below it are handed on: see the 'backup' step
     // Animate Dead, Dance of the Dead, Necromancy: one paragraph that is really two abilities
     lines = lines.flatMap(l => {
-      const m = l.match(/^When ~ enters, if it's on the battlefield, it (?:loses "enchant creature card in a graveyard" and gains|becomes an Aura with) "enchant creature put onto the battlefield with ~\.?"\.? (?:Return enchanted creature card to|Put enchanted creature card onto|Put target creature card from a graveyard onto) the battlefield( tapped)? under your control and attach ~ to it\. When ~ leaves the battlefield, that creature's controller sacrifices it\.$/i);
+      const ME = '(?:~|this Aura|this enchantment)';
+      const m = l.match(new RegExp(`^When ${ME} enters, if it's on the battlefield, it (?:loses "enchant creature card in a graveyard" and gains|becomes an Aura with) "enchant creature put onto the battlefield with ${ME}\\.?"\\.? (?:Return enchanted creature card to|Put enchanted creature card onto|Put target creature card from a graveyard onto) the battlefield( tapped)? under your control and attach (?:${ME}|it) to it\\. When ${ME} leaves the battlefield, that creature's controller sacrifices it\\.$`, 'i'));
       return m ? [`When ~ enters, put a creature card from a graveyard onto the battlefield${m[1] || ''} under your control and attach ~ to it.`, 'When ~ leaves the battlefield, the creature it was attached to is sacrificed.'] : [l];
+    });
+    // Syr Konrad, the Grim: three events with one effect are three abilities
+    lines = lines.flatMap(l => {
+      const m = l.match(/^Whenever (another creature dies), or (a creature card is put into a graveyard from anywhere other than the battlefield), or (a creature card leaves your graveyard), (.+)$/i);
+      return m ? [1, 2, 3].map(i => `Whenever ${m[i]}, ${m[4]}`) : [l];
     });
     {                                                         // keywords that are short for an ability: the ability follows the keyword's line
       const more = []; let exploit = false;
@@ -6387,8 +6439,11 @@ const typeIs = (type, w) => new RegExp('\\b' + w + '\\b', 'i').test(type);
 // `type` is "type line|colours" (e.g. "Instant|RW"), which is how the spells cast this turn are remembered
 const SPELL_TYPE_WORD = /^(creature|artifact|enchantment|land|planeswalker|battle|instant|sorcery|legendary|snow|kindred|tribal|basic)$/;
 const SPELL_ADJ = /^(white|blue|black|red|green|multicolored|colorless|monocolored|legendary|historic|non-?[a-z]+)$/i;
+const NOT_CREATURE_SUB = /^(equipment|aura|vehicle|treasure|food|clue|saga|arcane|shrine|curse|rune|background|class|case|room|lesson|trap|adventure|fortification|plains|island|swamp|mountain|forest|desert|gate|cave|blood|map|powerstone)s?$/i;
+// "|E" on a spell's entry: it is every creature type (changeling, or its controller's Maskwood Nexus)
+const everyMark = (card, p) => /\bCreature\b/.test((card.type || '').split(' // ')[0]) && (/(?:^|\n)changeling\b/i.test(card.text || '') || (p != null && everyTypeSeats().has(p))) ? '|E' : '';
 function spellMatches(filter, entry) {
-  const f = String(filter).trim(), [type, cols = ''] = String(entry).split('|');
+  const f = String(filter).trim(), [type, cols = '', ev = ''] = String(entry).split('|');
   if (!f) return true;
   // "instant or sorcery", "artifact, instant, or sorcery", "Spirit or Arcane"; an adjective in front counts for each: "red instant or sorcery"
   let alts = f.split(/,\s*(?:(?:or|and\/or)\s+)?|\s+(?:or|and\/or)\s+/).map(a => a.trim()).filter(Boolean);
@@ -6409,7 +6464,7 @@ function spellMatches(filter, entry) {
     if (w === 'outlaw') return OUTLAW.some(t => typeIs(type, t));
     if (/^non-?[a-z]/i.test(w0)) { const r = one(w0.replace(/^non-?/i, '')); return r == null ? null : !r; }
     if (SPELL_TYPE_WORD.test(w)) return typeIs(type, w);
-    if (/^[A-Z][A-Za-z'-]+$/.test(w0)) return typeIs(type, w0);      // a subtype: Spirit, Arcane, Aura, Dragon
+    if (/^[A-Z][A-Za-z'-]+$/.test(w0)) return typeIs(type, w0) || (ev === 'E' && !NOT_CREATURE_SUB.test(w0));      // a subtype: Spirit, Arcane, Aura, Dragon
     if (!/^[a-z][a-z'-]*$/.test(w)) return null;
     return typeIs(type, w) ? true : null;                    // a word that is not a kind of card (kicked, modal …): can't tell
   };
@@ -6437,7 +6492,7 @@ const spellKwFrom = (c, p, kw, zone) => { const g = spellKwGivers(c, p, kw, zone
 // A spell was just cast: prowess, and every "Whenever … casts …" ability on the table (Esper Sentinel, Rhystic Study, …)
 async function castTriggers(uid, p, fromZone) {
   const f = findInst(uid); if (!f || !G.rules) return;
-  const type = (f.x.card.type || '').split(' // ')[0], key = turnKey(), entry = type + '|' + [...colorsOf(f.x.card)].join('');
+  const type = (f.x.card.type || '').split(' // ')[0], key = turnKey(), entry = type + '|' + [...colorsOf(f.x.card)].join('') + everyMark(f.x.card, p);
   if (!G.casts || G.casts.key !== key) G.casts = { key, by: {} };
   if (!G.players[p].bot && (f.x.card.cmc || 0) >= 6) { const b = anyBot(); if (b >= 0) botSay(b, 'nice'); }
   const earlier = (G.casts.by[p] || []).slice();                    // what this player already cast this turn
@@ -7654,13 +7709,18 @@ async function chooseTargets(prog, p, src, name, pol, paid) {
   return out;
 }
 // "Ward—Pay 2 life." "Ward—Discard a card." "Ward—Sacrifice a creature.": what each warded target asks of player p
-function wardOther(tg, p) {
+function wardOther(tg, p, spell) {
   const out = [];
   for (const t of tg || []) {
     if (!t || t.k !== 'perm' || t.p === p) continue;
     const f = findInst(t.uid); if (!f || f.x.faceDown || lostAll(f.x)) continue;
-    const m = textOf(f.x.card).match(/(?:^|\n)ward—([^\n(]+)/i), txt = m ? m[1].trim().replace(/\.$/, '') : '', co = txt ? gateCostOf(txt) : null;
+    const all = textOf(cardNow(f.x));                        // with what other permanents give it: Other creatures you control have "Ward—Pay 2 life."
+    const m = all.match(/(?:^|\n)ward—([^\n(]+)/i), txt = m ? m[1].trim().replace(/\.$/, '') : '', co = txt ? gateCostOf(txt) : null;
     if (co && !co.sac && !co.ctr) out.push({ co, text: txt, name: f.x.card.name });
+    // "Spells your opponents cast that target this creature cost an additional 3 life to cast." (Terror of the Peaks)
+    const tx = spell ? all.split(f.x.card.name.split(' // ')[0]).join('~').match(/(?:^|\n)spells your opponents cast that target (?:this creature|this permanent|~) cost an additional (\d+) life to cast/i) : null;
+    const co2 = tx ? gateCostOf(`pay ${tx[1]} life`) : null;
+    if (co2) out.push({ co: co2, text: `pay ${tx[1]} life`, name: f.x.card.name, tax: true });
   }
   return out;
 }
@@ -7750,6 +7810,14 @@ function lookRewrite(text) {
     });
   return text;
 }
+// "a creature card and/or a land card", "an Angel card, a Demon card, and/or a Dragon card", "creature and/or land":
+// any of those kinds. null when a word is not understood.
+function pileFilter(what) {
+  const w = String(what || '').trim().replace(/^an?\s+/i, '').replace(/\s+cards?$/i, ''); if (!w) return null;
+  const whole = digFilter(w); if (whole) return whole;
+  const fs = w.split(/,?\s+and\/or\s+|,\s+(?:(?:or|and)\s+)?|\s+or\s+|\s+and\s+/).map(q => q.trim().replace(/^an?\s+/i, '').replace(/\s+cards?$/i, '')).filter(Boolean).map(q => digFilter(q));
+  return fs.length > 1 && fs.every(Boolean) ? card => fs.some(f => f(card)) : null;
+}
 // "a creature card", "a land card", "a permanent card", "an Elf card", "a Dragon creature card" from among cards looked at.
 // Returns a test for one card, or null when the words are not understood.
 function digFilter(what) { return String(what || '').trim() ? cardFilter(what) : null; }
@@ -7801,7 +7869,7 @@ function cardFilter(what) {
     if (lw === 'colorless') return c => !colorsOf(c).size;
     if (lw === 'multicolored') return c => colorsOf(c).size > 1;
     if ((u = lw.match(/^non-?(.+)$/))) { const k = u[1]; if (k === 'token') return () => true; if (COLOR_WORD[k]) return c => !colorsOf(c).has(COLOR_WORD[k]); if (k === 'permanent') return c => /\b(Instant|Sorcery)\b/.test(front(c)); return c => !has(c, k); }
-    if (/^[A-Z][A-Za-z'-]+$/.test(t)) { const sub = t.replace(/s$/, ''); return c => has(c, t) || has(c, sub) || (/\bCreature\b/.test(front(c)) && /(?:^|\n)changeling\b/i.test(c.text || '') && !CARD_TYPE_WORD.test(lw)); }      // a subtype: Elf, Aura, Forest
+    if (/^[A-Z][A-Za-z'-]+$/.test(t)) { const sub = t.replace(/s$/, ''); return c => has(c, t) || has(c, sub) || (/\bCreature\b/.test(front(c)) && !CARD_TYPE_WORD.test(lw) && !NOT_CREATURE_SUB.test(lw) && (/(?:^|\n)changeling\b/i.test(c.text || '') || (EVERY_P != null && everyTypeSeats().has(EVERY_P)))); }      // a subtype: Elf, Aura, Forest
     return null;
   };
   let base = () => true;
@@ -8007,7 +8075,8 @@ function condCheck(raw, p, src, last, dry) {
   if ((m = t.match(/^you have (\d+) or (more|less) life$/))) return dry ? true : (m[2] === 'more' ? G.players[p].life >= +m[1] : G.players[p].life <= +m[1]);
   if (t === "it's your turn" || t === "it's not your turn") return dry ? true : (G.active === p) === (t === "it's your turn");
   // "if you cast it" (The One Ring), "if its power is 3 or greater" (Tribute to the World Tree), what opponents cast this turn (Veil of Summer, Mindbreak Trap)
-  if (t === 'you cast it' || t === 'you cast it from your hand') return dry ? true : !!src && !!src.wasCast && (t === 'you cast it' || src.wasCast === 'hand');
+  { const cc = castCondOf(t);
+    if (cc) { if (dry) return true; const lf = last && last.k === 'perm' && (!src || last.uid !== src.uid) ? findInst(last.uid) : null, w = lf ? (lf.zone === 'battlefield' ? lf.x : null) : src; return w ? cc(w) : false; } }
   if ((m = t.match(/^(?:its|that creature's) (power|toughness) is (\d+) or (greater|less)$/))) { if (dry) return true; const f = last && last.k === 'perm' ? findInst(last.uid) : null, v = f && f.zone === 'battlefield' ? pt(f.x, f.p)[m[1] === 'power' ? 0 : 1] : last && last.pw ? last.pw[m[1] === 'power' ? 0 : 1] : null; return v != null && (m[3] === 'greater' ? v >= +m[2] : v <= +m[2]); }
   if ((m = t.match(/^an opponent (?:has )?cast an? (white|blue|black|red|green)(?: or (white|blue|black|red|green))? spell this turn$/))) {
     if (dry) return true; const by = G.casts && G.casts.key === turnKey() ? G.casts.by : {}, cs = [m[1], m[2]].filter(Boolean).map(w => COLOR_WORD[w]);
@@ -8067,6 +8136,7 @@ function condCheck(raw, p, src, last, dry) {
     const sp = parseSpec(m[2]); if (sp.bad || sp.loose || sp.types.includes('player') || sp.types.includes('spell')) return null;
     return dry ? true : G.players.reduce((k, q, i) => k + q.z.battlefield.filter(y => specMatch({ ...sp, ctrl: '' }, y, i, i, -1)).length, 0) >= num(m[1]);
   }
+  if (/^(?:~|this artifact|this creature|this permanent|this enchantment|this land) has (?:counters|a counter|one or more counters) on it$/.test(t)) return dry ? true : !!src && Object.values(src.counters || {}).some(v => v > 0);
   if (/^this spell was cast from (?:a|your) graveyard$/.test(t)) return dry ? true : !!src && src.castFrom === 'graveyard';
   if ((m = t.match(new RegExp(`^an opponent has ${NW} or more cards in (?:their|his or her) graveyard$`)))) return dry ? true : opponentsOf(p).some(q => !G.players[q].lost && G.players[q].z.graveyard.length >= num(m[1]));
   if (/^you have more cards in hand than each opponent$/.test(t)) return dry ? true : opponentsOf(p).every(q => G.players[q].lost || G.players[q].z.hand.length < G.players[p].z.hand.length);
@@ -8506,8 +8576,36 @@ function parseSentence(s, T) {
   if ((m = s.match(new RegExp(`^put ${NW} cards? from your hand on top of your library(?: in any order)?$`, 'i')))) return one({ op: 'putTop', n: m[1] });
   if (/^(this spell|~) costs \{[^}]+\} less to cast\b/i.test(s) || /^if you control a commander, you may cast this spell without paying its mana cost$/i.test(s)) return one({ op: 'noop' });      // dealt with while casting
   if (/^(this ability triggers|do this) only once each turn$/i.test(s)) return one({ op: 'noop' });
+  // ---- "Look at the top X cards of your library. Put one of them into your hand and the rest on the bottom…": the cards
+  // looked at are a pile that the sentences after it take from (see 'pileTop' in runProgram and the check in effectProgram)
+  {
+    const PN = '(an?|one|two|three|four|five|six|seven|eight|nine|ten|twenty|x|\\d+)';
+    const PDEST = '(into your hand|onto the battlefield(?: tapped)?(?: under your control)?|into your graveyard|on the bottom of your library(?: in (?:any|a random) order)?|on the bottom in (?:any|a random) order|(?:back )?on top of your library(?: in any order)?)';
+    const PREST = '(?:(?:the )?(?:rest|others?)(?: of (?:them|the cards|those cards|the revealed cards|the cards revealed this way))?|all cards revealed this way that weren\'t put onto the battlefield)';
+    const pdest = d => /hand/i.test(d) ? 'hand' : /battlefield tapped/i.test(d) ? 'bft' : /battlefield/i.test(d) ? 'bf' : /graveyard/i.test(d) ? 'gy' : /top/i.test(d) ? 'top' : /random/i.test(d) ? 'bottomR' : 'bottom';
+    const pk = w => /^an?$/i.test(w) ? 'one' : w.toLowerCase(), ps = o => ({ ...o, may: false, cond, text });
+    let u;
+    if (!may && (u = s.match(new RegExp(`^(look at|reveal) the top ${PN} cards of your library$`, 'i'))) && !/^an?$/i.test(u[2])) return [ps({ op: 'pileTop', n: u[2].toLowerCase(), reveal: /reveal/i.test(u[1]) })];
+    // "put two of them into your hand and the rest on the bottom of your library in a random order"
+    if (!may && (u = s.match(new RegExp(`^(?:then )?put (up to )?${PN} of (?:them|those cards) ${PDEST}(?: and ${PREST} ${PDEST})?$`, 'i')))) return [ps({ op: 'pileTake', k: pk(u[2]), opt: !!u[1], dest: pdest(u[3]) }), ...(u[4] ? [ps({ op: 'pileRest', dest: pdest(u[4]) })] : [])];
+    if ((u = s.match(new RegExp(`^(?:then )?put any number of (?:them|those cards) ${PDEST}(?: and ${PREST} ${PDEST})?$`, 'i')))) return [ps({ op: 'pileTake', k: null, opt: true, dest: pdest(u[1]) }), ...(u[2] ? [ps({ op: 'pileRest', dest: pdest(u[2]) })] : [])];
+    // "you may reveal a creature card from among them and put it into your hand", "put up to two land cards from among them onto the battlefield tapped", "put all permanent cards revealed this way onto the battlefield"
+    if ((u = s.match(new RegExp(`^(?:reveal|put) (an?|one|two|three|four|five|up to ${PN}|any number of|all) (.+?) cards? (?:from among them|revealed this way)(?: and put (?:it|them|that card|those cards|the revealed cards?))? ${PDEST}(?: and ${PREST} ${PDEST})?$`, 'i')))) {
+      const f = pileFilter(u[3]), cnt = u[1].toLowerCase();
+      if (f) return [ps({ op: 'pileTake', k: /^all$/.test(cnt) ? null : /^any number/.test(cnt) ? null : pk(u[2] || cnt), all: /^all$/.test(cnt), opt: may || /^(?:up to|any number)/.test(cnt), filter: f, what: u[3].trim(), dest: pdest(u[4]), show: /^reveal/i.test(s) }), ...(u[5] ? [ps({ op: 'pileRest', dest: pdest(u[5]) })] : [])];
+    }
+    if (!may && (u = s.match(new RegExp(`^exile ${PN} of (?:them|those cards)(?: face down)?$`, 'i')))) return [ps({ op: 'pileTake', k: pk(u[1]), opt: false, dest: 'exile' })];
+    if (may && (u = s.match(/^exile an? (.+?) cards? from among them$/i)) && pileFilter(u[1])) return [ps({ op: 'pileTake', k: 'one', opt: true, filter: pileFilter(u[1]), what: u[1].trim(), dest: 'exile' })];
+    if (!may && (u = s.match(new RegExp(`^(?:then )?put ${PREST} ${PDEST}$`, 'i')))) return [ps({ op: 'pileRest', dest: pdest(u[1]) })];
+    if (!may && /^(?:then )?put them back(?: on top of your library)? in any order$/i.test(s)) return [ps({ op: 'pileRest', dest: 'top', order: true })];
+    if (!may && /^(?:then )?exile the rest$/i.test(s)) return [ps({ op: 'pileRest', dest: 'exile' })];
+    if (may && (u = s.match(new RegExp(`^cast an? (.*?) ?spell(?: with mana value ${PN} or less)? from among them without paying its mana cost$`, 'i'))) && (!u[1] || cardFilter(u[1]))) return [ps({ op: 'pileCast', filter: u[1] ? cardFilter(u[1]) : null, what: u[1] || '', mv: u[2] != null ? u[2].toLowerCase() : null })];
+  }
   if ((m = s.match(/^§imp2:(\w+):([a-z_]+):(play|cast):(t|n|k):(0|1)$/i))) return one({ op: 'impulse', n: m[1], from: who(m[2].replace(/_/g, ' ')), cast: m[3].toLowerCase() === 'cast', next: m[4] === 'n', keep: m[4] === 'k', any: m[5] === '1' });
   if ((m = s.match(/^§oracle:(\w+)$/i))) return one({ op: 'oracle', col: m[1].toLowerCase() });
+  if (/^if it had counters on it, put those counters on (?:~|this artifact|this permanent)$/i.test(s)) return one({ op: 'ctrsIn' });      // The Ozolith
+  if ((m = s.match(/^move all counters from (?:~|this artifact|this permanent|this creature) onto (target .+)$/i)) && refOK(m[1])) return one({ op: 'ctrsOut', ...ref(m[1]) });
+  if (/^§voidplay$/i.test(s)) return one({ op: 'voidPlay' });      // Dauthi Voidwalker
   if (/^§sylvan$/i.test(s)) return one({ op: 'sylvan' });
   if (/^§necro$/i.test(s)) return one({ op: 'necro' });
   if (/^exile that card from (?:your|their|its owner's) graveyard$/i.test(s)) return one({ op: 'exileDisc' });      // "Whenever you discard a card, …" (Necropotence)
@@ -8733,6 +8831,7 @@ function effectProgram(text) {
       .replace(/look at the top x cards of your library, where x is your devotion to (white|blue|black|red|green)\. put up to one of them on top of your library and the rest on the bottom of your library in a random order\. if x is greater than or equal to the number of cards in your library, you win the game\.?/ig, '§oracle:$1.')      // Thassa's Oracle
       .replace(/you may draw two additional cards\. if you do, choose two cards in your hand drawn this turn\. for each of those cards, pay 4 life or put the card on top of your library\.?/ig, '§sylvan.')      // Sylvan Library
       .replace(/exile the top card of your library face down\. put that card into your hand at the beginning of your next end step\.?/ig, '§necro.')      // Necropotence
+      .replace(/choose an exiled card an opponent owns with a void counter on it\. you may play it this turn without paying its mana cost\.?/ig, '§voidplay.')      // Dauthi Voidwalker
       .replace(/look at the top (two|three|four|five) cards of your library, then put them back in any order\.?/ig, '§reorder:$1.')
       .replace(/if it was a creature, return it to the battlefield under its owner's control\. it's an enchantment\.?(?: \(it's not a creature\.\))?/ig, '§enduring.')
       .replace(/you may cast target (instant|sorcery|instant or sorcery) card from your graveyard without paying its mana cost\. if that spell would be put into (?:your|a) graveyard(?: this turn)?, exile it instead\.?/ig, '§gycast:$1.')
@@ -8867,6 +8966,11 @@ function effectProgram(text) {
       if (before.length && before.every(q => q.op === 'retarget') && /^copy that spell$/i.test(st.text)) steps[i] = { ...st, lastSpell: true };
       else if (before.length) steps[i] = { op: 'manual', text: st.text, may: false, cond: '' };
     });
+    {                                                         // cards being looked at: putting "the rest" away before a part left to the players would take the cards out of their reach
+      const iTop = steps.findIndex(st => st.op === 'pileTop'), iEnd = steps.map(st => /^pile(?:Take|Rest|Cast)$/.test(st.op)).lastIndexOf(true);
+      const fine = iTop >= 0 && iEnd > iTop && steps.filter(st => st.op === 'pileTop').length === 1 && !steps.slice(0, iTop).some(st => /^pile/.test(st.op)) && !steps.slice(iTop, iEnd).some(st => st.op === 'manual');
+      if (!fine) for (let i = 0; i < steps.length; i++) if (/^pile/.test(steps[i].op)) steps[i] = { ...steps[i], op: 'manual' };
+    }
     for (const st of steps) if (st.op === 'manual') manual.push(st.text);
     return { T, steps, manual };
   });
@@ -8930,7 +9034,12 @@ const kwText = c => faceText(c, false).replace(/\([^)]*\)/g, '');
 const kwCost = (c, kw) => ((kwText(c).match(new RegExp(`(?:^|\\n)${kw} ((?:\\{[^}]+\\})+)`, 'i')) || [])[1]) || '';
 const hasKwLine = (c, kw) => new RegExp(`(?:^|\\n)${kw}(?![a-z])`, 'i').test(kwText(c));
 // "Escape—{3}{B}{B}, Exile four other cards from your graveyard."
-function escapeOf(c) { for (const l of trigLines(c)) { const m = l.match(/^escape\s*[—-]\s*((?:\{[^}]+\})+), exile (an?|one|two|three|four|five|six|seven|eight) other cards? from your graveyard\.?$/i); if (m) return { mana: m[1], n: WORDN[m[2].toLowerCase()] }; } return null; }
+const BREACH = /(?:^|\n)each nonland card in your graveyard has escape\. the escape cost is equal to the card's mana cost plus exile (an?|one|two|three|four|five) other cards? from your graveyard/i;
+function escapeOf(c, p) {
+  if (p != null && G && G.rules && G.players[p] && !/\bLand\b/.test((c.type || '').split(' // ')[0]) && (c.mana || '').split(' // ')[0]) {
+    for (const y of G.players[p].z.battlefield) { const m = !y.faceDown && (y.card.text || '').match(BREACH); if (m) { const own = escapeOf(c); return own || { mana: (c.mana || '').split(' // ')[0], n: WORDN[m[1].toLowerCase()] || 1, by: y.card.name }; } }
+  }
+  for (const l of trigLines(c)) { const m = l.match(/^escape\s*[—-]\s*((?:\{[^}]+\})+), exile (an?|one|two|three|four|five|six|seven|eight) other cards? from your graveyard\.?$/i); if (m) return { mana: m[1], n: WORDN[m[2].toLowerCase()] }; } return null; }
 // "Suspend 3—{U}"
 function suspendOf(c) { const m = kwText(c).match(/(?:^|\n)suspend (\d+)\s*[—-]\s*((?:\{[^}]+\})+)/i); return m ? { n: +m[1], mana: m[2] } : null; }
 const sneakable = (c, p) => !!kwCost(c, 'sneak') && phase() === 'block' && G.active === p && attackers().some(a => a.p === p && !blockersOf(a.x.uid).length);
@@ -9285,9 +9394,11 @@ async function proliferate(p, name) {
   log(`${name}: ${pl.name} proliferates — ${done.length ? done.join('; ') : 'chooses nothing'}`, 't');
 }
 // c = { p: who controls it, src: the spell or permanent (may be gone), name, x, tg: chosen targets, kicked }
-async function runProgram(prog, c) {
+let EVERY_P = null;                                          // whose effect is looking through cards: with Maskwood Nexus that player's creature cards are every creature type
+async function runProgram(prog, c) { const was = EVERY_P; EVERY_P = c.p; try { return await runProgram0(prog, c); } finally { EVERY_P = was; } }
+async function runProgram0(prog, c) {
   const pl = G.players[c.p], human = !pl.bot && canControl(c.p);
-  let last = null, manual = 0, noTok = false;
+  let last = null, manual = 0, noTok = false, pile = null; const castMemo = {};
   // "Whenever a creature dies this turn, …" is watching from the moment the ability resolves, so it sees the deaths its own first half causes
   for (const s of prog.steps) if (s.op === 'laterDies' && c.src && !s.cond) (G.delayed = G.delayed || []).push({ k: 'dies', t: turnKey(), src: c.src.uid, p: c.p, text: s.eff });
   if (c.it != null) { const f0 = findInst(c.it); if (f0 && f0.zone === 'battlefield') last = { k: 'perm', uid: c.it, p: f0.p, pw: pt(f0.x, f0.p) }; }      // "it" = the permanent that set the ability off
@@ -9343,7 +9454,7 @@ async function runProgram(prog, c) {
       continue;
     }
     if (s.unless && condCheck(s.unless, c.p, c.src, last)) continue;
-    if (s.iff) { lastCond = !!condCheck(s.iff, c.p, c.src, last); if (!lastCond) { if (s.op !== 'manual') say(`nothing happens (not true: ${oneLine(s.iff, 90)})`); continue; } }
+    if (s.iff) { const ck = castCondOf(s.iff) ? s.iff : null; lastCond = ck && ck in castMemo ? castMemo[ck] : !!condCheck(s.iff, c.p, c.src, last); if (ck) castMemo[ck] = lastCond; if (!lastCond) { if (s.op !== 'manual') say(`nothing happens (not true: ${oneLine(s.iff, 90)})`); continue; } }
     if (s.els && lastCond !== false) continue;
     if (s.flip && (flipWon == null || (s.flip === 'win') !== flipWon)) continue;
     if (s.op === 'manual') { manual++; say(`do this part by hand: ${oneLine(s.text, 220)}`); continue; }
@@ -9610,6 +9721,89 @@ async function runProgram(prog, c) {
         moveInst(y.uid, c.p, 'exile'); moved.push(y.uid);
         const sf = selfF(); if (sf) sf.x.imprint = [...(Array.isArray(sf.x.imprint) ? sf.x.imprint : []), y.uid];
         say(`${pl.name} exiles ${y.card.name} from their hand`);
+      } break;
+      case 'pileTop': {                                        // the cards looked at stay where they are until a sentence moves them
+        pile = { cards: pl.z.library.slice(0, Math.max(0, n)), reveal: !!s.reveal };
+        if (!pile.cards.length) { say(`${pl.name}'s library has no cards to look at`); break; }
+        actSpent();
+        say(s.reveal ? `${pl.name} reveals ${pile.cards.map(o => o.card.name).join(', ')} from the top of their library` : `${pl.name} looks at the top ${pile.cards.length} card${pile.cards.length === 1 ? '' : 's'} of their library`);
+      } break;
+      case 'pileTake': case 'pileRest': case 'pileCast': {
+        if (!pile) { manual++; say(`do this part by hand: ${oneLine(s.text, 160)}`); break; }
+        const lib = pl.z.library, here = pile.cards.filter(o => lib.includes(o));
+        const lab = o => `<span data-prev="${esc(o.card.id)}">${esc(o.card.name)}</span> <span class="dim">${esc(o.card.mana || '')} ${esc((o.card.type || '').split(' // ')[0])}</span>`;
+        const words = { hand: 'into your hand', bf: 'onto the battlefield', bft: 'onto the battlefield tapped', gy: 'into your graveyard', exile: 'into exile', bottom: 'on the bottom of your library', bottomR: 'on the bottom of your library', top: 'on top of your library' };
+        const open = d => pile.reveal || d === 'bf' || d === 'bft' || d === 'gy' || d === 'exile';      // a card taken without being shown stays unnamed
+        const move = async (xs, d) => {
+          if (d === 'top') { for (const x of xs.slice().reverse()) { const i = lib.indexOf(x); if (i >= 0) { lib.splice(i, 1); lib.unshift(x); } } return; }
+          if (d === 'bottom' || d === 'bottomR') { toBottom(d === 'bottomR' ? shuffle(xs.slice()) : xs); return; }
+          for (const x of xs) { if (d === 'bf' || d === 'bft') await putOntoA(x, c.p, d === 'bft'); else moveInst(x.uid, c.p, d === 'hand' ? 'hand' : d === 'gy' ? 'graveyard' : 'exile'); }
+        };
+        if (!human && !pl.bot) { manual++; say(`do this part by hand: ${oneLine(s.text, 160)}`); break; }
+        if (s.op === 'pileRest') {
+          let rest = here;
+          if (s.order && human && rest.length > 1) {         // "…then put them back in any order"
+            const order = [], left = rest.slice();
+            while (left.length > 1) { const i = await pickOption(`${c.name}: which card goes ${order.length ? 'next' : 'on top'}? (${left.length} left)`, left.map(lab)); order.push(left.splice(i == null || !left[i] ? 0 : i, 1)[0]); }
+            order.push(left[0]); rest = order;
+          }
+          await move(rest, s.dest);
+          if (s.order) say(`${pl.name} puts ${rest.length === 1 ? 'it' : 'them'} back${human && rest.length > 1 ? ' in the order they chose' : ''}`);
+          else if (rest.length) say(`${open(s.dest) ? rest.map(o => o.card.name).join(', ') : rest.length === 1 ? 'the other card' : `the other ${rest.length} cards`} ${rest.length === 1 ? 'goes' : 'go'} ${words[s.dest].replace('your', 'their')}${s.dest === 'bottomR' ? ' in a random order' : ''}`);
+          pile.cards = [];
+          break;
+        }
+        if (s.op === 'pileCast') {                             // "You may cast a spell from among them without paying its mana cost."
+          const mv = s.mv == null ? null : amt(s.mv, cx), opts = here.filter(o => !/\bLand\b/.test((o.card.type || '').split(' // ')[0]) && (!s.filter || fitsCard(s.filter, o.card)) && (mv == null || cmcOf(o) <= mv));
+          if (!opts.length) { say('there is no spell to cast among them'); break; }
+          let y = null;
+          if (pl.bot) y = opts.slice().sort((a, b) => cmcOf(b) - cmcOf(a))[0];
+          else { const i = await pickOption(`${c.name}: ${here.map(o => esc(o.card.name)).join(', ')} — cast which spell without paying its mana cost?`, [...opts.map(lab), '<span class="dim">None</span>']); if (i != null && opts[i]) y = opts[i]; }
+          if (y) { const g = findInst(y.uid); if (g && g.zone === 'library') await playCard(g, { alt: '{0}', free: true }); }
+          break;
+        }
+        const opts = here.filter(o => !s.filter || s.filter(o.card)), kN = s.k == null ? opts.length : Math.max(0, amt(s.k, cx));
+        const max = Math.min(kN, opts.length), min = s.all ? max : s.opt ? 0 : max, where = words[s.dest], seen = here.map(o => esc(o.card.name)).join(', ');
+        let got = [];
+        if (s.all || (min === max && max === opts.length)) got = opts.slice(0, max);
+        else if (!max) got = [];
+        else if (human) {
+          if (max === 1) { const i = await pickOption(`${c.name}: ${seen} — put which ${esc(s.what || '')} card ${where}?`.replace('  ', ' '), min ? opts.map(lab) : [...opts.map(lab), '<span class="dim">None</span>']); got = i != null && opts[i] ? [opts[i]] : min ? [opts[0]] : []; }
+          else for (let tries = 0; ; tries++) {
+            const ix = (await pickMany(`${c.name}: ${seen} — put ${min === max ? max : min ? `${min} to ${max}` : `up to ${max}`} ${esc(s.what || '')} cards ${where}`.replace('  ', ' '), opts.map(lab), opts.map((o, i) => i < min)) || []).filter(i => opts[i]);
+            if (ix.length <= max && ix.length >= min) { got = ix.map(i => opts[i]); break; }
+            if (tries >= 3) { got = [...new Set([...ix, ...opts.map((o, i) => i)])].slice(0, Math.max(min, Math.min(max, ix.length))).map(i => opts[i]); break; }
+            toast(min === max ? `Tick exactly ${max}` : `Tick ${min ? `${min} to ${max}` : `at most ${max}`}`, 2500);
+          }
+        } else {                                               // a bot keeps the dearest cards and throws away the cheapest
+          const keep = s.dest === 'hand' || s.dest === 'bf' || s.dest === 'bft' || s.dest === 'top';
+          got = opts.slice().sort((a, b) => keep ? cmcOf(b) - cmcOf(a) : cmcOf(a) - cmcOf(b)).slice(0, keep ? max : min);
+        }
+        await move(got, s.dest);
+        pile.cards = pile.cards.filter(o => !got.includes(o));
+        say(got.length ? `${pl.name} puts ${open(s.dest) || s.show ? got.map(o => o.card.name).join(', ') : got.length === 1 ? 'a card' : got.length + ' cards'} ${where.replace('your', 'their')}` : `${pl.name} takes none of them`);
+        if (got.length && (s.dest === 'bf' || s.dest === 'bft')) last = { k: 'perm', uid: got[got.length - 1].uid, uids: got.map(o => o.uid), p: c.p, pw: [0, 0] };
+        lastCond = got.length > 0;
+      } break;
+      case 'ctrsIn': {                                         // "…if it had counters on it, put those counters on The Ozolith."
+        const sf = selfF(), cs = c.ctrs && typeof c.ctrs === 'object' ? c.ctrs : null, put = []; if (!sf || !cs) break;
+        sf.x.counters = sf.x.counters || {};
+        for (const k of Object.keys(cs)) { const v = Math.max(0, Math.min(9999, Math.floor(+cs[k]) || 0)); if (!v || !/^[\w+\/ -]{1,24}$/.test(k)) continue; sf.x.counters[k] = (sf.x.counters[k] || 0) + v; put.push(`${v} ${k}`); }
+        if (put.length) say(`${put.join(', ')} counter${put.length > 1 || !/^1 /.test(put[0]) ? 's are' : ' is'} put on ${sf.x.card.name}`);
+      } break;
+      case 'ctrsOut': {                                        // "…you may move all counters from The Ozolith onto target creature."
+        const sf = selfF(), fs = perms(s), moved = []; if (!sf || !fs.length) break;
+        for (const k of Object.keys(sf.x.counters || {})) { const v = sf.x.counters[k]; if (!(v > 0)) continue; delete sf.x.counters[k]; moved.push(`${putCounters(fs[0].x, fs[0].p, k, v, c.p)} ${k}`); }
+        say(moved.length ? `${moved.join(', ')} counter${moved.length > 1 || !/^1 /.test(moved[0]) ? 's move' : ' moves'} from ${sf.x.card.name} onto ${fs[0].x.card.name}` : `${sf.x.card.name} has no counters to move`);
+      } break;
+      case 'voidPlay': {                                       // Dauthi Voidwalker: an exiled card an opponent owns with a void counter on it
+        const pool = []; G.players.forEach((q, i) => q.z.exile.forEach(y => { if (y.owner !== c.p && (y.counters || {}).void > 0 && !y.mp) pool.push(y); }));
+        if (!pool.length) { say('there is no exiled card with a void counter on it'); break; }
+        let y = pool.slice().sort((a, b) => cmcOf(b) - cmcOf(a))[0];
+        if (human) { const i = await pickOption(`${c.name}: which exiled card? You may play it this turn without paying its mana cost.`, pool.map(o => `<span data-prev="${esc(o.card.id)}">${esc(o.card.name)}</span> <span class="dim">${esc(o.card.mana || '')} · ${esc(G.players[o.owner].name)}</span>`)); if (i == null || !pool[i]) break; y = pool[i]; }
+        else if (!pl.bot) { say(`${pl.name} chooses an exiled card with a void counter on it, by hand`); break; }
+        y.mp = { p: c.p, k: turnKey(), free: 1 }; holdExiled(y, c.p);
+        say(`${pl.name} may play ${y.card.name} this turn without paying its mana cost`); if (human) toast(`${y.card.name}: you may play it this turn without paying its mana cost. It waits next to your hand.`, 4200);
       } break;
       case 'exileCastFree': {                                  // Etali, Primal Storm
         const got = [];
@@ -10854,8 +11048,24 @@ function extraTriggers(src, q) {
   }
   return by;
 }
+// "At the beginning of combat on your turn, if ~ has counters on it, …": is the "if" plainly false as the ability would
+// trigger? Only conditions about the game or about the permanent itself are judged here — one that speaks of "it" or
+// "that player" needs what set the ability off, and is left to be judged as the ability resolves.
+function ifFalseNow(src, q, text, ctx) {
+  const m = String(text).match(/^if ([^,]+), /i); if (!m) return false;
+  const cond = m[1].trim();
+  try {
+    const cc = castCondOf(cond);
+    if (cc) return ctx && ctx.ent != null && ctx.ent !== src.uid ? false : !cc(src);      // "When ~ enters, if you cast it, …"
+    if (!/^(?:(?:~|this [a-z]+) (?:has|is|isn't) |you (?:control|don't control|have) |an opponent (?:controls|has) |there (?:are|is) |it's (?:not )?your turn$)/i.test(cond)) return false;
+    if (/\b(?:it|its|that|those|them|they|their|this way|this turn|was|were|had|did|been|paid|wasn't|weren't|didn't|hadn't)\b/i.test(cond.replace(/\bit's (?:not )?your turn\b/gi, '').replace(/^((?:~|this [a-z]+) ha(?:s|ve) .*?) on it$/i, '$1'))) return false;
+    const f = findInst(src.uid); if (!f || (f.zone !== 'battlefield' && f.zone !== 'command')) return false;
+    return condCheck(cond, q, src, null) === false;
+  } catch (e) { return false; }
+}
 function pushAbility(src, q, text, extra = {}) {
   const sc = src.card, what = extra.kind === 'act' ? 'ability' : 'trigger';
+  if (extra.kind === 'trig' && G.rules && !extra.zc && ifFalseNow(src, q, text, extra.ctx)) return null;
   if (extra.kind === 'trig' && /\b(this ability triggers|do this) only once each turn\b/i.test(text)) {      // the second time in a turn nothing happens
     const k = strHash(text), now = turnKey(); src.onceT = src.onceT || {};
     if (src.onceT[k] === now) return null;
@@ -10943,7 +11153,7 @@ async function resolveAbility(f) {
       if (tg && tg.length) targetsChosen(q, tg, false);
       if (tg === null) { log(`${name} (${owner}): no target was chosen${prog.T.every(sp => !candidates(sp, q, src || f.x).length) ? ' because there is no legal one' : ''}, so it does nothing`, 't'); skip = true; }
     } else if (prog.T.length && tg.some(Boolean) && prog.T.every((sp, i) => !tg[i] || !tgAlive(tg[i], sp, q, src || f.x))) { log(`${name}: its targets are gone, so it does nothing (rule 608.2b)`, 't'); skip = true; }
-    if (!skip) await runProgram(prog, { p: q, src, srcUid: a.src, name, x: a.x || (a.kind === 'trig' && src && src.wasX) || 0, kicked: !!(src && src.wasKicked), cf: src ? src.wasCf : null, tg, it: a.ctx ? a.ctx.ent : null, hitP: a.ctx ? a.ctx.hitP : null, before: a.ctx ? a.ctx.before : null, spell: a.ctx ? a.ctx.spell : null, disc: a.ctx ? a.ctx.disc : null });
+    if (!skip) await runProgram(prog, { p: q, src, srcUid: a.src, name, x: a.x || (a.kind === 'trig' && src && src.wasX) || 0, kicked: !!(src && src.wasKicked), cf: src ? src.wasCf : null, tg, it: a.ctx ? a.ctx.ent : null, hitP: a.ctx ? a.ctx.hitP : null, before: a.ctx ? a.ctx.before : null, spell: a.ctx ? a.ctx.spell : null, disc: a.ctx ? a.ctx.disc : null, ctrs: a.ctx ? a.ctx.ctrs : null });
   }
   removeFromStack(f.x.uid);
 }
@@ -11196,6 +11406,7 @@ async function playCard(f0, opt = {}) {
   const myMain = f0.p === G.active && /^main/.test(phase()) && !stackItems().length;
   const pl0 = G.players[f0.p], name = pl0.name, bot = !!pl0.bot;
   if (G.rules && (pl0.epic || []).length && !/\bLand\b/.test(type)) { if (!bot) toast(`${name} can't cast spells for the rest of the game (epic)`, 3600); return; }
+  if (G.rules && f0.zone === 'exile' && f0.x.mp && f0.x.mp.free && opt.alt == null && !opt.free) opt = { ...opt, alt: '{0}', nocost: true };
   if (/\bLand\b/.test(type)) {
     if (f0.zone === 'exile' && f0.x.mp && f0.x.mp.cast) return toast(`${c.name} may be cast, not played as a land — and a land can't be cast`, 3600);
     const limit = landLimit(f0.p);
@@ -11289,7 +11500,7 @@ async function playCard(f0, opt = {}) {
   const cost = parseCost(opt.alt != null ? opt.alt : altSel ? altSel.mana : anyM ? anyManaCost(c.mana) : c.mana);
   let note = ((opt.alt != null ? opt.alt : altSel ? altSel.mana : c.mana) || 'no mana cost') + (anyM ? ' (with mana of any type)' : ''), xv = 0, kicked = false;
   if (altSel) note = altSel.kind === 'free' ? `nothing (${altSel.label.replace(/^Nothing: /, '')})` : `${altSel.mana} (${['evoke', 'overload', 'dash', 'blitz', 'warp', 'spectacle', 'surge', 'prowl', 'freerunning', 'impending', 'sneak'].includes(altSel.kind) ? altSel.kind : altSel.kind === 'web' ? 'web-slinging' : 'rather than its mana cost: ' + altSel.label.replace(/^.*?instead ?/, '').replace(/^[(—\s]+|\)$/g, '') })`;
-  if (opt.free) note = 'nothing (cast without paying its mana cost)'; else if (opt.kw) note += ` (${opt.kw})`; else if (opt.fb) note += ' (flashback)'; else if (opt.alt != null) note += ' (a different cost, chosen by hand)';
+  if (opt.free || opt.nocost) note = 'nothing (cast without paying its mana cost)'; else if (opt.kw) note += ` (${opt.kw})`; else if (opt.fb) note += ' (flashback)'; else if (opt.alt != null) note += ' (a different cost, chosen by hand)';
   if (altSel && altSel.co) note = `${altSel.words} (${altSel.kind === 'evoke' ? 'evoke' : 'rather than its mana cost'})`;
   // Deflecting Swat, Fierce Guardianship and friends: "If you control a commander, you may cast this spell without paying its mana cost."
   if (opt.alt == null && !altSel && /if you control a commander, you may cast this spell without paying its mana cost/i.test(c.text || '') && pl0.z.battlefield.some(y => y.cmdr) && (bot || await confirmBox(`${c.name}: you control a commander. Cast it without paying its mana cost?`))) { cost.colored = []; cost.generic = 0; cost.xs = 0; note = 'free (you control a commander)'; }
@@ -11451,17 +11662,17 @@ async function playCard(f0, opt = {}) {
     note += ` + ${ad.text}`;
     pays.push(async () => { if (co.life) pl0.life -= co.life; if (co.discard) await chooseDiscard(f0.p, 1, false, `${c.name} (additional cost)`); const said = picked.length ? extraCostPay(picked, f.x, f0.p) : ''; log(`${name} pays the additional cost of ${c.name}${said ? ': ' + said : ''}`, 't'); });
   }
-  if (G.rules) for (const w of wardOther(tg, f0.p)) {         // rule 702.21: ward's price is asked for as the spell is cast; without it the spell is not cast
+  if (G.rules) for (const w of wardOther(tg, f0.p, true)) {   // rule 702.21: ward's price is asked for as the spell is cast; without it the spell is not cast
     const co = w.co, hand = pl0.z.hand.filter(y => y.uid !== uid);
     if (!extraCostOK(co, f.x, f0.p) || (co.life && pl0.life < co.life) || (co.discard && !hand.length) || (co.mana && !canAdd(co.mana))) { if (!bot) toast(`${c.name}: you can't pay for ${w.name}'s ward (${w.text})`, 3600); return; }
-    if (!bot && !(await confirmBox(`${w.name} has ward — ${w.text}. Pay that as well to cast ${c.name}?`))) return;
+    if (!bot && !(await confirmBox(w.tax ? `${w.name}: a spell that targets it costs ${w.text.replace(/^pay /i, '')} more. Pay that to cast ${c.name}?` : `${w.name} has ward — ${w.text}. Pay that as well to cast ${c.name}?`))) return;
     const picked = (co.parts || []).length ? await extraCostChoose(co, f.x, f0.p, bot, c.name) : [];
     if (!picked) return;
     let dis = null;
     if (co.discard) { dis = hand.slice().sort((a, b) => cmcOf(a) - cmcOf(b))[0]; if (!bot && hand.length > 1) { const i = await pickOption(`${c.name}: discard which card? (${w.name}'s ward)`, hand.map(y => `<span data-prev="${esc(y.card.id)}">${esc(y.card.name)}</span>`)); if (i == null) return; dis = hand[i]; } }
     if (co.mana) addMana(co.mana);
-    note += ` + ward (${w.text})`;
-    pays.push(() => { if (co.life) pl0.life -= co.life; if (dis) moveInst(dis.uid, f0.p, 'graveyard'); if (picked.length) extraCostPay(picked, f.x, f0.p); log(`${name} pays for ${w.name}'s ward: ${w.text}`, 't'); });
+    note += w.tax ? ` + ${w.text.replace(/^pay /i, '')} (${w.name})` : ` + ward (${w.text})`;
+    pays.push(() => { if (co.life) pl0.life -= co.life; if (dis) moveInst(dis.uid, f0.p, 'graveyard'); if (picked.length) extraCostPay(picked, f.x, f0.p); log(w.tax ? `${name} pays ${w.text.replace(/^pay /i, '')} to aim ${c.name} at ${w.name}` : `${name} pays for ${w.name}'s ward: ${w.text}`, 't'); });
   }
   if (G.rules && !bot) {
     const pickOne = async (title, opts) => { if (!opts.length) return null; if (opts.length === 1) return opts[0]; const i = await pickOption(title, opts.map(o => `<span data-prev="${esc(o.card.id)}">${esc(o.card.name)}</span>`)); return i == null ? null : opts[i]; };
@@ -11516,7 +11727,7 @@ async function playCard(f0, opt = {}) {
   if (ad.discard && pl0.z.hand.filter(y => y.uid !== uid).length < ad.discard) { if (!bot) toast(`${c.name} can't be cast: you have no other card to discard`, 3400); return; }
   if (ad.life && pl0.life < ad.life) { if (!bot) toast(`${c.name} can't be cast: you can't pay ${ad.life} life`, 3400); return; }
   if (ad.sac || ad.discard || ad.life) { f = again(); if (!f) return; }
-  if (opt.alt == null || opt.fb || opt.free || opt.kw) {                 // "costs {N} more / less to cast": only generic mana moves (rule 601.2f)
+  if (opt.alt == null || opt.fb || opt.free || opt.kw || opt.nocost) {   // "costs {N} more / less to cast": only generic mana moves (rule 601.2f)
     const cc = costCut(c, f.p, tg, false, f0.zone);
     if (cc.more > 0) { cost.generic += cc.more; note += ` + ${cc.more} more: ${cc.whyMore}`; }      // a tax is owed even on a spell cast for nothing
     const off = Math.min(cc.cut, cost.generic);
@@ -12066,7 +12277,7 @@ function ctxExtra(items, f) {
       { const dn = +((kwText(c).match(/(?:^|\n|, )dredge (\d+)/i) || [])[1] || 0);
         if (dn) add.push(G.players[f.p].dredge === f.x.uid ? [`Dredge ${dn}: chosen for your next draw (click to undo)`, 'x:dredge'] : G.players[f.p].z.library.length >= dn ? [`Dredge ${dn}: instead of your next draw, mill ${dn} and return this to your hand`, 'x:dredge'] : [`Dredge ${dn}: not with fewer than ${dn} cards in your library`, 'x:none']); }
       if (hasKwLine(c, 'retrace')) add.push([`Cast with retrace: ${mc} and discard a land card`, 'x:rt']);
-      const es = escapeOf(c); if (es) add.push([`Cast with escape: ${es.mana} and exile ${es.n} other card${es.n > 1 ? 's' : ''} from your graveyard`, 'x:esc']);
+      const es = escapeOf(c, f.p); if (es) add.push([`Cast with escape${es.by ? ` (${es.by})` : ''}: ${es.mana} and exile ${es.n} other card${es.n > 1 ? 's' : ''} from your graveyard`, 'x:esc']);
       if ((k = kwCost(c, 'harmonize'))) add.push([`Cast with harmonize ${k} (you may tap a creature to pay less)`, 'x:harm']);
       if ((k = kwCost(c, 'mayhem')) && x.discT === turnKey()) add.push([`Cast with mayhem ${k} (it was discarded this turn)`, 'x:mayhem']);
     }
@@ -12116,7 +12327,7 @@ async function ctxExtraAct(a, f) {
   if (a === 'x:js') return playCard(f, { alt: (c.mana || '').split(' // ')[0], fb: true, kw: 'jump-start', discard: 1 });
   if (a === 'x:dredge') { const pl = G.players[f.p]; if (pl.dredge === f.x.uid) { delete pl.dredge; log(`${pl.name} will draw normally after all`); } else { pl.dredge = f.x.uid; log(`${pl.name} will dredge ${c.name} instead of their next draw`, 't'); } return render(); }
   if (a === 'x:rt') return playCard(f, { alt: (c.mana || '').split(' // ')[0], kw: 'retrace', discardLand: true });
-  if (a === 'x:esc') { const es = escapeOf(c); return es ? playCard(f, { alt: es.mana, kw: 'escape', exileGy: es.n }) : null; }
+  if (a === 'x:esc') { const es = escapeOf(c, f.p); return es ? playCard(f, { alt: es.mana, kw: 'escape', exileGy: es.n }) : null; }
   if (a === 'x:harm') return playCard(f, { alt: kwCost(c, 'harmonize'), fb: true, kw: 'harmonize', tapLess: true });
   if (a === 'x:mayhem') return playCard(f, { alt: kwCost(c, 'mayhem'), kw: 'mayhem' });
   if (a === 'x:foretell' || a === 'x:plot' || a === 'x:suspend') return setAside(f, a.slice(2));
@@ -13280,6 +13491,7 @@ function playableNow(x, p, zone) {
   if (!c.mana) return false;
   if (castLock(p, c, zone)) return false; const fast = /\bInstant\b/.test(type) || hasFlash(c, p) || (!!flashFee(c) && hasPrio(p) && !myMain && !!planPayment(p, castCost(c, p, zone, (c.mana || '').split(' // ')[0] + flashFee(c))));
   if (fast ? !hasPrio(p) : !myMain) return false;
+  if (zone === 'exile' && x.mp && x.mp.free) return !!planPayment(p, castCost(c, p, zone, '{0}'));
   if (planPayment(p, castCost(c, p, zone))) return true;
   // or for another cost it may be cast for: Fist of Suns, Omniscience, evoke…
   return altCosts(c, p, zone).some(a => !!planPayment(p, castCost(c, p, zone, a.mana)) && (!a.co || (extraCostOK(a.co, x, p) && (!a.co.life || pl.life >= a.co.life))));
