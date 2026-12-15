@@ -44,8 +44,23 @@ window.addEventListener('load', () => setTimeout(() => {
     const kwCache = new Map();
     const kwInCode = w => { if (!w) return true; if (!kwCache.has(w)) kwCache.set(w, new RegExp("[\\^/|(' \"`:]" + w.replace(/[^a-z' ]/g, '').replace(/ /g, '[ \\\\]+') + "\\b").test(src)); return kwCache.get(w); };
     const PARSED = new Map(); let curCard = '', curPop = false;
-    const HEADS = new Map(); const STAT = new Map();
-    const progOf = e => { try { let pr = effectProgram(e); if (pr.manual.length && /\bthat (much|many)\b/i.test(e)) { const p2 = effectProgram(e.replace(/\bthat (much|many)\b/gi, '2')); if (p2.manual.length < pr.manual.length) pr = p2; } if (Q === 'parsed') for (const st of pr.steps) { if (st.op === 'manual') continue; const { text, ...rest } = st; const k = st.op + '\t' + norm(text || ''); const v = PARSED.get(k) || { n: 0, pop: 0, eg: curCard, js: JSON.stringify(rest, (kk, vv) => vv instanceof RegExp ? String(vv) : vv).slice(0, 400), T: JSON.stringify((pr.T || []).map(t => t.raw || t)).slice(0, 160) }; v.n++; if (curPop) v.pop++; PARSED.set(k, v); } return pr; } catch (er) { return { manual: ['(error) ' + er.message], steps: [] }; } };
+    const HEADS = new Map(); const STAT = new Map(); const CULP = new Map(), CSEEN = new Set();
+    const progOf = e => { try { let pr = effectProgram(e); if (pr.manual.length && /\bthat (much|many)\b/i.test(e)) { const p2 = effectProgram(e.replace(/\bthat (much|many)\b/gi, '2')); if (p2.manual.length < pr.manual.length) pr = p2; } if (Q === 'culprit' && pr.manual.length && !CSEEN.has(curCard + '|' + e)) { CSEEN.add(curCard + '|' + e); const bad = [];
+        const fineProg = t => { try { return !effectProgram(t).manual.length; } catch (x) { return false; } };
+        const fineAlone = t => fineProg(t + '.');
+        for (const ln of e.split('\n')) { const ss = ln.split(/(?<=\.)\s+/).map(q => q.trim().replace(/\.$/, '')).filter(Boolean);
+          for (let i = 0; i < ss.length; i++) { const s1 = ss[i];
+            if (fineAlone(s1)) continue;
+            // a sentence that only means something beside its neighbour: "You may pay {2}. If you do, …"  "Otherwise, …"
+            if (i + 1 < ss.length && fineProg(s1 + '. ' + ss[i + 1] + '.')) { i++; continue; }
+            if (i > 0 && fineProg(ss[i - 1] + '. ' + s1 + '.')) continue;
+            const core = s1.replace(/^(?:then )?(?:if|when) (?:you|they|that player|the player) (?:do|does|don't|doesn't|can't|cannot), /i, '').replace(/^otherwise, /i, '').replace(/^then /i, '');
+            if (core !== s1 && fineAlone(core)) continue;
+            if (/^(?:you|that player|they|its controller|any player) may (?:pay|sacrifice|discard|exile|return|remove|tap|reveal)\b/i.test(core) && i + 1 < ss.length && /^(?:if|when) /i.test(ss[i + 1])) continue;      // a price: what it buys is the sentence to look at
+            bad.push(core);
+          } }
+        for (const k0 of (bad.length ? bad : ['(only as a chain) ' + pr.manual[0]])) { const k = norm(k0), v = CULP.get(k) || { n: 0, pop: 0, eg: curCard }; v.n++; if (curPop) v.pop++; CULP.set(k, v); } }
+      if (Q === 'parsed') for (const st of pr.steps) { if (st.op === 'manual') continue; const { text, ...rest } = st; const k = st.op + '\t' + norm(text || ''); const v = PARSED.get(k) || { n: 0, pop: 0, eg: curCard, js: JSON.stringify(rest, (kk, vv) => vv instanceof RegExp ? String(vv) : vv).slice(0, 400), T: JSON.stringify((pr.T || []).map(t => t.raw || t)).slice(0, 160) }; v.n++; if (curPop) v.pop++; PARSED.set(k, v); } return pr; } catch (er) { return { manual: ['(error) ' + er.message], steps: [] }; } };
 
     // One card → [{ tag, line, why }]. Tags ending in a space or ~ are understood; the others are not.
     // A card with two parts is read only when both parts are: the other face, the other half, the adventure.
@@ -179,6 +194,8 @@ window.addEventListener('load', () => setTimeout(() => {
         throw { done: true };
       }
       // dump : every unread line of every kind, one per row: kind, how many cards, popular, in decks, the line, an example card
+      // culprit : among effects left by hand, the single sentences the game does not understand on their own, most cards first
+      if (Q === 'culprit') { for (const [k, v] of [...CULP].sort((a, b) => (b[1].n + 4 * b[1].pop) - (a[1].n + 4 * a[1].pop))) out.push([v.n, v.pop, k, v.eg].join('\t')); throw { done: true }; }
       if (Q === 'heads') { for (const [k, v] of [...HEADS].sort((a, b) => (b[1].n + 4 * b[1].pop) - (a[1].n + 4 * a[1].pop))) out.push([v.n, v.pop, k, v.eg].join('\t')); throw { done: true }; }
       if (Q === 'statics') { for (const [k, v] of [...STAT].sort((a, b) => (b[1].n + 4 * b[1].pop) - (a[1].n + 4 * a[1].pop))) out.push([v.n, v.pop, k, v.eg].join('\t')); throw { done: true }; }
       if (Q === 'parsed') { for (const [k, v] of PARSED) out.push([k, v.n, v.pop, v.eg, v.js, v.T].join('\t')); throw { done: true }; }
