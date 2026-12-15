@@ -41,7 +41,14 @@ window.addEventListener('load', () => setTimeout(() => {
     const progOf = e => { try { const pr = effectProgram(e.replace(/\bthat (much|many)\b/gi, '2')); if (Q === 'parsed') for (const st of pr.steps) { if (st.op === 'manual') continue; const { text, ...rest } = st; const k = st.op + '\t' + norm(text || ''); const v = PARSED.get(k) || { n: 0, pop: 0, eg: curCard, js: JSON.stringify(rest, (kk, vv) => vv instanceof RegExp ? String(vv) : vv).slice(0, 400), T: JSON.stringify((pr.T || []).map(t => t.raw || t)).slice(0, 160) }; v.n++; if (curPop) v.pop++; PARSED.set(k, v); } return pr; } catch (er) { return { manual: ['(error) ' + er.message], steps: [] }; } };
 
     // One card → [{ tag, line, why }]. Tags ending in a space or ~ are understood; the others are not.
+    // A card with two parts is read only when both parts are: the other face, the other half, the adventure.
     function auditCard(c) {
+      const rows = auditOne(c);
+      let other = null; try { other = layoutOf(c) ? faceCard(c, 1) : null; } catch (e) { other = null; }
+      if (other && other !== c) rows.push(...auditOne(other));
+      return rows;
+    }
+    function auditOne(c) {
       const card = { ...c, img: '', sm: '', back: '' }, type = (card.type || '').split(' // ')[0], spell = /\b(Instant|Sorcery)\b/.test(type), rows = [];
       curCard = c.name; curPop = !!(c.rank && c.rank <= 3000);
       const add = (tag, line, why) => rows.push({ tag, line, why: why || '' });

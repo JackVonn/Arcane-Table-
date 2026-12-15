@@ -676,6 +676,14 @@ const Cards = {
   customs() { return [...this.byId.values()].filter(c => c.custom).sort((a, b) => a.name.localeCompare(b.name)); },
 };
 function cacheCards(cs) { Cards.add(cs); DB.putCards(cs).catch(e => console.warn(e)); }
+// Cards saved by an earlier version know only the front of a two-part card. Its other cost and size are looked up once.
+async function refreshFaces() {
+  const old = [...Cards.byId.values()].filter(c => !c.custom && c.layout === undefined && String(c.name).includes(' // ') && /^[0-9a-f]{8}-[0-9a-f-]{27}$/.test(c.id));
+  for (let i = 0; i < old.length; i += 75) {
+    try { const j = await sf(`${API}/cards/collection`, { identifiers: old.slice(i, i + 75).map(c => ({ id: c.id })) }); cacheCards((j.data || []).map(slim)); }
+    catch (e) { return; }                                        // offline: next time
+  }
+}
 
 /* ====================== Scryfall ====================== */
 let lastCall = 0;
@@ -712,6 +720,9 @@ function slim(c) {
     arena: (c.games || []).includes('arena'),
     uri: c.scryfall_uri || '',
     bpt: f[1] && f[1].power != null ? f[1].power + '/' + f[1].toughness : '',
+    // a card with two parts (two faces, two halves, a creature and its adventure): how they go together, and the second one's cost, loyalty and colour
+    ...(f.length > 1 ? { layout: c.layout || '', bmana: f[1].mana_cost || '', bloy: f[1].loyalty || '', bcol: (f[1].colors || f[1].color_indicator || []).join('') } : {}),
+    ...(pick('defense') != null ? { def: String(pick('defense')) } : {}),
     mvid: (c.multiverse_ids || [])[0] || 0,          // Gatherer's id for this card
     ci: Array.isArray(c.color_identity) ? c.color_identity.join('') : undefined,      // colour identity, for Commander deck checks
   };
@@ -2101,6 +2112,7 @@ function draw(p, n = 1) {
   }
   if (left > 0) { log(`${pl.name} tried to draw from an empty library!`, 't'); if (G.rules) pl.drewEmpty = true; }
 }
+const taxName = c => ((c.band && Cards.byId.get(c.band)) || c).name;      // a card cast as its other face is still that card
 function cname(x, from, to) { return (PUBLIC.has(from) || PUBLIC.has(to)) && !x.faceDown ? x.card.name : 'a card'; }
 // Puts a permanent into its owner's graveyard. A commander dies like anything else — its own "dies" ability and
 // everyone's "whenever a creature dies" see it — and then goes to the command zone (rule 903.9a).
@@ -2127,9 +2139,21 @@ function spared(x, p, noRegen) {
   }
   return false;
 }
+// "If ~ would be put into a graveyard from anywhere, exile it instead." (the back of a disturb card) / "…reveal ~ and
+// shuffle it into its owner's library instead." (Darksteel Colossus): where it goes instead, or ''
+function gyInstead(card) {
+  return memoize(card, 'gyrep', () => {
+    if (!/would be put into a graveyard from anywhere/i.test(card.text || '')) return '';
+    for (const l of trigLines(card)) {
+      if (/^if (?:~|this [a-z]+) would be put into a graveyard from anywhere, exile it instead\.?$/i.test(l)) return 'exile';
+      if (/^if (?:~|this [a-z]+) would be put into a graveyard from anywhere, reveal (?:~|it) and shuffle it into its owner's library instead\.?$/i.test(l)) return 'library';
+    }
+    return '';
+  });
+}
 function fireMonstrous(x, p) { for (const line of linesOf(x)) { const m = line.match(/^when (?:~|this creature) becomes monstrous, (.+)$/i); if (m) pushAbility(x, p, m[1], { ctx: {}, kind: 'trig' }); } }
 // Puts a card onto the battlefield, tapped if asked: it is tapped before anything looks at it
-function putOnto(x, p, tapped) { if (tapped) x.entT = true; try { moveInst(x.uid, p, 'battlefield'); } finally { delete x.entT; } }
+function putOnto(x, p, tapped, flipped) { if (tapped) x.entT = true; if (flipped) x.entFlip = true; try { moveInst(x.uid, p, 'battlefield'); } finally { delete x.entT; delete x.entFlip; } }
 function moveInst(uid, toP, toZone, pos = 'top') {
   const f = findInst(uid); if (!f) return;
   const { p: fromP, zone: fromZone, i, x } = f;
@@ -2137,10 +2161,16 @@ function moveInst(uid, toP, toZone, pos = 'top') {
   if (fromP === toP && fromZone === toZone && toZone !== 'library') return;
   let mad = '';                                         // madness (rule 702.35): discarded into exile instead, and it may be cast from there
   if (G.rules && fromZone === 'hand' && toZone === 'graveyard' && !x.token && (mad = kwCost(x.card, 'madness'))) toZone = 'exile';
+  if (G.rules && toZone === 'graveyard' && !x.token && !x.abil) {      // "If this would be put into a graveyard from anywhere, exile it instead."
+    const rp = gyInstead(x.card);
+    if (rp === 'exile') toZone = 'exile';
+    else if (rp === 'library') { toZone = 'library'; x.shufIn = true; }
+  }
   if (fromZone === 'battlefield' && toZone !== 'battlefield') x.lkKw = G.rules && !x.faceDown ? [...kws(x, fromP)] : undefined;      // its keywords as it left (persist, undying)
   if (fromZone === 'battlefield' && toZone !== 'battlefield') x.lkPT = G.rules && isCreature(x) ? pt(x, fromP) : undefined;      // its power and toughness as it left (Shirei, Massacre Girl, Known Killer)
   G.players[fromP].z[fromZone].splice(i, 1);
   if (fromZone === 'battlefield') leaveBattlefield(x, toZone === 'battlefield');
+  const wasView = !!G.rules && fromZone === 'battlefield' && toZone !== 'battlefield' && !x.faceDown && !!x.base && !x.token;      // its other face, or the level it had reached: what watches it leave sees that
   const wasFD = !!G.rules && fromZone === 'battlefield' && toZone !== 'battlefield' && !!x.faceDown && !!x.base && !x.token;      // a face-down permanent leaving: everything that watches sees the 2/2 it was, then it is revealed
   if (fromZone === 'battlefield' && toZone !== 'battlefield' && BATCH) BATCH.left.push({ x, p: fromP, fd: !!x.faceDown });
   if (fromZone === 'battlefield' && toZone !== 'battlefield' && G.rules) G.players[fromP].leftT = turnKey();      // "if a permanent left the battlefield under your control this turn" (revolt)
@@ -2148,8 +2178,16 @@ function moveInst(uid, toP, toZone, pos = 'top') {
   if (toZone !== 'stack') delete x.paid;
   const who = G.players[toP].name;
   if (x.token && toZone !== 'battlefield') { log(x.copy ? `the copy of ${x.card.name} is gone` : `${x.card.name} token is gone`); if (G.rules && fromZone === 'battlefield') leftTriggers(x, fromP, toZone); return render(); }
-  if (toZone !== 'battlefield') { x.tapped = false; x.counters = {}; x.flipped = false; if (!wasFD && !(toZone === 'stack' && ((x.faceDown && x.fdK) || x.view))) faceUpNow(x); }      // a spell cast face down stays so on the stack
-  else if (fromZone !== 'battlefield' && x.card.loy && !isNaN(+x.card.loy)) x.counters = { loyalty: +x.card.loy };
+  if (toZone !== 'battlefield') { x.tapped = false; x.counters = {}; x.flipped = false; if (!wasFD && !wasView && !(toZone === 'stack' && ((x.faceDown && x.fdK) || x.view))) faceUpNow(x); }      // a spell cast face down stays so on the stack
+  else if (fromZone !== 'battlefield') {
+    const b0 = x.base || x.card, lay = layoutOf(b0);
+    // it enters showing its other face: returned "transformed", or cast as its other face
+    if (x.entFlip ? lay === 'transform' || lay === 'flip' : x.view === 'f1' && (lay === 'transform' || lay === 'modal_dfc')) x.flipped = true;
+    delete x.entFlip;
+    if (x.view === 'f0' || x.view === 'f1') delete x.view;
+    bandSync(x);
+    if (x.card.loy && !isNaN(+x.card.loy)) x.counters = { loyalty: +x.card.loy };
+  }
   const dest = G.players[toP].z[toZone];
   if (toZone === 'library' && pos === 'top') dest.unshift(x); else dest.push(x);
   const nm = cname(x, fromZone, toZone);
@@ -2160,7 +2198,9 @@ function moveInst(uid, toP, toZone, pos = 'top') {
   if (toZone === 'battlefield' && fromZone !== 'battlefield') { x.sick = true; if (G.rules) enterBattlefield(x); }
   if (G.rules && fromZone === 'battlefield' && toZone !== 'battlefield') leftTriggers(x, fromP, toZone);
   if (wasFD) { faceUpNow(x); log(`The face-down card was ${x.card.name}`, 't'); }
-  if (fromZone === 'exile') for (const k of ['mp', 'foretold', 'plotted', 'susp', 'warpX', 'rebound', 'mad', 'hidBy']) delete x[k];
+  if (wasView) faceUpNow(x);
+  if (x.shufIn) { delete x.shufIn; if (toZone === 'library') { shuffle(G.players[x.owner].z.library); log(`${x.card.name} is shuffled into its owner's library instead`, 't'); } }
+  if (fromZone === 'exile') for (const k of ['adv', 'mp', 'foretold', 'plotted', 'susp', 'warpX', 'rebound', 'mad', 'hidBy']) delete x[k];
   if (G.rules && fromZone === 'hand' && (toZone === 'graveyard' || mad)) { x.discT = turnKey(); watchDiscard(fromP, x); }
   if (mad) { x.mad = true; pushAbility(x, x.owner, `Madness: you may cast ~ for ${mad}. If you don't, put it into your graveyard.`, { ctx: {}, kind: 'trig', zc: { k: 'madness', uid: x.uid, cost: mad } }); }
   if (G.rules && toZone === 'graveyard' && fromZone !== 'battlefield' && !x.abil) watchGraveAny(x);
@@ -2280,7 +2320,7 @@ function ciHTML(x, hidden = false, bp = -1) {
     if (x.saddledT != null && x.saddledT === turnKey()) badges += '<div class="atkb att" title="Saddled until end of turn">🐎 saddled</div>';
   }
   const ctr = Object.entries(x.counters || {}).filter(([, v]) => v).map(([k, v]) => `<span class="ctr">${k === 'loyalty' ? '◆' + v : k === '+1/+1' ? '+' + v + '/+' + v : k === '-1/-1' ? '−' + v + '/−' + v : esc(k) + ' ' + v}</span>`).join('');
-  return `<div class="ci ${x.tapped ? 'tapped' : ''} ${x.token ? 'token' : ''}${cls}" draggable="true" data-uid="${x.uid}" ${back ? '' : `data-prev="${c.id}" ${x.flipped ? 'data-pb="1"' : ''}`}>` +
+  return `<div class="ci ${x.tapped ? 'tapped' : ''} ${x.token ? 'token' : ''}${cls}" draggable="true" data-uid="${x.uid}" ${back ? '' : `data-prev="${esc(c.id)}" ${x.flipped && c.back ? 'data-pb="1"' : ''}`}>` +
     (back ? '<div class="cback"></div>' : faceHTML(c, false, x.flipped && !!c.back)) + (ctr ? `<div class="ctrs">${ctr}</div>` : '') + badges +
     (x.atk ? `<div class="atkb" title="Attacking ${esc(x.atk)}">⚔ ${esc(x.atk)}</div>` : '') + `</div>`;
 }
@@ -2292,7 +2332,7 @@ function handHTML(pl, p) {
     return ciHTML(x).replace('<div class="ci ', `<div title="Your commander. Double-click to cast it${tax ? ` (costs {${tax}} more: commander tax)` : ''}. It is not part of your hand, so it never counts towards your hand size." ${tax ? `data-tax="+${tax}"` : ''} class="ci cmdr `);
   }).join('');
   // cards in exile that may be played for now ("Exile the top card of your library. You may play it this turn.") sit next to the hand
-  const ex = pl.z.exile.filter(x => mayPlay(x, p)).map(x => ciHTML(x).replace('<div class="ci ', `<div title="In exile. You may play it ${x.mp.next ? 'until the end of your next turn' : 'this turn'}: double-click it." data-mp="exile · ${x.mp.next ? 'next turn' : 'this turn'}" class="ci mayplay `)).join('');
+  const ex = pl.z.exile.filter(x => mayPlay(x, p)).map(x => ciHTML(x).replace('<div class="ci ', `<div title="In exile. You may play it ${x.mp.keep ? 'for as long as it stays there' : x.mp.next ? 'until the end of your next turn' : 'this turn'}: double-click it." data-mp="exile · ${x.adv ? 'on an adventure' : x.mp.keep ? 'may be played' : x.mp.next ? 'next turn' : 'this turn'}" class="ci mayplay `)).join('');
   // the top card of the library, when a permanent lets its owner look at it or play it (Courser of Kruphix, Future Sight)
   const tc = G.rules ? topCard(p) : null;
   const top = tc ? ciHTML(tc.x).replace('<div class="ci ', `<div title="The top card of your library. ${tc.play ? 'You may play it from there: double-click it.' : 'You may look at it.'}" data-mp="${tc.play ? 'top of library' : 'top of library · look only'}" class="ci mayplay ${tc.play ? '' : 'lookonly'} `) : '';
@@ -3171,7 +3211,7 @@ document.addEventListener('dblclick', e => {
   const ci = e.target.closest && e.target.closest('.ci[data-uid]'); if (!ci) return;
   const f = findInst(+ci.dataset.uid); if (!f) return;
   if (!canControl(f.p)) return notYours(f.p);
-  if (G.rules && (f.zone === 'hand' || f.zone === 'command' || (f.zone === 'exile' && mayPlay(f.x, f.p)) || (f.zone === 'library' && topPlay(f.x, f.p)))) return playCard(f);
+  if (G.rules && (f.zone === 'hand' || f.zone === 'command' || (f.zone === 'exile' && mayPlay(f.x, f.p)) || (f.zone === 'library' && topPlay(f.x, f.p)))) return playAny(f);
   if (G.rules && f.zone !== 'battlefield' && f.zone !== 'stack') return toast('Cards only come back from there through a card effect: right-click it to move it', 3200);
   if (['hand', 'command', 'graveyard', 'exile', 'library'].includes(f.zone)) moveInst(f.x.uid, f.p, 'battlefield');
 });
@@ -4201,7 +4241,7 @@ function costText(cost) {
 // commander tax, then what the table adds (Thalia), then what comes off. Only generic mana moves (601.2f).
 function castCost(c, p, zone, mana) {
   const cost = parseCost(mana != null ? mana : c.mana);
-  if (zone === 'command') cost.generic += 2 * ((G.players[p].tax || {})[c.name] || 0);
+  if (zone === 'command') cost.generic += 2 * ((G.players[p].tax || {})[taxName(c)] || 0);
   const m = costCut(c, p, [], true);
   cost.generic = Math.max(0, cost.generic + m.more - m.cut);
   return cost;
@@ -4855,7 +4895,7 @@ function unwatchedNote(x, p) {
    at, is named in the log the moment the card is played, so the players know to apply it themselves. As with
    trigWatched, what "the code looks at" is read out of the game's own code, so the two can't drift apart. */
 // Keyword abilities with rules behind them, beyond the plain ones in KEYWORDS
-const KW_OWN = /^(enchant .+|(?:dash|blitz|warp|spectacle|surge|prowl|freerunning|sneak|web-slinging|buyback|entwine|replicate|multikicker|offspring|squad|harmonize|mayhem|foretell|plot|madness|miracle) (\{[^}]+\})+|(?:impending|suspend) \d+\s*[—-]\s*(\{[^}]+\})+|casualty \d+|bargain|gift (?:a card|a tapped fish|a treasure|a food)|jump-start|retrace|rebound|spree|tiered|(?:commander )?ninjutsu (\{[^}]+\})+|station|start your engines!|compleated|affinity for [a-z ]+|tribute \d+|amplify \d+|bestow (\{[^}]+\})+|prototype (\{[^}]+\})+ — \d+\/\d+|cleave (\{[^}]+\})+|emerge (\{[^}]+\})+|reconfigure (\{[^}]+\})+|fortify (\{[^}]+\})+|equip [a-z]+ (\{[^}]+\})+|escalate (\{[^}]+\})+|kicker (\{[^}]+\})+ and\/or (\{[^}]+\})+|(?:mega)?morph(?: |—).+|disguise(?: |—).+|bloodthirst \d+|sunburst|unleash|devour \d+|dredge \d+|scavenge (\{[^}]+\})+|encore (\{[^}]+\})+|saddle \d+|equip(?: legendary creature| commander)? (\{[^}]+\})+|crew \d+|cycling (\{[^}]+\})+|flashback (\{[^}]+\})+|kicker (\{[^}]+\})+|convoke|improvise|delve|affinity for artifacts|cascade|evoke (\{[^}]+\})+|overload (\{[^}]+\})+|changeling|undaunted|exalted|eternalize (\{[^}]+\})+|embalm (\{[^}]+\})+|living weapon|job select|for mirrodin!|graft \d+|modular \d+|toxic \d+|ward (\{[^}]+\})+|protection from .+)$/i;
+const KW_OWN = /^(enchant .+|(?:dash|blitz|warp|spectacle|surge|prowl|freerunning|sneak|web-slinging|buyback|entwine|replicate|multikicker|offspring|squad|harmonize|mayhem|foretell|plot|madness|miracle) (\{[^}]+\})+|(?:impending|suspend) \d+\s*[—-]\s*(\{[^}]+\})+|casualty \d+|bargain|gift (?:a card|a tapped fish|a treasure|a food)|jump-start|retrace|rebound|spree|tiered|(?:commander )?ninjutsu (\{[^}]+\})+|station|start your engines!|compleated|daybound|nightbound|disturb (\{[^}]+\})+|more than meets the eye (\{[^}]+\})+|aftermath|fuse|affinity for [a-z ]+|tribute \d+|amplify \d+|bestow (\{[^}]+\})+|prototype (\{[^}]+\})+ — \d+\/\d+|cleave (\{[^}]+\})+|emerge (\{[^}]+\})+|reconfigure (\{[^}]+\})+|fortify (\{[^}]+\})+|equip [a-z]+ (\{[^}]+\})+|escalate (\{[^}]+\})+|kicker (\{[^}]+\})+ and\/or (\{[^}]+\})+|(?:mega)?morph(?: |—).+|disguise(?: |—).+|bloodthirst \d+|sunburst|unleash|devour \d+|dredge \d+|scavenge (\{[^}]+\})+|encore (\{[^}]+\})+|saddle \d+|equip(?: legendary creature| commander)? (\{[^}]+\})+|crew \d+|cycling (\{[^}]+\})+|flashback (\{[^}]+\})+|kicker (\{[^}]+\})+|convoke|improvise|delve|affinity for artifacts|cascade|evoke (\{[^}]+\})+|overload (\{[^}]+\})+|changeling|undaunted|exalted|eternalize (\{[^}]+\})+|embalm (\{[^}]+\})+|living weapon|job select|for mirrodin!|graft \d+|modular \d+|toxic \d+|ward (\{[^}]+\})+|protection from .+)$/i;
 // Lines that are about building a deck or drafting, or only repeat what the type line says: nothing to do in a game
 const KW_NO_GAME = /^(partner|partner with .+|partner—.+|friends forever|choose a background|doctor's companion|companion — .+|~ can be your commander\.?|a deck can have (any number of|up to \w+) cards named ~\.?|draft this card face up\.?|.* is your commander, choose a color before the game begins\.?)$/i;
 const isKwLine = l => !/[.:]/.test(l) && l.length <= 90 && !/^•/.test(l) && !/^choose (one|two|three|one or both|one or more|any number|up to \w+)\b/i.test(l);
@@ -4893,6 +4933,8 @@ function staticReaders() {
 function staticRead(line, card) {
   const name = card.name.split(' // ')[0], vs = [line, line.replace(/~/g, name), line.replace(/~/g, 'this creature')];
   if (KW_NO_GAME.test(line)) return true;
+  if (/^if (?:~|this [a-z]+) would be put into a graveyard from anywhere, (?:exile it|reveal (?:~|it) and shuffle it into its owner's library) instead\.?$/i.test(line)) return true;      // gyInstead
+  if (/^if it's neither day nor night, it becomes day as (?:~|this [a-z]+) enters\.?$/i.test(line)) return true;      // dayCheck
   if (/^(?:~|this creature) can't be blocked\.$/i.test(line)) return true;                         // printedKeywords
   // entersTapped and entersWithCounters: they read the line or say "Check:" when the condition is beyond them
   if (/^(?:if .+, )?(?:~|it|this [a-z]+) enters(?: the battlefield)? tapped\b/i.test(line) || /^as (?:~|this [a-z]+) enters(?: the battlefield)?, you may (?:pay \d+ life|reveal an? \w+(?: or \w+)? card from your hand)\. if you don't, (?:~|it|this [a-z]+) enters(?: the battlefield)? tapped\.?$/i.test(line)) return true;
@@ -5096,11 +5138,51 @@ function bandCard(card, n) {
 const FACEDOWN = { id: 'face-down', name: 'Face-down creature', mana: '', cmc: 0, type: 'Creature', text: '', pt: '2/2', loy: '', img: '', sm: '', back: '', fd: true };
 const FACEDOWN_WARD = { ...FACEDOWN, id: 'face-down-ward', text: 'Ward {2}' };
 const FD_KW = /(?:^|\n)(Megamorph|Morph|Disguise)(?: |—)([^\n]+)/i;
+// A card with two parts — two faces, two halves, a creature and its adventure — and how the parts go together:
+// 'transform' and 'flip' turn over on the battlefield, 'modal_dfc' is played as either face, 'split' and 'adventure'
+// are cast as either part, 'prepare' is a creature that can cast a copy of its spell. '' for every other card.
+const TWO_PART = ['transform', 'modal_dfc', 'split', 'adventure', 'flip', 'prepare'];
+function layoutOf(card) {
+  if (!card || String(card.name || '').indexOf(' // ') < 0) return '';
+  return memoize(card, 'layout', () => {
+    if (card.layout != null) return TWO_PART.includes(card.layout) ? card.layout : '';
+    // a card saved by an earlier version: worked out from what it says
+    const t = String(card.type || '').split(' // '), tx = card.text || '';
+    if (/\b(Adventure|Omen)\b/.test(t[1] || '')) return 'adventure';
+    if (card.back) return /\b(transforms?|transformed|daybound|disturb|craft with|convert|more than meets the eye)\b/i.test(tx) || /\b(Battle|Saga)\b/.test(t[0]) ? 'transform' : 'modal_dfc';
+    if (/\bflip (?:it|him|her|this creature)\b/i.test(tx)) return 'flip';
+    if (/enters prepared|becomes prepared/i.test(tx)) return 'prepare';
+    return /\b(Instant|Sorcery|Room)\b/.test(t[1] || '') ? 'split' : '';
+  });
+}
+const twoSided = card => ['transform', 'modal_dfc', 'flip'].includes(layoutOf(card));
+const manaValueOf = mana => { const pc = parseCost(mana || ''); return pc.generic + pc.colored.length; };
+// One part of a two-part card as a card of its own (0 the first, 1 the second): the other face, the other half, the adventure
+function faceCard(card, i) {
+  return memoize(card, 'face' + i, () => {
+    const lay = layoutOf(card), names = card.name.split(' // '), types = String(card.type || '').split(' // '), manas = String(card.mana || '').split(' // ');
+    if (!lay || !names[i]) return card;
+    const same = lay === 'transform' || lay === 'flip';            // the other face of the same permanent: no cost of its own, the same mana value
+    const two = lay === 'transform' || lay === 'modal_dfc';        // two real faces, each with its own picture
+    const mana = i ? (card.bmana != null ? card.bmana : manas[1] || '') : manas[0] || '';
+    return { ...card, id: card.id + '~f' + i, name: names[i], type: types[i] || types[0] || '', mana,
+      cmc: same || (lay !== 'split' && !i) ? card.cmc : manaValueOf(mana), text: faceText(card, !!i),
+      pt: i ? card.bpt || '' : card.pt || '', loy: i ? card.bloy || '' : card.loy || '', col: i ? card.bcol || '' : card.col,
+      img: i && two && card.back ? card.back : card.img, sm: i && two && (card.backSm || card.back) ? card.backSm || card.back : card.sm,
+      back: '', backSm: '', layout: '', bmana: '', bpt: '', bloy: '', bcol: '', face: i, lay, band: card.id };
+  });
+}
 // A card cast another way that changes what it is (x.view): with bestow it is an Aura with enchant creature, as a
 // prototype it has the other mana cost, colour and size, with cleave it has lost the words in square brackets.
 function viewCard(base, view) {
+  if (view === 'f0' || view === 'f1') return faceCard(base, +view[1]);
   return memoize(base, 'view-' + view, () => {
     const t = faceText(base, false), lines = t.split('\n'), not = re => lines.filter(l => !re.test(l));
+    if (view === 'fuse' && layoutOf(base) === 'split') {         // both halves as one spell: what the first says, then what the second says
+      const a = faceCard(base, 0), b = faceCard(base, 1), body = c => c.text.split('\n').filter(l => !/^Fuse\b/i.test(l));
+      return { ...base, id: base.id + '~fuse', type: /\bSorcery\b/.test(a.type + b.type) ? 'Sorcery' : 'Instant', mana: a.mana + b.mana, cmc: manaValueOf(a.mana) + manaValueOf(b.mana),
+        text: [...body(a), ...body(b)].join('\n'), layout: '', bmana: '', back: '', backSm: '', band: base.id };
+    }
     if (view === 'bestow' && /(?:^|\n)Bestow\b/i.test(t)) return { ...base, id: base.id + '~bestow', type: 'Enchantment — Aura', pt: '', text: ['Enchant creature', ...not(/^Bestow\b/i)].join('\n'), band: base.id };
     if (view === 'proto') {
       const m = t.match(/(?:^|\n)Prototype ((?:\{[^}]+\})+) — (\d+\/\d+)/i); if (!m) return base;
@@ -5116,11 +5198,99 @@ function bandSync(x) {
   let c = base;
   if (x.faceDown) c = base.fd ? base : x.fdK === 'disguise' || x.fdK === 'cloak' ? FACEDOWN_WARD : FACEDOWN;
   else if (x.view) c = viewCard(base, x.view);
+  else if (x.flipped && twoSided(base)) c = faceCard(base, 1);     // its other face is up
   else { const b = bandsOf(base); if (b) c = bandCard(base, (x.counters || {})[b.level ? 'level' : 'charge'] || 0); }
   if (c === base) { if (x.base) { x.card = base; delete x.base; } return; }
   if (x.card !== c) { x.base = base; x.card = c; }
 }
 const faceUpNow = x => { x.faceDown = false; delete x.fdK; delete x.view; if (x.base) { x.card = x.base; delete x.base; } };
+// A permanent turns over to its other face (transform, convert, flip). Counters, damage and what is attached stay.
+// A daybound permanent turns only with the day; a flipped card never flips back.
+const dayKw = card => memoize(card, 'dayk', () => { const k = kwText(card); return /(?:^|\n)daybound\b/i.test(k) ? 'd' : /(?:^|\n)nightbound\b/i.test(k) ? 'n' : /neither day nor night, it becomes day as/i.test(card.text || '') ? 'D' : ''; });
+function transformNow(x, p, opt = {}) {
+  const b = x.base || x.card, lay = layoutOf(b);
+  if (x.faceDown || x.view || !(opt.force ? twoSided(b) : lay === 'transform' || lay === 'flip')) return false;
+  if (!opt.force && !opt.day && dayKw(b) === 'd') return false;                    // rule 702.145c: only day and night turn it
+  if (!opt.force && lay === 'flip' && x.flipped) return false;
+  const was = x.card.name.split(' // ')[0];
+  x.flipped = !x.flipped; bandSync(x);
+  log(`${was} ${lay === 'flip' ? 'flips' : 'transforms'} into ${x.card.name.split(' // ')[0]}`, 't');
+  if (G.rules) {
+    for (const line of linesOf(x)) { const m = line.match(/^when(?:ever)? (?:~|this [a-z]+) (?:enters or )?transforms(?: into [^,]+?(?:, [A-Z][A-Za-z']+(?: [A-Z][A-Za-z']+)*)?)?, (.+)$/i); if (m) pushAbility(x, p, m[1], { kind: 'trig', ctx: {} }); }
+    eachLine((y, q, line) => { const m = line.match(/^whenever a permanent you control transforms(?: or a permanent you control enters transformed)?, (.+)$/i); if (m && q === p) trig(y, q, m[1], { ent: x.uid }); });
+  }
+  return true;
+}
+// Day and night (rule 726). It becomes day or night the first time a daybound or nightbound permanent is there; after
+// that every turn looks at the one before: no spells from the player whose turn it was turns day into night, two or
+// more turn night into day.
+let DAYBUSY = false;
+function setDay(v, why) {
+  if (G.day === v) return;
+  const was = G.day; G.day = v;
+  log(`It becomes ${v}${why ? ` (${why})` : ''}`, 't');
+  dayFlip();
+  if (was) eachLine((y, q, line) => { const m = line.match(/^whenever day becomes night or night becomes day, (.+)$/i); if (m) trig(y, q, m[1], {}); });
+}
+function dayFlip() {
+  if (!G.day || DAYBUSY) return;
+  DAYBUSY = true;
+  try {
+    G.players.forEach((pl, p) => { for (const x of pl.z.battlefield.slice()) {
+      if (x.faceDown || x.view) continue;
+      const b = x.base || x.card; if (layoutOf(b) !== 'transform' || dayKw(b) !== 'd') continue;
+      if ((G.day === 'night') !== !!x.flipped) transformNow(x, p, { day: true });
+    } });
+  } finally { DAYBUSY = false; }
+}
+function dayCheck() {
+  if (!G.day) {
+    let d = false, n = false;
+    for (const pl of G.players) for (const x of pl.z.battlefield) { if (x.faceDown) continue; const k = dayKw(x.card); if (k === 'd' || k === 'D') d = true; else if (k === 'n') n = true; }
+    if (d) setDay('day'); else if (n) setDay('night');
+  }
+  if (G.day) dayFlip();
+}
+// The ways a two-part card can be played as its second part (or, for a split card, as either half)
+function partsOf(x, zone) {
+  const c = x.base || x.card, lay = layoutOf(c); if (!lay || x.view || x.faceDown) return [];
+  const out = [], f0 = faceCard(c, 0), f1 = faceCard(c, 1), cost = m => m || 'no mana cost', land = /\bLand\b/.test(f1.type);
+  const hand = zone === 'hand' || zone === 'command' || zone === 'exile' || zone === 'library';
+  let k;
+  if (lay === 'modal_dfc' && hand) {
+    if (c.bmana == null && !land) out.push({ view: '', label: `${f1.name}: what this face costs isn't in the saved card — open the app online once and it is looked up` });
+    else out.push({ view: 'f1', label: land ? `Play its other face: ${f1.name} (land)` : `Cast its other face: ${f1.name} ${cost(f1.mana)}` });
+  }
+  if (lay === 'split') {
+    const after = /(?:^|\n)aftermath\b/i.test(kwText(f1)), fuse = zone === 'hand' && /(?:^|\n)fuse\b/i.test(kwText(f0) + '\n' + kwText(f1));
+    if (hand) out.push({ view: 'f0', label: `Cast ${f0.name} ${cost(f0.mana)}` });
+    if (hand && !after) out.push({ view: 'f1', label: `Cast ${f1.name} ${cost(f1.mana)}` });
+    if (fuse) out.push({ view: 'fuse', label: `Cast both halves ${f0.mana}${f1.mana} (fuse)` });
+    if (zone === 'graveyard' && after) out.push({ view: 'f1', label: `Cast ${f1.name} ${cost(f1.mana)} from your graveyard (aftermath): it is exiled afterwards`, opt: { fb: true, kw: 'aftermath' } });
+  }
+  if (lay === 'adventure' && hand && !x.adv) out.push({ view: 'f1', label: `Cast ${f1.name} ${cost(f1.mana)} (${/\bOmen\b/.test(f1.type) ? 'omen: then it is shuffled into your library' : 'adventure: then it is exiled, and you may cast the other part from exile'})` });
+  if (lay === 'transform') {
+    if (zone === 'graveyard' && (k = kwCost(c, 'disturb'))) out.push({ view: 'f1', label: `Cast ${f1.name} with disturb ${k}: transformed, from your graveyard`, opt: { alt: k, kw: 'disturb' } });
+    if ((zone === 'hand' || zone === 'command') && (k = kwCost(c, 'more than meets the eye'))) out.push({ view: 'f1', label: `Cast it converted: ${f1.name} for ${k} (more than meets the eye)`, opt: { alt: k, kw: 'more than meets the eye' } });
+  }
+  return out;
+}
+// Playing a card the usual way (double-click, drag): a card with two parts asks which one
+async function playAny(f, opt) {
+  const x = f.x, pl = G.players[f.p];
+  if (!G.rules || pl.bot || x.view || x.faceDown) return playCard(f, opt);
+  const c = x.base || x.card, lay = layoutOf(c);
+  const parts = lay ? partsOf(x, f.zone).filter(pt => pt.view && !(pt.opt && pt.opt.alt)) : [];      // another cost is not another part: those stay in the menu
+  if (!parts.length) return playCard(f, opt);
+  const whole = lay === 'split' ? [] : [/\bLand\b/.test(String(c.type || '').split(' // ')[0]) ? `Play ${c.name.split(' // ')[0]} (land)` : `Cast ${c.name.split(' // ')[0]} ${String(c.mana || '').split(' // ')[0] || 'no mana cost'}`];
+  const labels = [...whole, ...parts.map(pt => pt.label)];
+  let i = 0;
+  if (labels.length > 1) { i = await pickOption(`${c.name}: which part?`, labels.map(esc)); if (i == null) return; }
+  const cur = findInst(x.uid); if (!cur || cur.zone !== f.zone) return;
+  if (i < whole.length) return playCard(cur, opt);
+  const part = parts[i - whole.length];
+  return castView(cur, part.view, { ...(opt || {}), ...(part.opt || {}) });
+}
 // Casting a card as something else: with bestow, as a prototype, with cleave
 async function castView(f, view, opt) {
   const x = f.x; if (x.view || x.faceDown) return;
@@ -5242,7 +5412,7 @@ function trigLines(card) {
 const SELF = '(?:~|it|this (?!turn\\b|way\\b|ability\\b)[a-z]+)';
 const HITWHO = '(?:a player|an opponent)(?: or (?:a )?(?:planeswalker|battle))?';
 const TRIG = {
-  etb: new RegExp(`^when(?:ever)? ${SELF} enters(?: the battlefield)?(?: or attacks| or dies| or is put into a graveyard from the battlefield| or leaves the battlefield)?, (.+)$`, 'i'),
+  etb: new RegExp(`^when(?:ever)? ${SELF} enters(?: the battlefield)?(?: or attacks| or dies| or is put into a graveyard from the battlefield| or leaves the battlefield| or transforms into [^,]+?(?:, [A-Z][A-Za-z']+(?: [A-Z][A-Za-z']+)*)?)?, (.+)$`, 'i'),
   etbUp: new RegExp(`^when(?:ever)? ${SELF} enters(?: the battlefield)? untapped, (.+)$`, 'i'),
   attack: new RegExp(`^when(?:ever)? ${SELF} (?:enters or )?attacks(?: or blocks)?(?: a player| a player or planeswalker)?(?: for the first time each turn)?, (.+)$`, 'i'),
   blocks: new RegExp(`^when(?:ever)? ${SELF} (?:attacks or )?blocks(?: a creature)?, (.+)$`, 'i'),
@@ -5527,6 +5697,7 @@ function checkState() {
   try {
     for (const pl of G.players) for (const x of pl.z.battlefield) bandSync(x);      // levelers and Spacecraft: the band they have reached
     for (const pl of G.players) for (const z of ['hand', 'graveyard', 'exile', 'library', 'command']) for (const x of pl.z[z]) if ((x.base || x.view || x.faceDown) && !x.casting) faceUpNow(x);
+    if (G.rules) dayCheck();
     for (const pl of G.players) for (const x of pl.z.battlefield) if (x.noCr && x.att == null && hasKwLine(x.base || x.card, 'reconfigure')) delete x.noCr;      // an Equipment creature that is no longer attached is a creature again
     if (G.rules) for (const pl of G.players) if (!pl.speed && !pl.lost && pl.z.battlefield.some(x => !x.faceDown && hasKwLine(x.card, 'start your engines!'))) { pl.speed = 1; log(`${pl.name} starts their engines: speed 1 (it goes up once on each of their turns when an opponent loses life; max speed is 4)`, 't'); }
     for (const pl of G.players) {
@@ -5837,7 +6008,7 @@ document.addEventListener('drop', e => {
   const toP = +holder.dataset.p, toZone = d.dataset.zone;
   if (G.rules && toZone === 'battlefield' && moving.zone !== 'battlefield') {
     // dragging a card into play is the same as playing it: it has to be paid for
-    if ((moving.zone === 'hand' || moving.zone === 'command' || (moving.zone === 'exile' && mayPlay(moving.x, moving.p)) || (moving.zone === 'library' && topPlay(moving.x, moving.p))) && toP === moving.p) return playCard(moving);
+    if ((moving.zone === 'hand' || moving.zone === 'command' || (moving.zone === 'exile' && mayPlay(moving.x, moving.p)) || (moving.zone === 'library' && topPlay(moving.x, moving.p))) && toP === moving.p) return playAny(moving);
     return toast(moving.zone === 'hand' || moving.zone === 'command' ? 'Play your cards onto your own battlefield' : 'Cards only come back from there through a card effect: right-click it to move it', 3200);
   }
   moveInst(uid, toP, toZone, 'top');
@@ -5861,7 +6032,7 @@ document.addEventListener('contextmenu', e => {
     items.push(['Tap / untap', 'tap'], ['+1/+1 counter', 'c:+1/+1:1'], ['−1/−1 counter', 'c:-1/-1:1']);
     if (x.counters.loyalty != null) items.push(['Loyalty +1', 'c:loyalty:1'], ['Loyalty −1', 'c:loyalty:-1']);
     items.push(['Other counter…', 'cx'], ['Remove all counters', 'cc'], ['Face down / up', 'fd']);
-    if (c.back) items.push(['Transform / flip', 'flip']);
+    if (c.back || twoSided(x.base || c)) items.push(['Transform / flip', 'flip']);
     if (/(?:^|\n)To solve — /.test(c.text || '')) items.push([x.solved ? 'Case: mark unsolved' : 'Case: mark solved', 'solve']);
     items.push(['Copy as a token', 'clone']);
     if (G.rules) {
@@ -5935,7 +6106,7 @@ document.addEventListener('contextmenu', e => {
       else { const kw = (kwText(x.base || x.card).match(FD_KW) || [])[1]; x.faceDown = true; x.fdK = kw ? kw.toLowerCase() : 'manifest'; bandSync(x); log(`${G.players[p].name} turns a card face down: it is a 2/2 creature with no name or abilities`); }
       checkState();
     }
-    else if (a === 'flip') { x.flipped = !x.flipped; log(`${c.name} transforms`); }
+    else if (a === 'flip') { if (!transformNow(x, p, { force: true })) { x.flipped = !x.flipped; bandSync(x); log(`${c.name} transforms`); } }
     else if (a === 'clone') { G.players[p].z.battlefield.push(inst(c, p, true)); log(`${G.players[p].name} creates a token copy of ${c.name}`); }
     else if (a === 'rul') return showRules(c);
     else if (a === 'point') { const who = G.players[actor()] ? G.players[actor()].name : 'Someone'; fxAdd({ t: 'point', uid: x.uid, by: who }); log(`👉 ${who} points at ${c.name}`); }
@@ -6663,6 +6834,10 @@ function condCheck(raw, p, src, last, dry) {
   if (/^you (?:have|don't have) max speed$/.test(t)) return dry ? true : ((G.players[p].speed || 0) >= 4) === /^you have/.test(t);
   if (/^(?:~|this case) is solved$/.test(t)) return dry ? true : !!src && !!src.solved;
   if (/^tribute wasn't paid$/.test(t)) return dry ? true : !!src && src.tribute === false;
+  if (/^no spells were cast last turn$/.test(t)) return dry ? true : !((G.lastTurn || {}).all > 0);
+  if (/^a player cast two or more spells last turn$/.test(t)) return dry ? true : (G.lastTurn || {}).max >= 2;
+  if ((m = t.match(/^it(?:'s| is) (day|night)$/))) return dry ? true : G.day === m[1];
+  if (/^it(?:'s| is) neither day nor night$/.test(t)) return dry ? true : !G.day;
   if ((m = t.match(/^(?:~|this case) is unsolved and (.+)$/))) { const v = condCheck(m[1], p, src, last, dry); return v == null ? null : dry ? true : !!src && !src.solved && v === true; }
   if ((m = t.match(new RegExp(`^${NW} or more creatures attacked this turn$`)))) return dry ? true : (G.atkN && G.atkN.k === turnKey() ? G.atkN.n : 0) >= num(m[1]);
   if ((m = t.match(new RegExp(`^there are ${NW}(?: or more)? colors among permanents you control$`)))) { const v = countPhrase('colors among permanents you control', p, src, dry); return v == null ? null : dry ? true : v >= num(m[1]); }
@@ -6838,6 +7013,10 @@ function parseSentence(s, T) {
   }
   if ((m = s.match(/^§backup:(\d+)$/))) { T.push({ ...parseSpec('creature'), opt: false }); return one({ op: 'backup', n: m[1], tg: T.length - 1 }); }
   if (/^unattach (?:~|this equipment)$/i.test(s)) return one({ op: 'unattach' });
+  if ((m = s.match(/^(?:transform|convert|flip) (?:~|it|him|her|this [a-z]+)(, then untap (?:it|~|him|her))?$/i))) return one({ op: 'transform', untap: !!m[1] });
+  if ((m = s.match(/^exile (?:~|this [a-z]+), then return (?:it|him|her|them) to the battlefield (tapped and )?transformed under (your|(?:its|his|her|their) owner's) control$/i))) return one({ op: 'returnT', exile: true, tapped: !!m[1], mine: /^your$/i.test(m[2]) });
+  if ((m = s.match(/^return (?:~|it|him|her|them|this card|this creature) to the battlefield (tapped and )?transformed under (your|(?:its|his|her|their) owner's) control$/i))) return one({ op: 'returnT', tapped: !!m[1], mine: /^your$/i.test(m[2]) });
+  if ((m = s.match(/^it becomes (day|night)$/i))) return one({ op: 'day', v: m[1].toLowerCase() });
   if (/^(?:it|that creature) blocks (?:~|this creature|it) this (?:turn|combat) if able$/i.test(s)) return one({ op: 'note', note: 'it blocks this creature this combat if able: the defending player has to block with it' });
   if ((m = s.match(/^(.+?) gets? ([+-](?:\d+|x))\/([+-](?:\d+|x))(?: and gains? (.+?))? until end of turn$/i))) {
     const words4 = (m[4] || '').split(/,\s*(?:and\s+)?|\s+and\s+/).map(k => k.trim().toLowerCase()).filter(Boolean), kw = words4.filter(k => KEYWORDS.includes(k));
@@ -8004,6 +8183,18 @@ async function runProgram(prog, c) {
         if (txt.length) t.x.abT = [...(t.x.abT || []), ...txt];
         if (kw.length || txt.length) say(`${t.x.card.name} has ${[...kw, ...txt.map(l => `"${oneLine(l, 70)}"`)].join(', ')} until end of turn`);
       } break;
+      case 'transform': { const f = selfF(); if (!f || f.zone !== 'battlefield') break; if (transformNow(f.x, f.p)) { if (s.untap) f.x.tapped = false; checkState(); } else say("doesn't transform"); } break;
+      case 'returnT': {                                          // "Exile ~, then return it to the battlefield transformed" / "When ~ dies, return it to the battlefield transformed"
+        const su = c.src ? c.src.uid : c.srcUid, f = su != null ? findInst(su) : null; if (!f || f.x.token || f.x.abil) break;      // wherever it is now: a creature that died is in the graveyard
+        if (s.exile) { if (f.zone !== 'battlefield') break; moveInst(f.x.uid, f.x.owner, 'exile'); }
+        const g = findInst(f.x.uid); if (!g || (g.zone !== 'exile' && g.zone !== 'graveyard')) break;
+        const to = s.mine ? c.p : g.x.owner, lay = layoutOf(g.x.card);
+        if (lay !== 'transform' && lay !== 'flip') { say('has no other face, so it stays where it is'); break; }
+        putOnto(g.x, to, !!s.tapped, true);
+        say(`returns to the battlefield${s.tapped ? ' tapped and' : ''} transformed: ${g.x.card.name}`);
+        checkState();
+      } break;
+      case 'day': setDay(s.v, c.name); checkState(); break;
       case 'unattach': { const f = selfF(); if (f && f.x.att != null) { delete f.x.att; delete f.x.noCr; say('is unattached'); checkState(); } else say('is not attached to anything'); } break;
       case 'solve': { const f = selfF(); if (f && !f.x.solved) { f.x.solved = true; say(`${f.x.card.name} is solved`); } } break;
       case 'enlist': {
@@ -8339,6 +8530,10 @@ async function resolveTop(counter) {
       delete x.castFrom;
       if (cfx.bought && !x.copy && away === 'graveyard') { finish('hand'); log(`${c.name} returns to its owner's hand (buyback)`, 't'); }
       else if (reb && away === 'graveyard') { finish('exile'); const g = findInst(uid); if (g && g.zone === 'exile') { g.x.rebound = turnKey(); log(`${c.name} is exiled (rebound): at the beginning of ${G.players[f.p].name}'s next upkeep they may cast it again without paying its mana cost`, 't'); } }
+      else if (x.view === 'f1' && !x.copy && away === 'graveyard' && layoutOf(x.base || x.card) === 'adventure') {
+        if (/\bOmen\b/.test(c.type || '')) { x.toLib = true; finish('graveyard'); log(`${c.name} is shuffled into its owner's library (omen)`, 't'); }
+        else { finish('exile'); const g = findInst(uid); if (g && g.zone === 'exile') { g.x.adv = true; g.x.mp = { p: g.x.owner, k: turnKey(), keep: 1 }; log(`${c.name}: the card is exiled on an adventure — its owner may cast ${g.x.card.name.split(' // ')[0]} from exile`, 't'); } }
+      }
       else finish(away);
     } else {
       let host = /\bAura\b/.test(type) && x.tg ? x.tg[0] : null;
@@ -8593,7 +8788,7 @@ async function playCard(f0, opt = {}) {
     }
   }
   let f = again(); if (!f) return;
-  const tax = f.zone === 'command' ? 2 * ((G.players[f.p].tax || {})[c.name] || 0) : 0;
+  const tax = f.zone === 'command' ? 2 * ((G.players[f.p].tax || {})[taxName(c)] || 0) : 0;
   if (tax) { cost.generic += tax; note += ` + ${tax} commander tax`; }
   let tg = [];
   if (prog.T.length) {
@@ -8723,7 +8918,7 @@ async function playCard(f0, opt = {}) {
     const left = pl.pool || {}, cols = ['W', 'U', 'B', 'R', 'G'].filter(ch => (pool0[ch] || 0) + (made[ch] || 0) - (left[ch] || 0) > 0);
     if (cols.length) cf.cols = cols;
   }
-  if (f.zone === 'command') { pl.tax = pl.tax || {}; pl.tax[c.name] = (pl.tax[c.name] || 0) + 1; }
+  if (f.zone === 'command') { pl.tax = pl.tax || {}; const tn = taxName(c); pl.tax[tn] = (pl.tax[tn] || 0) + 1; }
   const tgNote = tg.some(Boolean) ? `, targeting ${tg.filter(Boolean).map(tgName).join(' and ')}` : '';
   log(`${pl.name} casts ${c.name}${tgNote} for ${note}. Paid with: ${paid}`, 't');
   f.x.paid = `${note} ← ${paid}`;
@@ -9088,6 +9283,7 @@ function ctxExtra(items, f) {
   if ((zone === 'hand' || zone === 'command') && !/\bLand\b/.test(type)) add.push(['Cast for a different cost…', 'x:alt']);
   if (zone === 'graveyard' && flashbackCost(c)) add.push([`Cast with flashback ${flashbackCost(c)}`, 'x:fb']);
   else if (zone === 'graveyard' && G.rules && x.fbT === turnKey() && c.mana) add.push([`Cast with flashback ${c.mana.split(' // ')[0]} (until end of turn)`, 'x:fbt']);
+  if (G.rules && (zone === 'hand' || zone === 'command' || zone === 'graveyard' || (zone === 'exile' && mayPlay(x, p)))) partsOf(x, zone).forEach((pt, i) => add.push([pt.label, pt.view ? 'x:part:' + i : 'x:none']));
   if (G.rules && !/\bLand\b/.test(type)) {
     const mc = (c.mana || '').split(' // ')[0]; let k;
     if (zone === 'graveyard') {
@@ -9120,7 +9316,7 @@ function ctxExtra(items, f) {
   }
   if (zone === 'battlefield' && G.rules && linesOf(x).some(l => /^you may choose not to untap (?:~|this \w+) during your untap step\.?$/i.test(l))) add.push([x.stay ? '☑ Kept tapped in your untap step — untap it again' : '☐ Don\'t untap this in your untap step', 'x:stay']);
   if (zone === 'graveyard' && /\bLand\b/.test(type) && G.rules && gyLands(p)) add.push(['▶ Play this land from your graveyard', 'x:play']);
-  if (zone === 'exile' && G.rules && mayPlay(x, p)) add.push([`▶ Play this (allowed ${x.mp.next ? 'until the end of your next turn' : 'this turn'})`, 'x:play']);
+  if (zone === 'exile' && G.rules && mayPlay(x, p)) add.push([`▶ Play this (allowed ${x.adv ? 'while it is on its adventure' : x.mp.keep ? 'while it stays exiled' : x.mp.next ? 'until the end of your next turn' : 'this turn'})`, 'x:play']);
   // every triggered ability can be put on the stack by hand, for the moments the game does not notice itself
   if (zone === 'battlefield' && G.rules) linesOf(x).forEach((l, i) => { if (isTrigLine(l)) add.push([`⏎ Trigger now${trigWatched(l) ? '' : ' (the game can\'t see this one)'}: ${oneLine(nameIt(l, c), 64)}`, 'x:tr:' + i]); });
   if (add.length) items.push(['-'], ...add);
@@ -9132,6 +9328,7 @@ async function ctxExtraAct(a, f) {
   if (a === 'x:fbt') return playCard(f, { alt: (c.mana || '').split(' // ')[0], fb: true });
   if (a === 'x:none') return;
   if (a === 'x:fdcast') return castFaceDown(f);
+  if (a.startsWith('x:part:')) { const pt = partsOf(f.x, f.zone)[+a.slice(7)]; return pt && pt.view ? castView(f, pt.view, pt.opt || {}) : null; }
   if (a === 'x:bestow') return castView(f, 'bestow', { alt: kwCost(c, 'bestow'), kw: 'bestow' });
   if (a === 'x:proto') return castView(f, 'proto', { kw: 'prototype' });
   if (a === 'x:cleave') return castView(f, 'cleave', { alt: kwCost(c, 'cleave'), kw: 'cleave' });
@@ -9151,7 +9348,7 @@ async function ctxExtraAct(a, f) {
     return playCard(f, { alt: '{0}', free: true });
   }
   if (a === 'x:stay') { if (f.x.stay) delete f.x.stay; else f.x.stay = true; log(`${G.players[f.p].name} will ${f.x.stay ? 'not untap' : 'untap'} ${c.name} in their untap step`); return render(); }
-  if (a === 'x:play') return playCard(f);
+  if (a === 'x:play') return playAny(f);
   if (a.startsWith('x:tr:')) { const l = linesOf(f.x)[+a.slice(5)]; if (l) { log(`${G.players[f.p].name} says ${c.name} triggers`, 't'); await runTrigger(f.x, f.p, trigEffectOf(l)); } return; }
   if (a === 'x:alt') {
     const v = await askText(`${c.name}: cast it for what cost instead? (for cost reductions, evoke, overload and the like). Use {2}{R} or 2R.`, c.mana || '');
@@ -9342,7 +9539,11 @@ function endTurn() {
     }
     delete G.fog; delete G.assign; delete G.extraCombat;
     // "You may play it this turn" / "…until the end of your next turn" runs out
-    G.players.forEach(pl => pl.z.exile.forEach(x => { if (x.mp && (!x.mp.next || (G.active === x.mp.p && turnKey() !== x.mp.k))) delete x.mp; }));
+    G.players.forEach(pl => pl.z.exile.forEach(x => { if (x.mp && !x.mp.keep && (!x.mp.next || (G.active === x.mp.p && turnKey() !== x.mp.k))) delete x.mp; }));
+  }
+  if (G.rules) {                                              // what was cast this turn, for the next one: werewolves, day and night
+    const by = G.casts && G.casts.key === turnKey() ? G.casts.by : {}, ns = G.players.map((pl, i) => (by[i] || []).length);
+    G.lastTurn = { own: ns[G.active] || 0, all: ns.reduce((a, b) => a + b, 0), max: Math.max(0, ...ns) };
   }
   G.players[G.active].z.battlefield.forEach(x => { delete x.goad; });      // goad wears off after its controller's turn
   let k = 0;
@@ -9359,6 +9560,11 @@ function endTurn() {
   G.phase = G.rules && auto ? 'upkeep' : 'main1';
   earnTimeout(ap);                           // the Arena timer: every third turn of your own banks a timeout
   log(`— Turn ${G.turn}: ${ap.name} —`, 't');
+  if (G.rules && G.day) {                                     // rule 726.2a: checked as the turn begins, before anything untaps
+    const lt = G.lastTurn || { own: 0 };
+    if (G.day === 'day' && !lt.own) setDay('night', 'the player whose turn it was cast no spells');
+    else if (G.day === 'night' && lt.own >= 2) setDay('day', 'the player whose turn it was cast two or more spells');
+  }
   if (G.rules) ap.z.battlefield.forEach(x => { delete x.sick; });
   if (G.rules && (G.delayed || []).some(d => d.k === 'upDraw')) {
     for (const d of G.delayed.filter(d => d.k === 'upDraw')) if (G.players[d.p] && !G.players[d.p].lost) { log(`${d.name}: ${G.players[d.p].name} draws a card (the beginning of this turn's upkeep)`, 't'); draw(d.p, 1); }
@@ -9516,7 +9722,7 @@ function combatDamageStep() {
 function renderRulesUI() {
   const on = !!G.rules, ph = phase();
   $('#rulesOn').checked = on;
-  $('#phases').innerHTML = on ? PHASES.map(([k, l]) => `<span class="${k === ph ? 'on' : ''}">${l}</span>`).join('') : '';
+  $('#phases').innerHTML = on ? PHASES.map(([k, l]) => `<span class="${k === ph ? 'on' : ''}">${l}</span>`).join('') + (G.day === 'day' ? '<span title="It is day. If the player whose turn it is casts no spells, it becomes night next turn.">☀ day</span>' : G.day === 'night' ? '<span title="It is night. If the player whose turn it is casts two or more spells, it becomes day next turn.">🌙 night</span>' : '') : '';
   const nb = $('#nextBtn'); nb.style.display = on ? '' : 'none';
   $('#atkBox').innerHTML = on ? attackBoxHTML() : '';
   if (!on) { $('#phaseHint').textContent = ''; $('#stackBox').innerHTML = ''; $('#stackBox').classList.remove('on'); return; }
@@ -10126,6 +10332,7 @@ profLoad(); renderProfChip();
   window.addEventListener('hashchange', () => { const r = roomFromHash(); if (r && LOCAL && (!NET || NET.room !== r)) netJoin(r); });
   try {
     Cards.add(await DB.allCards() || []);
+    refreshFaces();
     decks = (await DB.get('decks')) || [];
     savedGame = (await DB.get('game')) || null;
     aliases = (await DB.get('aliases')) || {};

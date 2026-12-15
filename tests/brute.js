@@ -47,7 +47,8 @@ window.addEventListener('load', () => setTimeout(async () => {
       }
     };
     const ONLY = Q.get('only') ? Q.get('only').split('|') : null;                // ?only=Name|Name : just these cards, with their text and the game log
-    const cards = (ONLY ? (window.__real || []).filter(c => ONLY.includes(c.name)) : (window.__real || []).slice(FROM, TO)).map(c => ({ ...c, img: '', sm: '', back: '' }));
+    const cards = (ONLY ? (window.__real || []).filter(c => ONLY.includes(c.name)) : (window.__real || []).slice(FROM, TO)).map(c => ({ ...c, img: '', sm: '', back: '' }))
+      .flatMap(c => { let o = null; try { o = layoutOf(c) ? faceCard(c, 1) : null; } catch (e) { } return o && o !== c ? [c, o] : [c]; });      // the second part of a two-part card is played as a card of its own as well
     showTab('play');
     for (const c of cards) {
       cur = c.name; stat.cards++; const before = rows.length; console.log("CARD " + (FROM + stat.cards - 1) + " " + cur);
@@ -123,6 +124,23 @@ window.addEventListener('load', () => setTimeout(async () => {
         // 9. it leaves
         if (onTable()) await step('leaves', async () => { const f = onTable(); moveInst(f.x.uid, f.x.owner, 'graveyard'); await drain(); });
       } else if (!isSpell && !isLand && f1 && f1.zone === 'stack') note('STUCK', 'cast', 'still on the stack');
+      // 10. a card with two parts: each way of playing its other part, from the hand and from the graveyard; and turning over and back
+      if (layoutOf(c)) {
+        await step('other part', async () => {
+          for (const zone of ['hand', 'graveyard']) {
+            const n = partsOf(give(c, 0, zone), zone).length;
+            for (let i = 0; i < n; i++) { main(); const y = give(c, 0, zone), pt = partsOf(y, zone)[i]; if (!pt || !pt.view) continue; await castView(findInst(y.uid), pt.view, pt.opt || {}); await drain(); }
+          }
+          if (twoSided(c)) {
+            main(); const t = put(c, 0); checkState(); await drain();
+            transformNow(t, 0, { force: true }); checkState(); await drain();
+            for (const [a, b] of [['upkeepMine', 'upkeepAny'], ['endMine', 'endAny']]) { rich(); stepTriggers(a, b); await drain(); }
+            const g = findInst(t.uid); if (g && g.zone === 'battlefield') { transformNow(g.x, g.p, { force: true }); checkState(); await drain(); }
+            const g2 = findInst(t.uid); if (g2 && g2.zone === 'battlefield') { if (!g2.x.flipped) transformNow(g2.x, g2.p, { force: true }); moveInst(t.uid, 0, 'graveyard'); await drain(); }
+          }
+        });
+        sane('other part');
+      }
       sane('end');
       await step('draw the table', () => { realRender(); });
       if (rows.length === before) stat.clean++;
