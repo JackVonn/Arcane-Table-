@@ -86,7 +86,7 @@ window.addEventListener('load', () => setTimeout(() => {
           if (!trigWatched(l)) { add('T-', l.split(/, /)[0], l); continue; }
           if (Q === 'heads') { const k = norm(l.split(/, /)[0]); const v = HEADS.get(k) || { n: 0, pop: 0, eg: c.name }; v.n++; if (curPop) v.pop++; HEADS.set(k, v); }
           if (/ (?:is tapped|taps? an? [a-z ]+) for mana, /i.test(l)) { add('T ', l); continue; }
-          const eff = trigEffectOf(l), e2 = (eff.includes(' •') ? eff.split(/\s*•\s*/).slice(1).join('\n') : eff.replace(/ unless that player pays \{(?:\d+|X)\}.*$/i, ''));
+          const eff = trigEffectOf(l), e2 = (eff.includes(' •') ? eff.split(/\s*•\s*/).slice(1).map(t => t.replace(MODE_NAME, '')).join('\n') : eff.replace(/ unless that player pays \{(?:\d+|X)\}.*$/i, ''));
           const pr = progOf(e2);
           if (pr.manual.length) pr.manual.forEach(mm => add('Tm', mm, l)); else add('T ', l);
           continue;
