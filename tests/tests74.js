@@ -53,7 +53,10 @@ window.addEventListener('load', () => setTimeout(async () => {
     const chatter = mk('Test Chatterfang', 'Legendary Creature — Squirrel Warrior', '{2}{G}', 'Forestwalk\nIf one or more tokens would be created under your control, those tokens plus that many 1/1 green Squirrel creature tokens are created instead.', '3/3', 3);
     const took = mk('Test Took', 'Legendary Creature — Halfling Citizen', '{2}{G}', 'If one or more tokens would be created under your control, those tokens plus an additional Food token are created instead.', '2/3', 3);
     const ojer = mk('Test Ojer', 'Legendary Creature — God', '{4}{W}{W}', 'Vigilance\nIf one or more creature tokens would be created under your control, three times that many of those tokens are created instead.', '6/6', 6);
-    const all = [land, bear, beast, relic, shock, goblin, ogre, geist, talent, fback, warp, regent, grid, eowyn, sword, grounds, pinger, field, heart, eirdu, statuary, sliver, sliv2, prism, ctt, herald, spel, tapland, shockl, elixir, tapper, chasm, dawn, sandskin, defang, gomazoa, lancer, sanctum, magebane, phantom, xorn, treas, squirrels, chatter, took, ojer];
+    const sanct2 = mk('Test Personal Sanctuary', 'Enchantment', '{2}{W}', 'During your turn, prevent all damage that would be dealt to you.', '', 3);
+    const abol = mk('Test Abolisher', 'Creature — Human Cleric', '{W}{W}', "During your turn, your opponents can't cast spells or activate abilities of artifacts, creatures, or enchantments.", '2/2', 2);
+    const naga = mk('Test Naga', 'Creature — Snake', '{5}{W}{W}', 'Vigilance\nDuring your turn, prevent all damage that would be dealt to this creature.', '5/6', 7);
+    const all = [sanct2, abol, naga, land, bear, beast, relic, shock, goblin, ogre, geist, talent, fback, warp, regent, grid, eowyn, sword, grounds, pinger, field, heart, eirdu, statuary, sliver, sliv2, prism, ctt, herald, spel, tapland, shockl, elixir, tapper, chasm, dawn, sandskin, defang, gomazoa, lancer, sanctum, magebane, phantom, xorn, treas, squirrels, chatter, took, ojer];
     Cards.add(all);
     showTab('play'); await wait(200);
     const P = i => G.players[i];
@@ -232,6 +235,21 @@ window.addEventListener('load', () => setTimeout(async () => {
     ok('Ojer Taq: three times as many creature tokens, other tokens as they are', toks(0).filter(q => /Squirrel/.test(q.card.type)).length === 6 && toks(0).filter(q => q.card.name === 'Treasure').length === 1, toks(0).map(q => q.card.name).join(','));
     start(); put(took, 1); await cast(squirrels, 0, 'G');
     ok('…an opponent\'s Took does nothing for you', toks(0).length === 2 && toks(1).length === 0, `${toks(0).length} ${toks(1).length}`);
+
+    // ---------- "During your turn, …" ----------
+    ok('Personal Sanctuary: nothing is left to the players', !unread(sanct2), unread(sanct2));
+    ok('Guardian Naga: nothing is left to the players', !unread(naga), unread(naga));
+    start(); put(sanct2, 0); x = give(shock, 0); want = [{ p: 0 }]; l0 = P(0).life; await play(x, 'R');
+    ok('"During your turn, prevent all damage that would be dealt to you": on your turn', P(0).life === l0, P(0).life - l0);
+    start(); put(sanct2, 1); x = give(shock, 0); want = [{ p: 1 }]; l1 = P(1).life; await play(x, 'R');
+    ok('…not on somebody else\'s turn', P(1).life === l1 - 2, P(1).life - l1);
+    start(); put(abol, 0); x = give(shock, 1); want = [{ p: 0 }]; l0 = P(0).life; mana(1, 'R'); toasts.length = 0; await playCard(findInst(x.uid)); await settle();
+    ok('Grand Abolisher still stops opponents on your turn', where(x) === 'hand' && P(0).life === l0, `${where(x)} ${P(0).life - l0} ${toasts.join('|')}`);
+    P(1).pool = null;
+    start(); put(abol, 1); x = give(shock, 0); want = [{ p: 1 }]; l1 = P(1).life; await play(x, 'R');
+    ok('…and nobody on another turn', P(1).life === l1 - 2, P(1).life - l1);
+    start(); a = put(naga, 0); x = give(shock, 0); want = [{ uid: a.uid }]; await play(x, 'R');
+    ok('Guardian Naga: no damage to it on your turn', !a.dmg, a.dmg);
   } catch (e) { out.push('THREW ' + (e && e.stack || e)); }
   const pre = document.createElement('pre'); pre.id = 'testout';
   pre.textContent = out.join('\n') + '\n' + (window.__errs || []).map(e => 'ERROR ' + e).join('\n') + '\nEND';

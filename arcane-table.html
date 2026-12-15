@@ -3247,7 +3247,8 @@ function staticPrev(src, t, combat) {
     const kind = (m[1] || '').trim().toLowerCase(), dir = m[2].toLowerCase(), who = m[3].toLowerCase();
     if ((kind === 'combat' && !combat) || (kind === 'noncombat' && combat)) return null;
     if (m[4] && !(onBf(sf) && isCreature(sf.x))) return null;
-    const isIt = f => onBf(f) && (/^(~|this )/.test(who) ? f.x === y : /^(enchanted|equipped)/.test(who) ? y.att === f.x.uid : who === 'creatures' ? isCreature(f.x) : who === 'creatures you control' ? isCreature(f.x) && f.p === i : false);
+    const self = who === '~' || who.startsWith('this '), host = who.startsWith('enchanted ') || who.startsWith('equipped ');      // (plain string tests: a pattern here would be taken for one that reads rules text)
+    const isIt = f => onBf(f) && (self ? f.x === y : host ? y.att === f.x.uid : who === 'creatures' ? isCreature(f.x) : who === 'creatures you control' ? isCreature(f.x) && f.p === i : false);
     const victim = who === 'you' ? tSeat === i : isIt(tf), source = who !== 'you' && isIt(sf);
     return (dir === 'to' ? victim : dir === 'by' ? source : victim || source) ? y.card.name : null;
   }) || '';
@@ -3257,7 +3258,7 @@ function prevLeft(t, n, name, src, combat) {
   const now = turnKey();
   if (G.noPrev === now) return n;
   { const sp = staticPrev(src, t, !!combat); if (sp) { log(`${sp}: the damage to ${name} is prevented`, 't'); return 0; } }
-  if (t.card && !t.faceDown && /prevent that damage/i.test(textOf(t.card)) && linesOf(t).some(l => /^if damage would be dealt to (?:~|this creature), prevent that damage\. remove a \+1\/\+1 counter from (?:~|this creature)\.?$/i.test(l))) {      // Phantom Nantuko
+  if (t.card && !t.faceDown && /*detect*//prevent that damage/i.test(textOf(t.card)) && linesOf(t).some(l => /^if damage would be dealt to (?:~|this creature), prevent that damage\. remove a \+1\/\+1 counter from (?:~|this creature)\.?$/i.test(l))) {      // Phantom Nantuko
     if ((t.counters['+1/+1'] || 0) > 0) t.counters['+1/+1']--;
     log(`The damage to ${name} is prevented, and a +1/+1 counter comes off it`, 't'); return 0;
   }
@@ -4097,7 +4098,7 @@ function strikeOf(x, p) {
   const [pw, th] = pt(x, p);
   const yes = eachSaying((t, y, i) => {
     let m = t.match(/^(?:during your turn, )?each creature( you control)?(?: with (defender|toughness greater than its power))? assigns combat damage equal to its toughness rather than its power(?: and can attack as though it didn't have defender)?$/i);
-    if (m) return (!m[1] || i === p) && (!/^during your turn/i.test(t) || G.active === i) && (!m[2] || (/defender/i.test(m[2]) ? kws(x, p).has('defender') : th > pw));
+    if (m) return (!m[1] || i === p) && (!/*detect*//^during your turn/i.test(t) || G.active === i) && (!m[2] || (/defender/i.test(m[2]) ? kws(x, p).has('defender') : th > pw));
     if (/^(?:~|this creature) assigns combat damage equal to its toughness rather than its power$/i.test(t)) return y === x;
     if ((m = t.match(/^(?:enchanted|equipped) creature (?:gets [+-]\d+\/[+-]\d+ and )?assigns combat damage equal to its toughness rather than its power$/i))) return y.att === x.uid;
     return false;
@@ -4206,6 +4207,7 @@ function applyPlan(p, plan) {
 // (that is given to something else), not a triggered or activated ability; "As long as <condition>, …" counts only while
 // the condition is true, and then comes without it. So a rule is applied when a card says it, not when a card mentions it.
 const SAYS = { seq: -1, g: null, map: new Map() };
+const DURING_RE = /^during (your turn|turns other than yours), (.+)$/i;
 function staticSents(x, p) {
   if (!x || x.faceDown || !G) return [];
   if (SAYS.seq !== G.seq || SAYS.g !== G) { SAYS.seq = G.seq; SAYS.g = G; SAYS.map.clear(); }
@@ -4217,6 +4219,7 @@ function staticSents(x, p) {
       let s = s0.trim().replace(/\.$/, ''); if (!s || s.includes('§')) continue;
       const m = s.match(/^as long as (.+?), (.+)$/i);
       if (m) { const c = m[1].toLowerCase(); if (!grantCondKnown(c) || !grantOn(c, x, p, x, p)) continue; s = m[2]; }
+      else { const d = s.match(DURING_RE); if (d) { if (/^your/i.test(d[1]) !== (G.active === p)) continue; s = d[2][0].toUpperCase() + d[2].slice(1); } }      // "During your turn, prevent all damage that would be dealt to you."
       out.push(s);
     }
   }
@@ -4336,7 +4339,7 @@ function untapOne(x, p) {
 const stackItems = () => ((G && G.stk) || []).map(u => findInst(u)).filter(f => f && f.zone === 'stack');
 // Counts for "you control two or more other lands", "an opponent controls seven or more lands", "a Swamp or a Mountain"
 function countControlled(p, what, not) {
-  const words = what.trim().toLowerCase().replace(/^(?:other|another) /, '').split(/\s+/).filter(w => w !== 'permanent' && w !== 'permanents');
+  const words = what.trim().toLowerCase().replace(/*detect*//^(?:other|another) /, '').split(/\s+/).filter(w => w !== 'permanent' && w !== 'permanents');
   // "lands" → land, "allies" → ally, but Plains stays Plains
   const one = w => /^(plains|elves|dwarves|wolves|werewolves)$/.test(w) ? ({ elves: 'elf', dwarves: 'dwarf', wolves: 'wolf', werewolves: 'werewolf' }[w] || w) : w.replace(/ies$/, 'y').replace(/([^su])s$/, '$1');
   const fits = y => words.every(w => COLOR_WORD[w] ? colorsOf(y.card).has(COLOR_WORD[w]) : w === 'colorless' ? !colorsOf(y.card).size : w === 'multicolored' ? colorsOf(y.card).size > 1
@@ -5290,6 +5293,7 @@ function staticReaders() {
     let re; try { re = new RegExp(body, /i/.test(flags || '') ? 'i' : ''); } catch (e) { return; }
     if (re.test('') || re.test('xyzzy plugh') || re.test('<div class="row">')) return;
     if (/^\\b\((?:\?:)?[^()]*\)\\b$/.test(body)) return;      // a bare list of words ("\b(target|cards?|enchanted creature)\b") only spots a word: it applies no rule
+    if (/^\^?\(?(?:\?:)?[a-z|~' -]+\)?(?:\\b)?$/i.test(body) && !/[a-z]+ [a-z]+ [a-z]+/i.test(body)) return;      // "^(enchanted|equipped)": the start of a line and no more
     out.push({ re, anchored: /^\^|\(\?:\^\|\\n\)/.test(body) });
   };
   for (const m of src.matchAll(/\/((?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^\/\\\n\[*])(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^\/\\\n\[])*)\/([gimsuy]{0,4})/g)) if (!skipped(m.index) && src.slice(Math.max(0, m.index - 10), m.index) !== '/*detect*/') take(m[1], m[2]);
@@ -5339,6 +5343,7 @@ function staticRead(line, card) {
   for (const r of staticReaders()) for (const v of vs) { const m = v.match(r.re) || (r.re.flags.includes('i') ? null : v.toLowerCase().match(r.re)); if (m && (r.anchored || m[0].length >= v.length * 0.6)) return true; }
   // "As long as <a condition the game can check>, <a sentence it reads>": staticSents hands the sentence on only while the condition holds
   { const am = line.match(/^as long as (.+?), (.+)$/i); if (am && grantCondKnown(am[1].toLowerCase()) && staticRead(am[2], card)) return true; }
+  { const dm = line.match(DURING_RE); if (dm && staticRead(dm[2][0].toUpperCase() + dm[2].slice(1), card)) return true; }
   // several sentences, each of them a rule the game reads on its own (staticSents hands them out one at a time)
   { const parts = line.split(/(?<=\.)\s+/); if (parts.length > 1 && parts.every(one => staticRead(one, card))) return true; }
   return false;
@@ -8414,7 +8419,7 @@ async function zoneCastResolve(a, q) {
     if (pl.bot || (human && await confirmBox(`Cipher: cast a copy of ${c.name} without paying its mana cost?`))) await castCopyOf(x.base || c, q, 'cipher');
   } else if (z.k === 'recover') {                              // "you may pay {2}{B}. If you do, return this card from your graveyard to your hand. Otherwise, exile this card."
     if (f.zone !== 'graveyard') return;
-    const half = /half your life/i.test(z.cost), need = half ? Math.ceil(pl.life / 2) : 0, plan = half ? null : planPayment(q, parseCost(z.cost));
+    const half = /*detect*//half your life/i.test(z.cost), need = half ? Math.ceil(pl.life / 2) : 0, plan = half ? null : planPayment(q, parseCost(z.cost));
     if ((half ? pl.life > 0 : !!plan) && (pl.bot ? !half : human && await confirmBox(`Recover: pay ${half ? need + ' life' : z.cost} to return ${c.name} from your graveyard to your hand? Otherwise it is exiled.`))) {
       if (half) pl.life -= need; else applyPlan(q, planPayment(q, parseCost(z.cost)));
       moveInst(z.uid, q, 'hand'); log(`${pl.name} pays ${half ? need + ' life' : z.cost}: ${c.name} returns to their hand (recover)`, 't');
@@ -9740,7 +9745,7 @@ function extraTriggers(src, q) {
     if (m) {
       if (!CAUSE) continue;
       const ev = m[2].toLowerCase(), k = CAUSE.k, sp = xtrigSpec(m[1]);
-      if (!sp || !(/^entering or leaving/.test(ev) ? k !== 'attack' : /^entering/.test(ev) ? k === 'enter' : ev === 'dying' ? k === 'die' : k === 'attack')) continue;
+      if (!sp || !(/*detect*//^entering or leaving/.test(ev) ? k !== 'attack' : /^entering/.test(ev) ? k === 'enter' : ev === 'dying' ? k === 'die' : k === 'attack')) continue;
       if (specMatch(sp, CAUSE.x, CAUSE.p, q, y.uid)) by.push(y.card.name);
       continue;
     }
@@ -9987,7 +9992,7 @@ function castLock(p, card, zone) {
   return eachSaying((s, y, i) => {
     if (!/\bcast\b/i.test(s)) return null;
     const opp = i !== p, nm = y.card.name; let m;
-    if (opp && i === G.active && /^(?:your opponents can't cast spells during your turn|during your turn, your opponents can't cast spells(?: or activate abilities of artifacts, creatures, or enchantments)?)$/i.test(s)) return `${nm} says opponents can't cast spells during ${G.players[i].name}'s turn`;
+    if (opp && i === G.active && /^(?:your opponents can't cast spells during your turn|(?:during your turn, )?your opponents can't cast spells(?: or activate abilities of artifacts, creatures, or enchantments)?)$/i.test(s)) return `${nm} says opponents can't cast spells during ${G.players[i].name}'s turn`;
     if ((m = s.match(/^(each player|you|your opponents|each opponent) can't cast more than one (.*?) ?spell each turn$/i))) {
       const w = m[1].toLowerCase(), hit = w === 'each player' || (w === 'you' ? !opp : opp);
       if (hit && fits(m[2]) && cast.some(e => !m[2] || spellMatches(m[2], e) === true)) return `${nm} says ${me} can't cast more than one ${m[2] ? m[2] + ' ' : ''}spell each turn`;
@@ -10693,7 +10698,7 @@ async function activate(f0, ab) {
   if (G.rules && ab.zone === 'battlefield' && x0.detain) return no(`${c.name} is detained: its activated abilities can't be activated until ${G.players[x0.detain.by] ? G.players[x0.detain.by].name : 'that player'}'s next turn`);
   const myMain = p === G.active && /^main/.test(phase()) && !stackItems().length;
   if (G.rules && p !== G.active && ab.zone === 'battlefield' && /\b(Artifact|Creature|Enchantment)\b/.test((c.type || '').split(' // ')[0])) {      // Myrel, Shield of Argive
-    const lock = G.players[G.active].z.battlefield.find(y => says(y, G.active, /^during your turn, your opponents can't cast spells or activate abilities of artifacts, creatures, or enchantments$/i));
+    const lock = G.players[G.active].z.battlefield.find(y => says(y, G.active, /^(?:during your turn, )?your opponents can't cast spells or activate abilities of artifacts, creatures, or enchantments$/i));
     if (lock) return no(`${lock.card.name} says opponents can't activate abilities of artifacts, creatures or enchantments during ${G.players[G.active].name}'s turn`);
   }
   if (G.rules && !ab.mana) { const ss = stackItems().find(f => !f.x.abil && printedKeywords(f.x.card).has('split second')); if (ss) return no(`${ss.x.card.name} has split second: only mana abilities while it is on the stack`); }
