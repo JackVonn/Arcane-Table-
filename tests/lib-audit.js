@@ -42,10 +42,14 @@ window.addEventListener('load', () => setTimeout(() => {
 
     // One card → [{ tag, line, why }]. Tags ending in a space or ~ are understood; the others are not.
     // A card with two parts is read only when both parts are: the other face, the other half, the adventure.
+    // A card whose text comes in bands (a leveler, a Spacecraft, a Class) is read band by band.
     function auditCard(c) {
-      const rows = auditOne(c);
+      const rows = auditOne(c), seen = new Set(rows.map(r => r.tag + '|' + r.line));
+      const more = v => { for (const r of auditOne(v)) { const k = r.tag + '|' + r.line; if (!seen.has(k)) { seen.add(k); rows.push(r); } } };
       let other = null; try { other = layoutOf(c) ? faceCard(c, 1) : null; } catch (e) { other = null; }
       if (other && other !== c) rows.push(...auditOne(other));
+      let bd = null; try { bd = bandsOf({ ...c, img: '', sm: '', back: '' }); } catch (e) { bd = null; }
+      if (bd) for (const d of bd.bands) { try { more(bandCard({ ...c, img: '', sm: '', back: '' }, d.lo)); } catch (e) { rows.push({ tag: '!!', line: '(reading a band)', why: e.message }); } }
       return rows;
     }
     function auditOne(c) {
