@@ -92,3 +92,4 @@ tests92.js 51
 tests93.js 11
 tests94.js 40
 tests95.js 44
+tests96.js 55
