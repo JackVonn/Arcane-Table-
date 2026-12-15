@@ -1439,6 +1439,12 @@ async function installStarters(force) {
 $('#deckList').onclick = e => { const it = e.target.closest('.ditem'); if (!it) return; curDeck = decks.find(d => d.id === it.dataset.id); renderDecks(); renderAddTo(); $('#addTo').value = curDeck.id; };
 // "Add the built-in decks": nothing is added unless this is pressed. Copies set aside from an earlier version come
 // back as they were; otherwise the lists are fetched fresh from Scryfall.
+// One press does everything that is missing, and never touches a deck already in the list:
+// first anything put aside comes back exactly as it was, then any built-in deck that still is not
+// there is looked up and added. (It used to do only the first of those and stop, so a built-in deck
+// added to the game later needed a second press — and that second press replaced the decks already
+// there with fresh copies, losing any changes made to them.) Replacing is still offered, but only
+// when there is nothing left to bring back or add, and only after saying so.
 $('#reStarters').onclick = async () => {
   let arch = []; try { arch = (await DB.get('decksArchived')) || []; } catch { }
   const back = arch.filter(a => !decks.some(d => d.starter === a.starter));
@@ -1446,8 +1452,14 @@ $('#reStarters').onclick = async () => {
     decks.push(...back); saveDecks();
     try { await DB.set('decksArchived', arch.filter(a => !back.includes(a))); } catch { }
     toast(`${back.map(d => d.name).join(', ')} added back`, 3500);
-  } else {
-    if (!(await confirmBox(`Add ${STARTERS.map(s => s.name).join(', ')} to your decks? The cards are looked up on Scryfall. If one of them is already in your list, it is replaced with a fresh copy.`))) return;
+  }
+  const missing = STARTERS.filter(s => !decks.some(d => d.starter === s.key));
+  if (missing.length) {
+    if (await confirmBox(`Add ${missing.map(s => s.name).join(', ')} to your decks? The cards are looked up on Scryfall. Decks already in your list are left alone.`)) {
+      await installStarters(false);
+    }
+  } else if (!back.length) {
+    if (!(await confirmBox(`Every built-in deck is already in your list. Replace ${STARTERS.map(s => s.name).join(', ')} with fresh copies? Any changes you made to those decks are lost. Your own decks are not touched.`))) return;
     await installStarters(true);
   }
   if (!curDeck) curDeck = decks[0] || null;
