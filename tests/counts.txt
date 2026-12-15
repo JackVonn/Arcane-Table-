@@ -100,3 +100,4 @@ tests96.js 55
 tests97.js 43
 tests98.js 51
 tests99.js 26
+tests106.js 1

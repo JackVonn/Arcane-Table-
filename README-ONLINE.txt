@@ -11,14 +11,23 @@ HOSTING (you)
 4. When everyone shows up in the player list, press "Start game".
 
 JOINING (your friends)
+Friends who have Arcane Table on their own computer play with their own
+profiles and decks:
 1. Open the invite link in Chrome/Edge/Brave.
-2. Make a profile when asked (a name and a picture).
-3. First time only: go to the Decks tab and paste your decklist (Arena, Moxfield
-   or MTGO text all work), then go back to the Play tab.
-4. Pick your deck and press "Join". Wait for the host to start.
+2. Press "Open in my Arcane Table" (the browser asks first). That starts your
+   game if it isn't running, or opens the room in it if it is. A copy of the
+   game that has stopped answering is closed and started again.
+   This works once your game is this version or newer and has been started
+   once with "Start Arcane Table.bat" (that sets up invite links).
+   Or: in your own game, paste the invite link under "Got a room code or
+   invite link?" on the Play tab and press "Join room".
+3. Pick your deck and press "Join". Wait for the host to start.
+Friends without Arcane Table press "Play here in this browser" instead, make a
+profile when asked, and paste their decklist on the Decks tab the first time.
 If you close the page by accident, open the same link again and sign in to the
-same profile: you get your seat back. A friend who only has the 6-letter room
-code can type it under "Got a room code?" on the host's link.
+same profile: you get your seat back.
+Everyone should have the same version of the game: a player whose version is
+different from the host's is marked "different version" in the room.
 
 
 THE INVITE LINK

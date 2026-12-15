@@ -286,7 +286,20 @@ function New-RoomId {
   $id
 }
 
+# A player who opens an invite in their own Arcane Table plays from their own computer's page (http://localhost...),
+# which reaches this server's rooms across sites. Browsers allow that only when the server says so: it is allowed for
+# pages served from a computer itself or from a home network, the places an Arcane Table game runs.
+function Set-RoomCors($req, $res) {
+  $o = $req.Headers['Origin']
+  if ($o -and $o -match '^http://(localhost|127\.0\.0\.1|\[::1\]|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3})(:\d{1,5})?$') {
+    $res.AddHeader('Access-Control-Allow-Origin', $o); $res.AddHeader('Vary', 'Origin')
+    $res.AddHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS'); $res.AddHeader('Access-Control-Allow-Headers', 'Content-Type')
+    $res.AddHeader('Access-Control-Allow-Private-Network', 'true'); $res.AddHeader('Access-Control-Max-Age', '600')
+  }
+}
 function Invoke-Room($req, $res) {
+  Set-RoomCors $req $res
+  if ($req.HttpMethod -eq 'OPTIONS') { $res.StatusCode = 204; return }
   $parts = $req.Url.AbsolutePath.Trim('/').Split('/')
   if ($parts.Length -eq 2 -and $parts[1] -eq 'new' -and $req.HttpMethod -eq 'POST') {
     $id = New-RoomId; $Rooms[$id] = @{ v = 0; data = 'null' }
@@ -328,6 +341,21 @@ function Get-LanIps {
 function Test-HostRequest($req) {
   $req.IsLocal -and -not $req.Headers['Cf-Connecting-Ip'] -and -not $req.Headers['X-Forwarded-For'] -and -not $req.Headers['Cf-Ray']
 }
+# Which version of the game this computer has: players on different versions are warned in the room.
+# Line endings are left out, so the same game checked out on two computers gives the same answer.
+$script:Build = ''; $script:BuildAt = 0
+function Get-Build {
+  try {
+    $f = Join-Path $Root 'arcane-table.html'; $t = (Get-Item $f).LastWriteTimeUtc.Ticks
+    if ($script:BuildAt -ne $t) {
+      $txt = [IO.File]::ReadAllText($f) -replace "`r", ''
+      $bytes = [Text.Encoding]::UTF8.GetBytes($txt)
+      $sha = [Security.Cryptography.SHA256]::Create()
+      $script:Build = ([BitConverter]::ToString($sha.ComputeHash($bytes)) -replace '-', '').Substring(0, 12).ToLower(); $script:BuildAt = $t
+    }
+    $script:Build
+  } catch { '' }
+}
 function Invoke-Info($req, $res) {
   $lan = if ($script:LanOk) { @(Get-LanIps | ForEach-Object { "http://$($_):$Port" }) } else { @() }
   $q = { param($s) '"' + ($s -replace '\\', '\\' -replace '"', '\"') + '"' }
@@ -335,7 +363,7 @@ function Invoke-Info($req, $res) {
   $json = '{"lan":[' + (($lan | ForEach-Object { & $q $_ }) -join ',') + '],"lanOk":' + ([bool]$script:LanOk).ToString().ToLower() +
           ',"public":' + $(if ($script:PublicUrl) { & $q $script:PublicUrl } else { 'null' }) + ',"internetAsked":' + ([bool]$Internet).ToString().ToLower() +
           ',"isHost":' + ([bool](Test-HostRequest $req)).ToString().ToLower() + ',"hasTunnelProgram":' + ([bool](Get-Cloudflared)).ToString().ToLower() +
-          ',"workers":' + [string]$script:WorkerCount + ',"cardTtl":' + [string]$ApiTtl +
+          ',"build":"' + (Get-Build) + '","workers":' + [string]$script:WorkerCount + ',"cardTtl":' + [string]$ApiTtl +
           ',"waiting":' + $(if (Get-CoolOff) { 'true' } else { 'false' }) + '}'
   Send-Text $res $json 'application/json'
 }
@@ -475,6 +503,25 @@ catch {
   $listener.Prefixes.Add("http://localhost:$Port/")
   $listener.Start()
 }
+
+# Invite links (arcanetable://join/?room=...&via=...) open the game in this folder: open-invite.ps1 starts it if needed.
+# Only for this Windows user (no administrator needed), and only rewritten when it points somewhere else.
+function Register-InviteLinks {
+  if ($IsLinux -or $IsMacOS -or $Port -ne 8787) { return }
+  $h = Join-Path $Root 'open-invite.ps1'
+  if (-not (Test-Path $h)) { return }
+  try {
+    $k = 'HKCU:\Software\Classes\arcanetable'
+    $cmd = '"' + (Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe') + '" -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "' + $h + '" "%1"'
+    $cur = $null; try { $cur = (Get-ItemProperty -LiteralPath "$k\shell\open\command" -ErrorAction Stop).'(default)' } catch {}
+    if ($cur -eq $cmd) { return }
+    New-Item -Path "$k\shell\open\command" -Force | Out-Null
+    Set-ItemProperty -LiteralPath $k -Name '(default)' -Value 'URL:Arcane Table invite'
+    Set-ItemProperty -LiteralPath $k -Name 'URL Protocol' -Value ''
+    Set-ItemProperty -LiteralPath "$k\shell\open\command" -Name '(default)' -Value $cmd
+  } catch {}
+}
+Register-InviteLinks
 
 # Optional: open the internet link straight away (it can also be opened later from the room screen)
 if ($Internet -and (Get-Cloudflared)) { Write-Host "  Opening internet link..."; [void](Start-Tunnel) }

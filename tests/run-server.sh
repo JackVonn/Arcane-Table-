@@ -14,6 +14,12 @@ awk -v t="$T" '
 { print }' "$ROOT/arcane-table.html" > "$ROOT/zz-test-page.html"
 powershell -NoProfile -ExecutionPolicy Bypass -File "$(cygpath -w "$ROOT/server.ps1")" -Port $PORT > "$WORK/server.log" 2>&1 &
 SRV=$!
+# A test that plays against a second computer's game says so with a line "// @host <port>": a second server stands in for it
+HPORT=$(grep -o '^// @host [0-9]*' "$T" | grep -o '[0-9]*$')
+if [ -n "$HPORT" ]; then
+  powershell -NoProfile -ExecutionPolicy Bypass -File "$(cygpath -w "$ROOT/server.ps1")" -Port $HPORT > "$WORK/server-host.log" 2>&1 &
+  for i in $(seq 1 40); do curl -s -o /dev/null "http://localhost:$HPORT/info" && break; sleep 0.5; done
+fi
 for i in $(seq 1 40); do curl -s -o /dev/null "http://localhost:$PORT/info" && break; sleep 0.5; done
 EDGE="/c/Program Files (x86)/Microsoft/Edge/Application/msedge.exe"
 rm -rf "$WORK/profS"
@@ -22,7 +28,7 @@ RES=$(tr '\n' '\001' < out-server.html | grep -o '<pre id="testout">[^<]*END</pr
 echo "$RES" | grep -v "^PASS\|^END"
 echo "passed: $(echo "$RES" | grep -c '^PASS')"
 # stop the server (the PowerShell process listening on the test port) and tidy up
-powershell -NoProfile -Command "Get-CimInstance Win32_Process -Filter \"Name='powershell.exe'\" | Where-Object { \$_.CommandLine -match 'server\.ps1' -and \$_.CommandLine -match '-Port $PORT' } | ForEach-Object { Stop-Process -Id \$_.ProcessId -Force }" 2>/dev/null
+powershell -NoProfile -Command "Get-CimInstance Win32_Process -Filter \"Name='powershell.exe'\" | Where-Object { \$_.CommandLine -match 'server\.ps1' -and (\$_.CommandLine -match '-Port $PORT' -or ('$HPORT' -and \$_.CommandLine -match '-Port $HPORT')) } | ForEach-Object { Stop-Process -Id \$_.ProcessId -Force }" 2>/dev/null
 kill $SRV 2>/dev/null
 rm -f "$ROOT/zz-test-page.html"
 ls "$ROOT/cache/rooms" 2>/dev/null | wc -l | sed 's/^/room files on disk: /'

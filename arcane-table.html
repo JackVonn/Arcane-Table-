@@ -2516,7 +2516,7 @@ function pileHTML(pl, zone) {
   return `<div class="pile drop" data-zone="${zone}" data-act="view"><div class="pl">${ZLABEL[zone]} (${z.length})</div>${inner}</div>`;
 }
 function render() {
-  if (!G) return NET ? renderLobby() : renderSetup();
+  if (!G) return NET ? renderLobby() : INVITE ? renderInvite() : renderSetup();
   if (G.online) { const me = NET ? NET.me : -1; G.viewHand = me >= 0 ? me : 0; G.revealed = me >= 0; }
   for (const pl of G.players) if (!pl.z.stack) pl.z.stack = [];      // games saved before the stack existed
   if (G.rules) checkState();
@@ -7624,14 +7624,24 @@ $('#overlay').addEventListener('mousedown', e => { if (e.target.id === 'overlay'
 let NET = null;          // { room, cid, v, data, me, busy, dirty, lastSent, timer, fails }
 const MAX_SEATS = 8;
 const roomFromHash = () => (location.hash.match(/room=([A-Z0-9]{4,8})/i) || [])[1]?.toUpperCase() || null;
+// An invite opened in your own game: the room lives on the host's server, at this address ('' = this server).
+// Only a bare http(s) address is taken (no path, no user name), so the link can't point the game anywhere else.
+const okBase = u => { try { const x = new URL(u); return /^https?:$/.test(x.protocol) && !x.username && !x.password && x.pathname === '/' && !x.search && !x.hash ? x.origin : ''; } catch { return ''; } };
+const viaFromHash = () => { const m = location.hash.match(/[#&]via=([^&]+)/); let b = ''; try { b = m ? okBase(decodeURIComponent(m[1])) : ''; } catch { } return b && b !== location.origin ? b : ''; };
+const roomBase = () => (NET && NET.base) || '';
+const roomHash = (room, base) => '#room=' + room + (base ? '&via=' + encodeURIComponent(base) : '');
+// Someone opened a friend's invite link in the browser (the page came from the host's computer, not their own game):
+// ask whether to open it in their own Arcane Table, where their profiles and decks are
+const inviteVisitor = room => !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) && !viaFromHash() && (() => { try { return sessionStorage.getItem('at-web-' + room) !== '1'; } catch { return true; } })();
+let INVITE = null;        // the room code while that question is on the screen
 
 async function roomGet(id, since) {
-  const r = await fetch(`/room/${id}?v=${since}`, { cache: 'no-store' });
+  const r = await fetch(`${roomBase()}/room/${id}?v=${since}`, { cache: 'no-store' });
   if (r.status === 404) throw Object.assign(new Error('That room does not exist (the host may have restarted with a new room).'), { gone: true });
   return r.json();
 }
 async function roomPut(id, base, data) {
-  const r = await fetch(`/room/${id}?base=${base}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
+  const r = await fetch(`${roomBase()}/room/${id}?base=${base}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
   const j = await r.json();
   return { ok: r.ok, conflict: r.status === 409, ...j };
 }
@@ -7744,11 +7754,12 @@ async function netPoll() {
 }
 function netStatus() { return !NET ? '' : NET.fails ? '⚠ reconnecting…' : '● connected'; }
 
-function netStart(room) {
+function netStart(room, base = '') {
   if (NET) clearInterval(NET.timer);
-  NET = { room, cid: clientId(), v: 0, data: null, me: -1, busy: false, dirty: false, lastSent: '', fails: 0 };
+  INVITE = null;
+  NET = { room, base, cid: clientId(), v: 0, data: null, me: -1, busy: false, dirty: false, lastSent: '', fails: 0 };
   NET.timer = setInterval(netPoll, 700);
-  if (location.hash !== '#room=' + room) history.replaceState(null, '', '#room=' + room);
+  if (location.hash !== roomHash(room, base)) history.replaceState(null, '', roomHash(room, base));
 }
 function netLeave() {
   if (NET) clearInterval(NET.timer);
@@ -7758,15 +7769,33 @@ function netLeave() {
 }
 
 
-async function netJoin(room) {
-  netStart(room);
+async function netJoin(room, base = '') {
+  netStart(room, base);
   try {
+    await getInfo();                                         // this game's version goes on the seat
     const r = await roomGet(room, 0);
     NET.v = r.v; NET.data = r.data || {};
     onRoomData(false);
     showTab('play');
-  } catch (e) { toast(e.message, 5000); netLeave(); }
+  } catch (e) { toast(e.gone || !base ? e.message : `Could not reach the host's game at ${base}. Their game or its link may be closed: ask them for a new invite.`, 7000); netLeave(); }
 }
+// The question shown to someone who opened an invite link in the browser
+function renderInvite() {
+  $('#table').style.display = 'none'; const s = $('#setup'); s.style.display = 'flex';
+  const room = INVITE, host = location.origin, local = `http://localhost:8787/arcane-table.html${roomHash(room, host)}`;
+  s.innerHTML = `<h2>You're invited: room <span style="letter-spacing:3px;color:var(--gold)">${esc(room)}</span></h2>
+    <p class="dim" style="margin:0">Open it in your own Arcane Table to play with your own profile and decks.</p>
+    <div class="row"><button class="primary" id="ivApp" style="font-size:16px;padding:9px 22px">🎴 Open in my Arcane Table</button>
+      <span class="dim" style="font-size:12px;flex:1">starts your game if it isn't running (your browser asks first)</span></div>
+    <div class="row"><button id="ivLocal">My game is already running</button><span class="dim" style="font-size:12px;flex:1">opens the room in it</span></div>
+    <p id="ivHelp" style="display:none;margin:0;padding:8px 12px;border:1px solid var(--gold);border-radius:8px">Nothing opened? Your game has to be this version or newer and started once with <b>Start Arcane Table.bat</b>: that sets up invite links on your computer. Then press the button again. If your game is open already, press <b>My game is already running</b>.</p>
+    <hr style="border:none;border-top:1px solid var(--line);width:100%">
+    <div class="row"><button id="ivWeb">Play here in this browser</button><span class="dim" style="font-size:12px;flex:1">nothing to install, but the profiles and decks in your own game aren't here</span></div>`;
+  $('#ivApp').onclick = () => { location.href = `arcanetable://join/?room=${room}&via=${encodeURIComponent(host)}`; setTimeout(() => { const h = $('#ivHelp'); if (h) h.style.display = ''; }, 2500); };
+  $('#ivLocal').onclick = () => { location.href = local; };
+  $('#ivWeb').onclick = () => { try { sessionStorage.setItem('at-web-' + room, '1'); } catch { } INVITE = null; netJoin(room); };
+}
+function openRoomLink(room) { if (inviteVisitor(room)) { INVITE = room; showTab('play'); render(); } else netJoin(room, viaFromHash()); }
 
 let botDeckChoice = '';   // the host's pick in the lobby ('' = a random deck for each bot)
 let serverInfo = null;
@@ -14418,7 +14447,7 @@ function renderSetup() {
   s.innerHTML = `${decks.length ? '' : '<p style="margin:0;padding:8px 12px;border:1px solid var(--gold);border-radius:8px">You have no decks yet. Open the <b>Decks</b> tab and make one first, then come back here to play.</p>'}<h2>Play online with friends</h2>
     <p class="dim" style="margin:0">Create a room, send the invite link, and each friend plays from their own computer with their own deck. Everyone only sees their own hand.</p>
     <div class="row"><label>Your deck <select id="onDeck">${opts}</select></label><button class="primary" id="onCreate" style="font-size:16px;padding:9px 22px">＋ Create room</button></div>
-    <div class="row"><label>Got a room code? <input id="joinCode" placeholder="ABC123" maxlength="8" style="width:110px;text-transform:uppercase"></label><button id="joinBtn">Join room</button>
+    <div class="row"><label>Got a room code or invite link? <input id="joinCode" placeholder="ABC123 or https://…" maxlength="300" style="width:230px"></label><button id="joinBtn">Join room</button>
       <span class="dim" style="font-size:12px">${p ? `Playing as ${avHTML(p.av, 20)} <b>${esc(p.name)}</b>` : 'You will be asked to make a profile first (just a name).'}</span></div>
     ${LOCAL ? '' : '<p style="margin:0;color:var(--red);font-size:13px">Rooms need the game to be started with <b>Start Arcane Table.bat</b>. This page was opened as a file, so only "Play on this computer" works.</p>'}
     <hr style="border:none;border-top:1px solid var(--line);width:100%">
@@ -14434,11 +14463,13 @@ function renderSetup() {
   if (p && decks.some(d => d.id === p.deck)) $('#onDeck').value = p.deck;
   $('#onCreate').onclick = () => netCreate();
   const join = async () => {
-    const code = $('#joinCode').value.trim().toUpperCase();
-    if (!/^[A-Z0-9]{4,8}$/.test(code)) return toast('Type the room code your friend sent you (letters and numbers)');
+    const raw = $('#joinCode').value.trim(), lm = raw.match(/^(https?:\/\/[^\/#?\s]+)\/[^#\s]*#room=([A-Z0-9]{4,8})/i);
+    const code = (lm ? lm[2] : raw).toUpperCase(), b0 = lm ? okBase(lm[1]) : '', base = b0 === location.origin ? '' : b0;
+    if (lm && !b0) return toast('That invite link could not be read');
+    if (!/^[A-Z0-9]{4,8}$/.test(code)) return toast('Type the room code your friend sent you (letters and numbers), or paste their invite link');
     if (!LOCAL) return toast('Rooms need the game to be started with "Start Arcane Table.bat"', 4000);
     if (!(await requireProfile())) return;
-    netJoin(code);
+    netJoin(code, base);
   };
   $('#joinBtn').onclick = join;
   $('#joinCode').onkeydown = e => { if (e.key === 'Enter') join(); };
@@ -14459,7 +14490,7 @@ function renderSetup() {
 /* ---------- Rooms: create, invite link, join ---------- */
 function seatFrom(name, deck) {
   const p = me();
-  return { cid: clientId(), name, av: p ? p.av : '', deckName: deck.name, count: deckCount(deck), entries: deckEntries(deck) };
+  return { cid: clientId(), name, av: p ? p.av : '', deckName: deck.name, count: deckCount(deck), entries: deckEntries(deck), build: (serverInfo && serverInfo.build) || '' };
 }
 async function netCreate() {
   if (!LOCAL) return toast('Rooms need the game to be started with "Start Arcane Table.bat"', 4500);
@@ -14468,12 +14499,15 @@ async function netCreate() {
   const blocked = deckBlock(deck); if (blocked) return toast(blocked, 6000);
   const p = await requireProfile(); if (!p) return;
   p.deck = deck.id; profSave();
+  await getInfo();
   try {
     const { id } = await (await fetch('/room/new', { method: 'POST' })).json();
     netStart(id);
     await netModify(d => { d.lobby = { host: NET.cid, life: deck.format === 'commander' ? 40 : 20, seats: [seatFrom(p.name, deck)] }; d.game = null; });
   } catch (e) { toast('Could not create a room. Start the game with "Start Arcane Table.bat". (' + e.message + ')', 5000); }
 }
+// A seat whose game is a different version from the host's (both known)
+function buildOff(x, seats, lob) { const h = seats.find(y => y.cid === lob.host); return !!(x && h && x !== h && typeof x.build === 'string' && typeof h.build === 'string' && x.build && h.build && x.build !== h.build); }
 let tunnelBusy = false;
 async function renderLobby() {
   $('#table').style.display = 'none'; const s = $('#setup'); s.style.display = 'flex';
@@ -14485,25 +14519,28 @@ async function renderLobby() {
   if (!NET) return;
   const page = location.pathname.replace(/^\//, '') || 'arcane-table.html';
   const here = location.hostname === 'localhost' || location.hostname === '127.0.0.1' ? null : location.origin;
-  const links = [];
-  if (info.public) links.push(['From anywhere (internet)', `${info.public}/${page}#room=${NET.room}`]);
-  if (here && here !== info.public) links.push(['This link', `${here}/${page}#room=${NET.room}`]);
-  (Array.isArray(info.lan) ? info.lan : []).forEach(o => links.push(['Same Wi-Fi', `${o}/${page}#room=${NET.room}`]));
+  const links = [], rb = roomBase();
+  if (rb) links.push(['Invite link', `${rb}/arcane-table.html#room=${NET.room}`]);
+  else {
+    if (info.public) links.push(['From anywhere (internet)', `${info.public}/${page}#room=${NET.room}`]);
+    if (here && here !== info.public) links.push(['This link', `${here}/${page}#room=${NET.room}`]);
+    (Array.isArray(info.lan) ? info.lan : []).forEach(o => links.push(['Same Wi-Fi', `${o}/${page}#room=${NET.room}`]));
+  }
   const opts = decks.map(x => `<option value="${x.id}">${esc(x.name)} (${deckCount(x)})</option>`).join('');
-  const getLink = info.isHost && !info.public
+  const getLink = !rb && info.isHost && !info.public
     ? `<div class="row"><button class="primary" id="jTunnel" ${tunnelBusy ? 'disabled' : ''} style="font-size:15px;padding:8px 18px">${tunnelBusy ? 'Opening to online players… (up to a minute the first time)' : '🌐 Open to online players'}</button></div>
        <small class="dim">This opens a free Cloudflare link (https://…trycloudflare.com) to this computer so friends anywhere can join. ${info.hasTunnelProgram ? '' : "The first time, it downloads Cloudflare's small tunnel program into the game folder. "}Anyone who has the link can reach this game while the black server window is open. It closes when you close that window, and is different each time.</small>`
     : '';
   s.innerHTML = `<h2>Room <span style="letter-spacing:3px;color:var(--text)">${esc(NET.room)}</span></h2>
     <div class="row" style="align-items:center"><b>Code for joining</b><span id="jCode" style="font-size:28px;font-weight:700;letter-spacing:6px;color:var(--gold);padding:2px 12px;border:1px solid var(--gold);border-radius:8px;user-select:all">${esc(NET.room)}</span><button id="jCopyCode">Copy code</button>
-      <span class="dim" style="font-size:12px;flex:1">friends type it under "Got a room code?" on the Play screen, then press Join room</span></div>
+      <span class="dim" style="font-size:12px;flex:1">friends with Arcane Table type it, or paste the invite link, under "Got a room code or invite link?" on their Play screen</span></div>
     <div><b>Invite link</b> <span class="dim">send this to your friends: they open it, pick a deck and press Join</span></div>
     ${links.map(([l, u], i) => `<div class="row"><span class="dim" style="width:170px">${l}</span><input readonly value="${esc(u)}" style="flex:1" onclick="this.select()"><button data-copy="${esc(u)}" class="${i ? '' : 'primary'}">Copy</button></div>`).join('')}
     ${getLink}
     ${!links.length && !getLink ? `<div class="dim">Only the host's computer can reach this room right now. The host can press "Open to online players" on their screen.</div>` : ''}
-    ${!info.public && info.isHost && !(Array.isArray(info.lan) && info.lan.length) ? '<small class="dim">Friends on your own Wi-Fi can also join without the internet link: run <b>Allow friends on my Wi-Fi.bat</b> once, then restart the game.</small>' : ''}
+    ${!rb && !info.public && info.isHost && !(Array.isArray(info.lan) && info.lan.length) ? '<small class="dim">Friends on your own Wi-Fi can also join without the internet link: run <b>Allow friends on my Wi-Fi.bat</b> once, then restart the game.</small>' : ''}
     <h3 style="margin-bottom:0">Players (${seats.length}/${MAX_SEATS})</h3>
-    <div style="display:flex;flex-direction:column;gap:4px">${seats.map((x, i) => `<div class="ditem"><span>${i + 1}. ${x.av ? avHTML(x.av, 26) + ' ' : ''}${presenceDot(x.cid)}${esc(x.name)}${x.cid === lob.host ? ' <span class="tag">HOST</span>' : ''}${x.cid === NET.cid ? ' (you)' : ''}</span><small>${esc(x.deckName)} · ${x.count} cards</small></div>`).join('') || '<span class="dim">Nobody yet.</span>'}</div>
+    <div style="display:flex;flex-direction:column;gap:4px">${seats.map((x, i) => `<div class="ditem"><span>${i + 1}. ${x.av ? avHTML(x.av, 26) + ' ' : ''}${presenceDot(x.cid)}${esc(x.name)}${buildOff(x, seats, lob) ? ' <span class="tag" style="background:var(--red);color:#fff" title="This player\'s Arcane Table is a different version from the host\'s. Things can go wrong in the game: everyone should have the newest version.">different version</span>' : ''}${x.cid === lob.host ? ' <span class="tag">HOST</span>' : ''}${x.cid === NET.cid ? ' (you)' : ''}</span><small>${esc(x.deckName)} · ${x.count} cards</small></div>`).join('') || '<span class="dim">Nobody yet.</span>'}</div>
     ${mine < 0 ? (seats.length < MAX_SEATS
       ? (p ? `<div class="row"><span>Joining as ${avHTML(p.av, 20)} <b>${esc(p.name)}</b></span><label>Your deck <select id="jDeck">${opts}</select></label><button class="primary" id="jJoin">Join</button></div>`
            : `<div class="row"><button class="primary" id="jProfile">Make your profile to join</button><span class="dim">just a name and a picture</span></div>`) +
@@ -14576,8 +14613,8 @@ profLoad(); renderProfChip();
 (async () => {
   // Room links connect straight away; decks load alongside
   const room = roomFromHash();
-  if (room && LOCAL) netJoin(room);
-  window.addEventListener('hashchange', () => { const r = roomFromHash(); if (r && LOCAL && (!NET || NET.room !== r)) netJoin(r); });
+  if (room && LOCAL) openRoomLink(room);
+  window.addEventListener('hashchange', () => { const r = roomFromHash(); if (r && LOCAL && (!NET || NET.room !== r) && INVITE !== r) openRoomLink(r); });
   try {
     Cards.add(await DB.allCards() || []);
     refreshFaces();
