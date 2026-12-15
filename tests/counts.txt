@@ -4,6 +4,10 @@ tests100.js 18
 tests101.js 30
 tests102.js 8
 tests103.js 17
+tests104.js 6
+tests105.js 1
+tests106.js 1
+tests107.js 25
 tests11.js 26
 tests12.js 10
 tests13.js 18
@@ -100,5 +104,3 @@ tests96.js 55
 tests97.js 43
 tests98.js 51
 tests99.js 26
-tests106.js 1
-tests107.js 25
