@@ -91,7 +91,7 @@ window.addEventListener('load', () => setTimeout(() => {
           if (pr.manual.length) pr.manual.forEach(mm => add('Tm', mm, l)); else add('T ', l);
           continue;
         }
-        const am = l.match(/^([^:.]+): (.+)$/);
+        const am = l.match(/^([^:."]+): (.+)$/);
         if (am && (/\{|^sacrifice|^pay |^discard|^remove|^exile|^tap |^return|^put |^reveal/i.test(am[1]) || /^[+−–-]?(\d+|X)$/.test(am[1]))) {
           if (/^add /i.test(am[2])) { if (mana.length || abs.some(a => a.label.startsWith(am[1] + ': '))) add('M ', l); else add('M?', am[1].replace(/\{[^}]+\}/g, '{m}') + ': Add …', l); continue; }
           const ab = abs.find(a => a.label.startsWith(am[1] + ': ') || (a.kind === 'loyalty' && a.label.startsWith(am[1] + ':')));
