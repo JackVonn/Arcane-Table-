@@ -28,9 +28,10 @@ window.addEventListener('load', () => setTimeout(async () => {
     ok('the newest is in front, on the right, and bigger', cards[1].classList.contains('top') && /Counterspell/.test(cards[1].title) && cards[1].getBoundingClientRect().width > cards[0].getBoundingClientRect().width);
     ok('it says what the top spell targets and who has priority', /→ Lightning Bolt/.test(sb.textContent) && /Priority: /.test(sb.textContent), sb.querySelector('.stkinfo').textContent.slice(0, 120));
     const btn = sb.querySelector('.stkbtns'), cr = sb.querySelector('.stkcards').getBoundingClientRect();
-    ok('the buttons are below the cards', !!btn && btn.getBoundingClientRect().top >= cr.bottom - 1 && /Pass priority/.test(btn.textContent) && /Resolve now/.test(btn.textContent));
-    sb.querySelector('[data-act="resolve"]').click(); await wait(400);
-    ok('Resolve now resolves the top spell', stackItems().length === 0 && (findInst(bolt.uid) || {}).zone === 'graveyard' && G.players[1].life === 40, stackItems().length);
+    ok('the buttons are below the cards', !!btn && btn.getBoundingClientRect().top >= cr.bottom - 1 && /Pass priority/.test(btn.textContent));
+    ok('there is no "Resolve now" or "Counter": the stack resolves when every player has passed', !sb.querySelector('[data-act="resolve"]') && !sb.querySelector('[data-act="counter"]'));
+    for (let k = 0; k < 12 && stackItems().length; k++) { const b = sb.querySelector('[data-act="pass"]'); if (b) b.click(); await wait(300); }
+    ok('passing priority resolves the stack: Counterspell counters the Bolt', stackItems().length === 0 && (findInst(bolt.uid) || {}).zone === 'graveyard' && G.players[1].life === 40, stackItems().length);
     ok('the panel hides again when the stack is empty', !sb.classList.contains('on'));
   } catch (e) { out.push('EXCEPTION ' + e.message + '\n' + (e.stack || '')); }
   document.body.insertAdjacentHTML('beforeend', '<pre id="testout">' + esc(out.concat(window.__errs.map(e => 'ERROR ' + e)).join('\n')) + '\nEND</pre>');

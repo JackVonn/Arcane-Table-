@@ -3050,8 +3050,8 @@ async function doAct(act, p, el, ev) {
       if (!able.length) toast('None of your creatures can attack right now', 2600);
       break;
     }
-    case 'resolve': resolveTop(false); break;
-    case 'counter': resolveTop(true); break;
+    case 'resolve': if (!G.rules) resolveTop(false); break;      // by-hand play only: with the rules engine on, it resolves when everyone has passed
+    case 'counter': if (!G.rules) resolveTop(true); break;
     case 'pool': {
       const v = await askText(`${pl.name}'s mana pool. Type mana to add (GG, WU, CC or a number for colourless). Leave blank to empty it.`, '', 'e.g. RR');
       if (v === null) return;
@@ -7942,18 +7942,19 @@ function tgName(t) {
   if (t.k === 'player') return G.players[t.p] ? G.players[t.p].name : '?';
   const f = findInst(t.uid); return f ? (f.x.faceDown ? 'a face-down card' : f.x.card.name) : 'something that is gone';
 }
-function pickTarget(title, cands) {
+const TG_ABORT = { abort: true };                             // Cancel pressed while choosing targets for a spell being cast
+function pickTarget(title, cands, noneLabel) {
   const label = t => {
     if (t.k === 'player') return `👤 ${esc(G.players[t.p].name)} <span class="dim">(${G.players[t.p].life} life)</span>`;
     const f = findInst(t.uid), x = f.x;
     if (x.faceDown) return `Face-down card <span class="dim">(${esc(G.players[f.p].name)})</span>`;
     return `<span data-prev="${esc(x.card.id)}">${esc(x.card.name)}${t.k === 'perm' && isCreature(x) ? ' ' + pt(x, f.p).join('/') : ''}</span> <span class="dim">(${esc(G.players[f.p].name)}${t.k === 'spell' ? ', on the stack' : ''})</span>`;
   };
-  return pickOption(title, cands.map(label)).then(i => i == null ? null : cands[i]);
+  return pickOption(title, [...cands.map(label), ...(noneLabel ? [noneLabel] : [])]).then(i => i == null ? (noneLabel ? TG_ABORT : null) : i >= cands.length ? null : cands[i]);
 }
 // Picks every target a program needs. Returns one entry per target (null = an optional one left out),
 // or null when a needed target doesn't exist or the player backed out.
-async function chooseTargets(prog, p, src, name, pol, paid) {
+async function chooseTargets(prog, p, src, name, pol, paid, casting) {
   const out = [], pl = G.players[p], stopped = new Set(), xv = paid && paid.x != null ? Math.max(0, Math.floor(+paid.x) || 0) : null;
   for (let i = 0; i < prog.T.length; i++) {
     const sp = prog.T[i];
@@ -7964,7 +7965,8 @@ async function chooseTargets(prog, p, src, name, pol, paid) {
     if (!cands.length) { if (sp.opt && !sp.must) { if (sp.grp != null) stopped.add(sp.grp); out.push(null); continue; } return null; }
     let pick = null;
     if (pl.bot) pick = botTarget(prog, i, cands, p, pol);
-    else if (canControl(p)) pick = await pickTarget(`${name}: choose ${sp.must ? '' : sp.opt ? 'up to one ' : ''}target ${sp.raw === 'any' ? 'for it' : sp.raw}${sp.must ? ` (${sp.needX} of ${xv})` : sp.grp != null ? ' — or no more' : ''}${sp.loose ? ' — check the card, I could not read every restriction' : ''}`, cands);
+    else if (canControl(p)) pick = await pickTarget(`${name}: choose ${sp.must ? '' : sp.opt ? 'up to one ' : ''}target ${sp.raw === 'any' ? 'for it' : sp.raw}${sp.must ? ` (${sp.needX} of ${xv})` : sp.grp != null ? ' — or no more' : ''}${sp.loose ? ' — check the card, I could not read every restriction' : ''}${casting ? ' (Cancel = don\'t cast it)' : ''}`, cands, casting && sp.opt && !sp.must ? (sp.grp != null ? 'No more targets' : 'No target') : undefined);
+    if (pick === TG_ABORT) return null;
     if (!pick && (!sp.opt || sp.must)) return null;
     if (!pick && sp.grp != null) stopped.add(sp.grp);
     out.push(pick);
@@ -12698,7 +12700,7 @@ async function playCard(f0, opt = {}) {
   }
   let tg = [];
   if (prog.T.length) {
-    tg = await chooseTargets(prog, f.p, f.x, c.name, pol, { kicked: !!kicked, bargained: !!cf.barg, gift: cf.gift != null, x: xv });
+    tg = await chooseTargets(prog, f.p, f.x, c.name, pol, { kicked: !!kicked, bargained: !!cf.barg, gift: cf.gift != null, x: xv }, true);
     if (tg === null) { if (!bot) toast(prog.T.some(sp => !sp.opt && !candidates(sp, f.p, f.x).length) ? `${c.name} has no legal target, so it can't be cast (rule 601.2c)` : `${c.name} was not cast`, 3400); return; }
     const w = wardTax(tg, f.p);
     if (w) { cost.generic += w; note += ` + ${w} for ward`; }
@@ -13302,7 +13304,7 @@ async function activate(f0, ab) {
   const prog = effectProgram(ab.effect);
   if (!here()) return false;
   let tg = [];
-  if (prog.T.length) { tg = await chooseTargets(prog, p, x0, c.name, ab.kind === 'equip' ? 1 : 0, { x: xv }); if (tg === null) return no(`${c.name}: no target was chosen, so the ability wasn't used`); mana.generic += wardTax(tg, p); }
+  if (prog.T.length) { tg = await chooseTargets(prog, p, x0, c.name, ab.kind === 'equip' ? 1 : 0, { x: xv }, true); if (tg === null) return no(`${c.name}: no target was chosen, so the ability wasn't used`); mana.generic += wardTax(tg, p); }
   const wardPays = [];
   if (G.rules) for (const w of wardOther(tg, p)) {
     const wc = w.co;
@@ -13950,10 +13952,10 @@ function renderRulesUI() {
     (tx.paid ? `<br><small class="dim">paid ${esc(tx.paid)}</small>` : '') +
     (stk.length > 1 ? `<br><small class="dim">Stack: ${stk.length} — this one resolves first</small>` : '') +
     `<br>${s >= 0 ? `Priority: <b>${esc(G.players[s].name)}</b>` : '<span class="dim">Everyone has passed: resolving…</span>'}</div>`;
-  const mineTop = canControl(top.p), myPrio = s >= 0 && canControl(s);
-  const btns = (myPrio || mineTop) ? '<div class="stkbtns">' +
+  const myPrio = s >= 0 && canControl(s);
+  const btns = myPrio ? '<div class="stkbtns">' +
     (myPrio ? `<button class="primary" data-act="pass" title="Nothing to respond with: let it resolve. Or cast an instant or use an ability first.">Pass priority (${esc(G.players[s].name)})</button><button data-act="yield" title="Stop asking me for the rest of this turn: everything resolves without waiting for me">Pass until end of turn</button>` : '') +
-    (mineTop ? `<div class="row2"><button data-act="resolve" title="Resolve it now without waiting for the other players">Resolve now</button><button data-act="counter" title="Countered by hand: it leaves the stack without doing anything">Counter</button></div>` : '') + '</div>' : '';
+    '</div>' : '';
   box.innerHTML = `<div class="stkcards">${cards}</div>${info}${btns}`;
 }
 function attackBoxHTML() {
@@ -14329,8 +14331,9 @@ function profMenu() {
   const p = me(); if (!p) return profScreen();
   const deck = decks.find(d => d.id === p.deck);
   overlay(`<div style="display:flex;align-items:center;gap:14px"><span style="font-size:46px">${avHTML(p.av, 56)}</span><div><b style="font-size:19px">${esc(p.name)}</b><br><span class="dim">${esc(profStats(p))}${deck ? ' · usual deck: ' + esc(deck.name) : ''}${p.pin ? ' · 🔒 PIN set' : ''}</span></div></div>
-    <div class="pick"><button id="pmEdit" style="text-align:left">✏️ Edit profile</button><button id="pmSwitch" style="text-align:left">🔁 Switch profile</button><button id="pmOut" style="text-align:left">🚪 Sign out</button></div>
+    <div class="pick">${G ? `<button id="pmLeave" style="text-align:left">🏳️ Leave game${G.online && NET ? ` <span class="dim">(room ${esc(NET.room)})</span>` : ''}</button>` : ''}<button id="pmEdit" style="text-align:left">✏️ Edit profile</button><button id="pmSwitch" style="text-align:left">🔁 Switch profile</button><button id="pmOut" style="text-align:left">🚪 Sign out</button></div>
     <div class="row"><span style="flex:1"></span><button id="pmNo">Close</button></div>`);
+  if ($('#pmLeave')) $('#pmLeave').onclick = () => { closeOverlay(); const q = document.querySelector('[data-act="quit"]'); if (q) q.click(); };
   $('#pmEdit').onclick = () => profEdit(p);
   $('#pmSwitch').onclick = () => profScreen();
   $('#pmOut').onclick = () => { closeOverlay(); profSignOut(); };
