@@ -154,6 +154,48 @@ window.addEventListener('load', () => setTimeout(async () => {
     start(); b = put(bear, 0); h = put(hawk, 0); y = put(drake, 0); put(banner, 0);
     ok('"White and blue creatures you control get +1/+1": either colour', pt(h, 0).join('/') === '2/2' && pt(y, 0).join('/') === '3/3' && pt(b, 0).join('/') === '2/2', [pt(h, 0), pt(y, 0), pt(b, 0)].join(' '));
 
+    {
+      const elf = mk('Test Elf', 'Creature — Elf Druid', '{G}', '', '1/1', 1), wiz = mk('Test Wizard', 'Creature — Human Wizard', '{U}', '', '1/1', 1), hum = mk('Test Human', 'Creature — Human Soldier', '{W}', '', '1/1', 1);
+      const snowy = mk('Test Snowman', 'Snow Creature — Elemental', '{2}', '', '2/2', 2), zomb = mk('Test Ghoul', 'Creature — Zombie', '{1}{B}', '', '2/2', 2), car = mk('Test Car', 'Artifact — Vehicle', '{2}', 'Crew 1', '3/3', 2);
+      const two = mk('Test Two', 'Enchantment', '{2}', 'Green creatures and white creatures you control get +1/+1.', '', 2);
+      const narfi = mk('Test Narfi', 'Enchantment', '{2}', 'Other snow and Zombie creatures you control get +1/+1.', '', 2);
+      const allyl = mk('Test Landally', 'Enchantment', '{2}', 'Each land and Elf you control has hexproof.', '', 2);
+      const hw = mk('Test Academy', 'Enchantment', '{2}', 'Human Wizards you control get +1/+1.', '', 2);
+      const veh = mk('Test Garage', 'Enchantment', '{2}', 'Artifact creatures and Vehicles you control have vigilance.', '', 2);
+      const tapd = mk('Test Frost', 'Enchantment', '{2}', 'Tapped artifacts and creatures you control have hexproof.', '', 2);
+      Cards.add([elf, wiz, hum, snowy, zomb, car, two, narfi, allyl, hw, veh, tapd]);
+      for (const c of [two, narfi, allyl, hw, veh, tapd]) ok(`${c.name}: nothing is left to the players`, !unread(c), unread(c));
+      start(); b = put(bear, 0); h = put(hawk, 0); y = put(drake, 0); put(two, 0);
+      ok('"Green creatures and white creatures you control get +1/+1": each kind with its own colour', pt(b, 0).join('/') === '3/3' && pt(h, 0).join('/') === '2/2' && pt(y, 0).join('/') === '2/2', [pt(b, 0), pt(h, 0), pt(y, 0)].join(' '));
+      start(); b = put(bear, 0); x = put(snowy, 0); z = put(zomb, 0); put(narfi, 0);
+      ok('"Other snow and Zombie creatures you control get +1/+1": a snow creature, a Zombie, not a Bear', pt(x, 0).join('/') === '3/3' && pt(z, 0).join('/') === '3/3' && pt(b, 0).join('/') === '2/2', [pt(x, 0), pt(z, 0), pt(b, 0)].join(' '));
+      start(); b = put(bear, 0); x = put(elf, 0); y = put(land, 0); put(allyl, 0);
+      ok('"Each land and Elf you control has hexproof": the land, the Elf, not the Bear', kws(y, 0).has('hexproof') && kws(x, 0).has('hexproof') && !kws(b, 0).has('hexproof'), [kws(y, 0).has('hexproof'), kws(x, 0).has('hexproof'), kws(b, 0).has('hexproof')].join());
+      start(); x = put(wiz, 0); y = put(hum, 0); put(hw, 0);
+      ok('"Human Wizards you control get +1/+1": both words must hold', pt(x, 0).join('/') === '2/2' && pt(y, 0).join('/') === '1/1', [pt(x, 0), pt(y, 0)].join(' '));
+      start(); g = put(golem, 0); x = put(car, 0); b = put(bear, 0); put(veh, 0);
+      ok('"Artifact creatures and Vehicles you control have vigilance": the Golem and the Vehicle', kws(g, 0).has('vigilance') && kws(x, 0).has('vigilance') && !kws(b, 0).has('vigilance'), [kws(g, 0).has('vigilance'), kws(x, 0).has('vigilance'), kws(b, 0).has('vigilance')].join());
+      start(); r = put(relic, 0, { tapped: true }); b = put(bear, 0, { tapped: true }); y = put(bear, 0); put(tapd, 0);
+      ok('"Tapped artifacts and creatures you control": the word in front holds for the whole list', kws(r, 0).has('hexproof') && kws(b, 0).has('hexproof') && !kws(y, 0).has('hexproof'), [kws(r, 0).has('hexproof'), kws(b, 0).has('hexproof'), kws(y, 0).has('hexproof')].join());
+      // subtypes in what a spell may be aimed at
+      const crash = mk('Test Crash', 'Instant', '{1}{R}', 'Destroy target Vehicle.', '', 2), smash = mk('Test Smash', 'Instant', '{1}{R}', 'Destroy target creature or Vehicle.', '', 2);
+      const hunt = mk('Test Hunt', 'Sorcery', '{G}', 'Target Elf or Druid you control gets +2/+2 until end of turn.', '', 1), noH = mk('Test Purify', 'Instant', '{W}', 'Exile target non-Human creature.', '', 1);
+      const noAtk = mk('Test Ambush', 'Instant', '{W}', 'Destroy target nonattacking creature.', '', 1);
+      Cards.add([crash, smash, hunt, noH, noAtk]);
+      for (const c of [crash, smash, hunt, noH, noAtk]) ok(`${c.name}: nothing is left to the players`, !unread(c), unread(c));
+      start(); x = put(car, 1); b = put(bear, 1); r = put(relic, 1);
+      ok('"target Vehicle": only the Vehicle', aims('Vehicle') === 'Car@1', aims('Vehicle'));
+      ok('"creature or Vehicle": both', aims('creature or Vehicle') === 'Car@1,Grizzly Bears@1', aims('creature or Vehicle'));
+      want = [{ uid: x.uid }]; await cast(crash, 0);
+      ok('…the Vehicle is destroyed', where(x) === 'graveyard' && where(r) === 'battlefield', where(x));
+      start(); x = put(elf, 0); y = put(hum, 0); z = put(wiz, 1);
+      ok('"Elf or Druid you control"', aims('Elf or Druid you control') === 'Elf@0', aims('Elf or Druid you control'));
+      ok('"non-Human creature"', aims('non-Human creature') === 'Elf@0', aims('non-Human creature'));
+      ok('"swamps you control" in small letters is still a subtype', !parseSpec('swamps you control').loose && parseSpec('time you cast it').loose);
+      start(); b = put(bear, 0); y = put(hawk, 0); await attack(b);
+      ok('"nonattacking creature": the one that stayed home', aims('nonattacking creature', 1) === 'Hawk@0', aims('nonattacking creature', 1));
+    }
+
     // ---------- Animate Dead ----------
     start(); give(bear, 0, 'graveyard'); x = give(big, 1, 'graveyard'); optPick = (t, opts) => opts.findIndex(o => /Test Big/.test(o));
     y = await cast(animate, 0);

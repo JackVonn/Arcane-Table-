@@ -3237,35 +3237,43 @@ function groupSpec(raw) {
     t = t.slice(0, m.index);
   }
   const words = (t.match(/[^\s,]+|,/g) || []); if (!words.some(w => w !== ',')) return null;
-  // Words side by side must all hold ("artifact creatures"); words joined by "and", "or" or a comma are alternatives
-  // ("artifacts and creatures", "Elves and Druids", "white and blue creatures").
-  g.alts = []; g.adjAny = [];
-  let seg = { types: [], adj: [] }, pend = [];
-  const close = () => {
-    if (seg.types.length) {
-      if (pend.length) { if (seg.adj.length) g.adjAny.push([...pend, seg.adj.shift()]); else g.adj.push(...pend); pend = []; }
-      g.alts.push(seg.types); g.adj.push(...seg.adj);
-    } else if (seg.adj.length === 1 && !seg.other) pend.push(seg.adj[0]);
-    else g.adj.push(...seg.adj);
-    seg = { types: [], adj: [] };
-  };
+  // Words side by side must all hold ("artifact creatures", "nontoken Elves"); what "and", "or" or a comma joins are
+  // alternatives ("artifacts and creatures", "Elves and Druids", "each land and Ally", "green creatures and white creatures").
+  const segs = []; let seg = null;
+  const fresh = () => segs.push(seg = { types: [], q: [], non: [] });
+  fresh();
   for (const w0 of words) {
     const w = w0.toLowerCase();
-    if (w === ',' || w === 'and' || w === 'or' || w === 'and/or') { close(); continue; }
-    if (/^(creature|artifact|enchantment|land|planeswalker|battle)s?$/.test(w)) { g.types.push(w.replace(/s$/, '')); seg.types.push(w.replace(/s$/, '')); }
-    else if (/^permanents?$/.test(w)) { g.types.push('permanent'); seg.types.push('permanent'); }
-    else if (/^tokens?$/.test(w)) seg.adj.push('token');
-    else if (/^commanders?$/.test(w)) seg.adj.push('commander');
-    else if (/^outlaws?$/.test(w)) { g.subs.push(OUTLAW); seg.other = true; }
-    else if (GROUP_ADJ.test(w)) seg.adj.push(w);
-    else if (/^non-?[a-z]/i.test(w)) { g.non.push(w.replace(/^non-?/, '')); seg.other = true; }
+    if (w === ',' || w === 'and' || w === 'or' || w === 'and/or') { if (seg.types.length || seg.q.length || seg.non.length) fresh(); continue; }
+    if (/^(creature|artifact|enchantment|land|planeswalker|battle)s?$/.test(w)) seg.types.push(w.replace(/s$/, ''));
+    else if (/^permanents?$/.test(w)) seg.types.push('permanent');
+    else if (/^tokens?$/.test(w)) seg.q.push({ a: 'token' });
+    else if (/^commanders?$/.test(w)) seg.q.push({ a: 'commander' });
+    else if (/^outlaws?$/.test(w)) seg.q.push({ s: OUTLAW });
+    else if (GROUP_ADJ.test(w)) seg.q.push({ a: w });
+    else if (/^non-?[a-z]/i.test(w)) seg.non.push(w.replace(/^non-?/, ''));
     else if (/^[A-Z][A-Za-z'-]+$/.test(w0)) {                                   // a subtype, maybe in the plural: Elves, Zombies, Allies, Heroes
-      g.subs.push([...new Set([w0, w0.replace(/s$/, ''), w0.replace(/es$/, ''), w0.replace(/ies$/, 'y'), w0.replace(/ves$/, 'f'), w0.replace(/men$/, 'man')])]); seg.other = true;
+      seg.q.push({ s: [...new Set([w0, w0.replace(/s$/, ''), w0.replace(/es$/, ''), w0.replace(/ies$/, 'y'), w0.replace(/ves$/, 'f'), w0.replace(/men$/, 'man')])] });
     } else return null;
   }
-  close(); g.adj.push(...pend);
-  if (!g.types.length && !g.subs.length && !g.adj.includes('token') && !g.adj.includes('commander')) return null;
-  if (!g.ctrl && !g.every && !g.subs.length && !/s$/i.test(words[words.length - 1])) return null;       // "creature gets…" names no group
+  // A lone word or subtype in front of a kind shares that kind: "snow and Zombie creatures", "Ninja and Rogue creatures".
+  g.alts = []; let pend = [];
+  const flush = () => { for (const q of pend) g.alts.push({ types: [], q: [q], any: null }); pend = []; };
+  for (const sg of segs) {
+    g.non.push(...sg.non);
+    if (!sg.types.length && !sg.q.length) continue;                             // "noncreature, nonland permanents"
+    if (!sg.types.length) { if (sg.q.length === 1) pend.push(sg.q[0]); else { flush(); g.alts.push({ types: [], q: sg.q, any: null }); } continue; }
+    if (pend.length && sg.q.length) { g.alts.push({ types: sg.types, q: sg.q.slice(1), any: [...pend, sg.q[0]] }); pend = []; }
+    else { flush(); g.alts.push({ types: sg.types, q: sg.q, any: null }); }
+  }
+  flush();
+  // "tapped artifacts, creatures, and lands": a word in front of the whole list holds for all of it
+  if (g.alts.length > 1 && g.alts[0].types.length && !g.alts.slice(1).some(al => al.any || al.q.some(q => q.a))) { const f = g.alts[0]; g.adj.push(...f.q.filter(q => q.a).map(q => q.a)); f.q = f.q.filter(q => !q.a); }
+  const flatAdj = segs.flatMap(sg => sg.q.filter(q => q.a).map(q => q.a));
+  g.types = segs.flatMap(sg => sg.types); g.subs = segs.flatMap(sg => sg.q.filter(q => q.s).map(q => q.s));
+  if (!g.types.length && !g.subs.length && !flatAdj.includes('token') && !flatAdj.includes('commander')) return null;
+  const lastW = words.filter(w => w !== ',').pop();
+  if (!g.ctrl && !g.every && !g.subs.length && !/s$/i.test(lastW)) return null;       // "creature gets…" names no group
   return g;
 }
 // Is permanent x (controlled by xp) in the group that permanent y (controlled by yp) names?
@@ -3276,7 +3284,6 @@ function inGroupX(g, x, xp, y, yp, full) {
   if (g.other && x === y) return false;
   const type = x.faceDown ? 'Creature' : typeOf(x), T = w => typeIs(type, w), cols = x.faceDown ? new Set() : colorsOf(x.card);
   const tOK = t => t === 'permanent' || (t === 'creature' ? isCreature(x) : T(t));
-  if (g.alts && g.alts.length ? !g.alts.some(ts => ts.every(tOK)) : !g.types.every(tOK)) return false;      // "artifacts and creatures": either kind
   for (const n of g.non) { if (n === 'token') { if (x.token) return false; } else if (COLOR_WORD[n]) { if (cols.has(COLOR_WORD[n])) return false; } else if (T(n)) return false; }
   const adjOK = a => {
     if (a === 'commander') return !!x.cmdr;
@@ -3296,8 +3303,10 @@ function inGroupX(g, x, xp, y, yp, full) {
     return T(a);                                                                // legendary, snow, basic
   };
   for (const a of g.adj) if (!adjOK(a)) return false;
-  for (const any of g.adjAny || []) if (!any.some(adjOK)) return false;        // "white and blue creatures": either colour
-  if (g.subs.length && (x.faceDown || !g.subs.some(alts => alts.some(w => isSub(x, w))))) return false;
+  // one of the kinds the phrase names: "artifacts and creatures", "Elves and Druids", "snow and Zombie creatures"
+  const qOK = q => q.a ? adjOK(q.a) : !x.faceDown && q.s.some(w => isSub(x, w));
+  if (g.alts && g.alts.length ? !g.alts.some(al => al.types.every(tOK) && al.q.every(qOK) && (!al.any || al.any.some(qOK))) : !g.types.every(tOK)) return false;
+  if (!g.alts && g.subs.length && (x.faceDown || !g.subs.some(alts => alts.some(w => isSub(x, w))))) return false;
   const hasKw = k => !x.faceDown && (full ? kws(x, xp).has(k) : printedKeywords(x.card).has(k) || (x.kwP || []).includes(k) || (x.kwT || []).includes(k) || (x.counters || {})[k] > 0);
   if (g.withKw && !hasKw(g.withKw)) return false;
   if (g.withAny && !g.withAny.some(hasKw)) return false;
@@ -4272,6 +4281,12 @@ function isSub(x, sub) {
   return !x.faceDown && /\bCreature\b/.test(t) && !CARD_TYPE_WORDS.test(sub) && /(?:^|\n)changeling\b/i.test(x.card.text || '');
 }
 const subAlts = w => [...new Set([w, w.replace(/s$/, ''), w.replace(/es$/, ''), w.replace(/ies$/, 'y'), w.replace(/ves$/, 'f'), w.replace(/men$/, 'man')])];
+// Every subtype printed on a card (creature types, land types, Aura, Equipment, Vehicle, Food…), so that a phrase such as
+// "target Vehicle", "Swamps you control" or "Wolf or Werewolf" is understood. The second list is subtypes that are also
+// everyday words: those count only when the card writes them with a capital letter.
+const SUBTYPE_WORDS = new Set("adventure advisor aenar aetherborn ajani alien ally aminatou andorian android angel angrath antelope ape arcane archer archon arlinn armadillo artificer arzakon ashiok assassin assembly-worker astartes atog attraction aura aurochs avatar azra background badger bahamut bajoran barbarian bard basilisk basri bat bear beast beaver beeble beholder berserker betazoid bird bison blood boar bobblehead bolas bolian book borg brikar bringer brushwagg c'tan caitian calix camel capybara cardassian carrier cartouche case cat cave centaur chandra child chimera citizen class cleric clown clue cockatrice comet communicator construct contraption coward coyote crab crocodile curse custodes cyberman cyclops dack dakkon dalek daretti dauthi davriel dellian demigod demon denobulan desert detective devil dihada dinosaur djinn doctor dog domri dovin dragon drake dreadnought drix drone druid dryad dwarf dyfed echidna edosian efreet egg el-aurian elder eldrazi elemental elephant elf elk ellywick elminster elspeth employee equipment estrid eternal excalbian eye faerie ferengi feroz ferret fish flagbearer food forest fortification fox fractal freyalise frog fungus gamer gamma gargoyle garruk gate germ giant gideon giraffe gith glimmer gnoll gnome goat goblin god gold golem gorgon gorn greensleeves gremlin griffin grist guest guff hag halfling hamster harpy hedgehog hellion hero hippo hippogriff hirogen homarid homunculus horror horse huatli human hydra hyena illusion illyrian imp incarnation incubator infinity inhuman inkling inquisitor insect island jace jackal jared jaya jellyfish jem'hadar jeska juggernaut junk kaito kangaroo karn kasmina kavu kaya kelpien kiora kirin kithkin klingon knight kobold kor koth kraken kree kwejian lair lamia lammasu lander lanthanite leech lemur lesson leviathan lhurgoyf licid liliana lizard lobster locus lolth lord lukka manticore map masticore medusan melkotian mercenary merfolk metathran mine minion minotaur minsc mite mole monger mongoose monk monkey moogle moonfolk mordenkainen mount mountain mouse mutagen mutant myr mystic na'kuhl nahiri narset nautilus necron nephilim nightmare nightstalker niko ninja nissa nixilis noble noggle nomad nymph ocampa octopus officer ogre oko omen ooze orc orgg orion otter ouphe ox oyster pangolin peasant pegasus pentavite performer pest phelddagrif phoenix phyrexian pilot pirate plains plan planet plant platypus porcupine possum power-plant powerstone praetor primarch processor q qu quintorius rabbit raccoon ral ranger rat rebel reflection rhino rigger robot rogue role romulan room rowan rune sable saga saheeli salamander samurai samut sand saproling sarkhan satyr scarecrow scientist scion scorpion scout seal serpent serra servo shade shaman shapeshifter shard shark sheep shi'ar shrine siege sifa siren sivitri skeleton skrull skunk slith sliver sloth slug snail snake soldier soltari sorcerer sorin spacecraft spawn specter spellshaper sphere sphinx spider spike spirit splinter sponge spy squid squirrel starfish stone surrakar survivor swamp symbiote synth szat talaxian talosian tamarian tamiyo tasha teferi tellarite tetravite teyo tezzeret thalakos tholian thomil thopter thrull tibalt tiefling time tosk tower town toy trap treasure treefolk tribble trill trilobite troll turtle tyranid tyvar ugin unicorn urza urza's utrom vampire varmint vau-n'akat vedalken vehicle venser villain vivien volver vorta vraska vronos vulcan wall walrus warlock warrior weasel weird werewolf whale will windgrace wizard wolf wolverine wombat worm worzel wraith wrenn wurm xenagos xindi yanggu yanling yeti zariel zombie zubera".split(' '));
+const SUBTYPE_PLAIN = new Set('time lord mine plan will eye book toy town case room sand seal spy q qu na el shi stone tower sphere mount comet planet child guest gamma infinity carrier doctor officer pilot key role map gold blood'.split(' '));
+const subWord = w => subAlts(w).some(a => SUBTYPE_WORDS.has(a) && !SUBTYPE_PLAIN.has(a));
 function fitsPhrase(article, rawPhrase, x, p, y, q) {
   const subs = [], notSubs = []; let anyOf = false;           // creature types such as Dragon or Cat
   const known = w => SPEC_TYPES.includes(w.toLowerCase()) || SPEC_ADJ.includes(w.toLowerCase());
@@ -5932,10 +5947,12 @@ function colorsOf(card) {
 
 /* ---------- Who or what can be targeted ---------- */
 const SPEC_TYPES = ['creature', 'artifact', 'enchantment', 'land', 'planeswalker', 'battle', 'permanent', 'player', 'opponent', 'spell', 'instant', 'sorcery'];
-const SPEC_ADJ = ['attacking', 'blocking', 'tapped', 'untapped', 'legendary', 'token', 'basic', 'white', 'blue', 'black', 'red', 'green', 'multicolored', 'colorless', 'other', 'another', 'modified', 'goaded', 'commander'];
+const SPEC_ADJ = ['attacking', 'blocking', 'tapped', 'untapped', 'legendary', 'token', 'basic', 'snow', 'white', 'blue', 'black', 'red', 'green', 'multicolored', 'monocolored', 'colorless', 'other', 'another', 'modified', 'goaded', 'commander'];
 const WITH_CTR = /^(?:an? |one or more )?(?:([a-z0-9+\/-]+) )?counters? on (?:it|them)$/;      // "with a +1/+1 counter on it", "with counters on them"
 // "creature you control", "artifact or enchantment", "nonland permanent an opponent controls", "player", "spell", "any target"
 function parseSpec(raw) {
+  // a capitalised word is a subtype: "target Vehicle", "Wolf or Werewolf you control", "creature or Vehicle", "all Zombies"
+  const caps = new Set((String(raw).match(/(?<![A-Za-z'-])[A-Z][a-z]+(?:[-'][A-Za-z]+)*(?![A-Za-z'-])/g) || []).map(w => w.toLowerCase()));
   let t = String(raw).toLowerCase().replace(/[.,]$/, '').trim();
   const sp = { types: [], non: [], adj: [], ctrl: '', withs: '', loose: false, raw: t };
   if (/^any( target)?$/.test(t)) { sp.types = ['creature', 'planeswalker', 'battle', 'player']; return sp; }
@@ -5952,6 +5969,7 @@ function parseSpec(raw) {
   for (let word of (t.match(/[^\s,]+|,/g) || [])) {
     if (word === ',' || word === 'or' || word === 'and' || word === 'and/or') { if (segs[segs.length - 1].length) segs.push([]); continue; }
     if (word.endsWith('s') && SPEC_TYPES.includes(word.slice(0, -1))) word = word.slice(0, -1);
+    if (word === 'tokens') word = 'token';
     segs[segs.length - 1].push(word);
   }
   const parts = []; let pend = [];
@@ -5961,6 +5979,7 @@ function parseSpec(raw) {
       if (SPEC_TYPES.includes(word)) q.types.push(word);
       else if (/^non-?./.test(word)) q.non.push(word.replace(/^non-?/, ''));
       else if (SPEC_ADJ.includes(word)) q.adj.push(word);
+      else if (caps.has(word) || subWord(word) || /^outlaws?$/.test(word)) q.types.push('sub:' + word.replace(/^outlaws$/, 'outlaw'));
       else sp.loose = true;                                  // a word I don't know: the player has to judge
     }
     if (!q.types.length) { if (q.adj.length === 1 && !q.non.length) pend.push(q.adj[0]); else sp.adj.push(...q.adj); sp.non.push(...q.non); continue; }
@@ -5980,21 +5999,23 @@ function parseSpec(raw) {
   return sp;
 }
 function specMatch(sp, x, xp, me, srcUid) {
-  const type = x.faceDown ? 'Creature' : typeOf(x), T = w => new RegExp('\\b' + w + '\\b', 'i').test(type);
+  const type = x.faceDown ? 'Creature' : typeOf(x), T = w => w === 'sub:outlaw' ? !x.faceDown && OUTLAW.some(o => isSub(x, o)) : w.startsWith('sub:') ? !x.faceDown && subAlts(w.slice(4)).some(a => isSub(x, a)) : new RegExp('\\b' + w + '\\b', 'i').test(type);
   const NOT_PERM = ['player', 'opponent', 'spell', 'instant', 'sorcery'];
   const pts = sp.types.filter(t => !NOT_PERM.includes(t));
   if (!pts.length) return false;
   const cols = x.faceDown ? new Set() : colorsOf(x.card);
-  const nonOK = n => n === 'token' ? !x.token : COLOR_WORD[n] ? !cols.has(COLOR_WORD[n]) : !T(n);
+  // "nonland", "nonblack", "nontoken", "nonattacking", "non-Human", "non-outlaw"
+  const nonOK = n => n === 'outlaw' ? !OUTLAW.some(w => isSub(x, w)) : SPEC_ADJ.includes(n) && n !== 'legendary' && n !== 'basic' && n !== 'snow' ? !adjOK(n) : !subAlts(n).some(T);
   const adjOK = a => {
     if (a === 'attacking') return x.atkP != null;
     if (a === 'blocking') return x.blk != null;
     if (a === 'tapped') return !!x.tapped;
     if (a === 'untapped') return !x.tapped;
-    if (a === 'legendary' || a === 'basic') return T(a);
+    if (a === 'legendary' || a === 'basic' || a === 'snow') return T(a);
     if (a === 'token') return !!x.token;
     if (COLOR_WORD[a]) return cols.has(COLOR_WORD[a]);
     if (a === 'multicolored') return cols.size >= 2;
+    if (a === 'monocolored') return cols.size === 1;
     if (a === 'colorless') return !cols.size;
     if (a === 'other' || a === 'another') return x.uid !== srcUid;
     if (a === 'commander') return !!x.cmdr;
@@ -6022,7 +6043,7 @@ function specMatch(sp, x, xp, me, srcUid) {
       if (!spared) { const v = pt(x, xp)[m[1] === 'power' ? 0 : 1]; if (m[3] === 'less' ? v > +m[2] : v < +m[2]) return false; }
     }
     else if ((m = sp.withs.match(/^mana value (\d+) or (less|greater)$/))) { const v = x.card.cmc || 0; if (m[2] === 'less' ? v > +m[1] : v < +m[1]) return false; }
-    else if (KEYWORDS.includes(sp.withs)) { if (!kws(x, xp).has(sp.withs)) return false; }
+    else if (KEYWORDS.includes(sp.withs)) { if (!(gs.length > 1 && gs.slice(0, -1).some(fitsG)) && !kws(x, xp).has(sp.withs)) return false; }      // "artifact, enchantment, or creature with flying"
     else if ((m = sp.withs.match(WITH_CTR))) { const cs = x.lkCtr || x.counters || {}, any = Object.values(cs).some(v => v > 0); if (m[1] === 'no' ? any : m[1] ? !(cs[m[1]] > 0) : !any) return false; }
   }
   return true;
@@ -6035,7 +6056,8 @@ function spellFits(sp, f) {
   const mixed = spellOrPerm(sp);
   const gs = (sp.groups || []).map((g, i) => ({ g: g.filter(t => t !== 'spell'), r: sp.gReq ? sp.gReq[i] : null, i })).filter(o => mixed ? o.i === 0 : true);
   const want = gs.filter(o => o.g.length);
-  const fitsG = o => o.g.every(t => typeIs(ty, t)) && (!o.r || (o.r.adj.every(adjOK) && o.r.non.every(nonOK) && (!o.r.any || o.r.any.some(adjOK))));
+  const tyOK = t => t.startsWith('sub:') ? subAlts(t.slice(4)).some(a => new RegExp('\\b' + a + '\\b', 'i').test(ty)) : typeIs(ty, t);
+  const fitsG = o => o.g.every(tyOK) && (!o.r || (o.r.adj.every(adjOK) && o.r.non.every(nonOK) && (!o.r.any || o.r.any.some(adjOK))));
   // "artifact or creature spell": one of the kinds named. "creature or legendary spell": the second has no kind, only a word
   if (sp.gReq ? !gs.some(fitsG) : want.length && !want.some(fitsG)) return false;
   if (!sp.gReq || !mixed) { if (!sp.non.every(nonOK) || !sp.adj.every(adjOK) || !(sp.adjAny || []).every(any => any.some(adjOK))) return false; }
@@ -6356,7 +6378,7 @@ function condCheck(raw, p, src, last, dry) {
   }
   if (/^that player controls more lands than you$/.test(t)) return dry ? true : !!last && countControlled(last.p, 'land') > countControlled(p, 'land');
   if ((m = t.match(new RegExp(`^(you|an opponent|that player) controls? ${NW} or more (.+)$`))) && okPhrase(m[3])) return dry ? true : seatOf(m[1]).some(q => countFor(q, m[3]) >= num(m[2]));
-  if ((m = t.match(/^(you|an opponent|that player) controls? (?:an?|another) (.+)$/)) && okPhrase(m[2])) return dry ? true : seatOf(m[1]).some(q => countFor(q, m[2]) > 0);
+  if ((m = t.match(/^(you|an opponent|that player) controls? (an?|another) (.+)$/)) && okPhrase(m[3])) return dry ? true : seatOf(m[1]).some(q => countFor(q, (m[2] === 'another' && !/^other /.test(m[3]) ? 'other ' : '') + m[3]) > 0);      // "another Elf": not this one
   if ((m = t.match(/^you have (\d+) or (more|less) life$/))) return dry ? true : (m[2] === 'more' ? G.players[p].life >= +m[1] : G.players[p].life <= +m[1]);
   if (t === "it's your turn" || t === "it's not your turn") return dry ? true : (G.active === p) === (t === "it's your turn");
   if ((m = t.match(new RegExp(`^there are ${NW} or more (creature |land |instant and/or sorcery |instant and sorcery |artifact |enchantment |permanent |)cards in your graveyard$`)))) {      // threshold and its like
