@@ -3823,6 +3823,7 @@ async function tapForMana(x, p) {
     if (!old || (old.extra && !a.extra) || (!!old.extra === !!a.extra && a.pain < old.pain)) seen.set(o, a);
   }
   const choices = [...seen.entries()];
+  if (!choices.length) return;                                // nothing to tap it for as it is now (a leveler below the level that makes mana)
   let i = 0;
   if (choices.length > 1) i = await pickOption(`${x.card.name}: tap for…`, choices.map(([o, a]) => esc(manaStr(o)) + (a.extra ? ` <span class="dim">(also: ${esc(a.extra)})</span>` : '') + (a.pain ? ` <span class="dim">(deals ${a.pain} damage to you)</span>` : '')));
   if (i == null) return;
@@ -4976,9 +4977,10 @@ function ringTempts(p, why) {
 }
 // Small markers next to a life total: monarch, energy, experience, the Ring
 function extrasHTML(pl, i) {
+  const energy = +pl.energy || 0, speed = +pl.speed || 0, exp = +pl.exp || 0, ring = +pl.ring || 0;      // numbers only: in an online game these arrive from another player's browser
   return (G.monarch === i ? '<span class="mp" title="The monarch: draws a card at the beginning of their end step">👑</span>' : '') +
-    (pl.energy ? `<span class="mp" title="Energy counters">⚡ ${pl.energy}</span>` : '') + (pl.speed ? `<span class="mp" title="Speed ${pl.speed} of 4${pl.speed >= 4 ? ' (max speed)' : ''}">🏁 ${pl.speed}</span>` : '') + (pl.exp ? `<span class="mp" title="Experience counters">✦ ${pl.exp}</span>` : '') +
-    (pl.ring ? `<span class="mp" title="The Ring has tempted this player ${pl.ring} time${pl.ring === 1 ? '' : 's'}">💍 ${pl.ring}</span>` : '');
+    (energy ? `<span class="mp" title="Energy counters">⚡ ${energy}</span>` : '') + (speed ? `<span class="mp" title="Speed ${speed} of 4${speed >= 4 ? ' (max speed)' : ''}">🏁 ${speed}</span>` : '') + (exp ? `<span class="mp" title="Experience counters">✦ ${exp}</span>` : '') +
+    (ring ? `<span class="mp" title="The Ring has tempted this player ${ring} time${ring === 1 ? '' : 's'}">💍 ${ring}</span>` : '');
 }
 function keywordEtb(x, p) {
   let n = 0;
@@ -5918,6 +5920,7 @@ function unpackGame(p) {
   const g = p.g;
   for (const pl of g.players) for (const z in pl.z) pl.z[z].forEach(x => { if (typeof x.base === 'string') { if (cards[x.base]) x.base = cards[x.base]; else delete x.base; } });
   for (const pl of g.players) for (const z in pl.z) pl.z[z].forEach(x => { x.card = cards[x.card] || { id: x.card, name: '?', mana: '', type: '', text: '', pt: '', loy: '', img: '', sm: '', back: '' }; });
+  for (const pl of g.players) for (const k of ['speed', 'energy', 'exp', 'ring', 'poison']) if (pl[k] != null && typeof pl[k] !== 'number') pl[k] = +pl[k] || 0;      // what another browser sent is never trusted to be a number
   g.online = true;
   return g;
 }
@@ -6983,9 +6986,9 @@ async function castEnterAsk(uid, p) {
   if (dv && human) {
     const pool = pl.z.battlefield.filter(y => y.uid !== uid && isCreature(y) && !y.faceDown);
     if (pool.length) {
-      const ids = await pickMany(`${nm}: devour ${dv[1]} — sacrifice any number of creatures (${dv[1]} +1/+1 counter${dv[1] === '1' ? '' : 's'} for each)`, pool.map(y => ({ uid: y.uid, card: y.card })), { need: 0, max: pool.length }) || [];
+      const got = await pickMany(`${nm}: devour ${dv[1]} — sacrifice any number of creatures (${dv[1]} +1/+1 counter${dv[1] === '1' ? '' : 's'} for each)`, pool.map(y => `<span data-prev="${esc(y.card.id)}">${esc(y.card.name)}</span> <span class="dim">${pt(y, p).join('/')}</span>`), pool.map(() => false)) || [];
       let k = 0;
-      for (const id of ids) { const g = findInst(id); if (g && g.zone === 'battlefield' && g.p === p) { watchSac(g.x, p); toGrave(g.x); k++; } }
+      for (const i of got) { const g = pool[i] && findInst(pool[i].uid); if (g && g.zone === 'battlefield' && g.p === p) { watchSac(g.x, p); toGrave(g.x); k++; } }
       const cur = findInst(uid);
       if (k && cur && cur.zone === 'battlefield') { cur.x.counters['+1/+1'] = (cur.x.counters['+1/+1'] || 0) + k * +dv[1]; cur.x.devoured = k; log(`${nm} devours ${k} creature${k === 1 ? '' : 's'}: it enters with ${k * +dv[1]} +1/+1 counter${k * +dv[1] === 1 ? '' : 's'}`, 't'); }
     }

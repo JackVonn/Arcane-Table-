@@ -189,7 +189,7 @@ window.addEventListener('load', () => setTimeout(async () => {
     start(); yes = false; x = await cast(thug, 0); y = put(big, 1); yes = true;
     ok('…without the counter it blocks as usual', !x.counters['+1/+1'] && !cantBlock(x, 0, y, 1), cantBlock(x, 0, y, 1));
     start(); b = put(bear, 0); y = put(big, 0); h = P(1).life;
-    pickMany = async (t, items, o) => items.slice(0, 2).map(i => i.uid); x = await cast(maw, 0);
+    pickMany = async (t, labels, checked) => (Array.isArray(labels) && Array.isArray(checked) && labels.length === 2 ? [0, 1] : []); x = await cast(maw, 0);
     pickMany = async (t, items, o) => items.slice(0, (o && o.need) || 1).map(i => i.uid);
     ok('Devour 2: two creatures eaten, four +1/+1 counters', x.counters['+1/+1'] === 4 && where(b) === 'graveyard' && where(y) === 'graveyard', `${JSON.stringify(x.counters)} ${where(b)} ${where(y)}`);
     ok('…"the number of creatures it devoured" is known', P(1).life === h - 2, P(1).life - h);
