@@ -32,6 +32,7 @@ window.addEventListener('load', () => setTimeout(async () => {
     put(mk('Jitte', 'Artifact — Equipment', '{2}', 'Whenever equipped creature deals combat damage to a player, you gain 2 life.\nEquip {2}'), 0, { att: a1.uid });
     let h0 = hand(0);
     await combat(a1, a2);
+    for (let k = 0; k < 12 && stackItems().length; k++) { const s9 = prioSeat(); if (s9 >= 0) passPriority(s9); await settle(); }      // a Treasure is an ability you could use: auto-pass waits for you, so pass
     ok('two creatures hit a player: "whenever a creature you control deals combat damage" draws a card for each', hand(0) === h0 + 2 && life(1) === 36, `${hand(0) - h0} ${life(1)} ${byHand()}`);
     ok('…"one or more creatures" makes just one Treasure', G.players[0].z.battlefield.filter(x => /Treasure/.test(x.card.name)).length === 1);
     ok('…and "equipped creature deals combat damage" gains the life', life(0) === 42, life(0));

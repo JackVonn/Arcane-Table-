@@ -135,6 +135,7 @@ window.addEventListener('load', () => setTimeout(async () => {
     put(ench('Token Watch', 'Whenever you create a token, you gain 1 life.'), 0);
     l0 = life(0);
     await runTrigger(G.players[0].z.battlefield[0], 0, 'Create a Treasure token.'); await settle();
+    for (let k = 0; k < 12 && stackItems().length; k++) { const s9 = prioSeat(); if (s9 >= 0) passPriority(s9); await settle(); }      // a Treasure is an ability you could use: auto-pass waits for you, so pass
     ok('"whenever you create a token" triggers', life(0) === l0 + 1 && !G.log.some(l => /by hand/.test(l.msg)), life(0));
 
     game();
