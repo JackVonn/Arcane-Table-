@@ -94,28 +94,36 @@ window.addEventListener('load', () => setTimeout(async () => {
     document.getElementById('mlKeep').click();
     ok('pressing Keep still works', await until(() => !ovOpen()), 'box stayed open');
 
-    // questions that do have a Cancel settle as a cancel instead of hanging for ever
+    // in a game a question with a Cancel is no longer answered by a click beside it: its own buttons answer it
     let opt = 'waiting';
     pickOption('Sacrifice which creature?', [bear, ogre].map(c => `<span data-prev="${c.id}">${c.name}</span>`)).then(r => { opt = r; });
     await until(() => ovOpen());
     ok('a cancellable question is not marked must-answer', ov().dataset.must !== '1');
-    clickAway();
-    ok('clicking it away counts as Cancel rather than hanging the game', await until(() => opt !== 'waiting') && opt === null, 'still ' + JSON.stringify(opt));
+    clickAway(); await wait(150);
+    ok('clicking beside it leaves it open (a missed click no longer cancels an ability)', opt === 'waiting' && ovOpen(), JSON.stringify(opt));
+    document.getElementById('poNo').click();
+    ok('its Cancel button answers it', await until(() => opt !== 'waiting') && opt === null && !ovOpen(), 'still ' + JSON.stringify(opt));
     let many = 'waiting';
     pickMany('Which counters?', ['a', 'b']).then(r => { many = r; });
     await until(() => ovOpen());
-    clickAway();
-    ok('a tick-list clicked away comes back as none chosen', await until(() => many !== 'waiting') && Array.isArray(many) && many.length === 0, JSON.stringify(many));
+    clickAway(); await wait(150);
+    ok('a tick-list stays open when clicked beside', many === 'waiting' && ovOpen(), JSON.stringify(many));
+    document.getElementById('pmNo').click();
+    ok('…and its Cancel comes back as none chosen', await until(() => many !== 'waiting') && Array.isArray(many) && many.length === 0, JSON.stringify(many));
     let yn = 'waiting';
     confirmBox('Are you sure?').then(r => { yn = r; });
     await until(() => ovOpen());
-    clickAway();
-    ok('a yes/no clicked away comes back as no', await until(() => yn !== 'waiting') && yn === false, JSON.stringify(yn));
+    clickAway(); await wait(150);
+    ok('a yes/no stays open when clicked beside', yn === 'waiting' && ovOpen(), JSON.stringify(yn));
+    document.getElementById('cNo').click();
+    ok('…and its No answers no', await until(() => yn !== 'waiting') && yn === false, JSON.stringify(yn));
     let txt = 'waiting';
     askText('Name it', 'x').then(r => { txt = r; });
     await until(() => ovOpen());
-    clickAway();
-    ok('a typed answer clicked away comes back as cancelled', await until(() => txt !== 'waiting') && txt === null, JSON.stringify(txt));
+    clickAway(); await wait(150);
+    ok('a typed answer stays open when clicked beside', txt === 'waiting' && ovOpen(), JSON.stringify(txt));
+    document.getElementById('askNo').click();
+    ok('…and its Cancel comes back as cancelled', await until(() => txt !== 'waiting') && txt === null, JSON.stringify(txt));
 
     // ---- the hover preview ----
     const pv = document.getElementById('preview');

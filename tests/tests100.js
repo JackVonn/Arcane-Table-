@@ -58,8 +58,7 @@ window.addEventListener('load', () => setTimeout(async () => {
     const toMain = async () => { for (let i = 0; i < 4 && phase() !== 'main1'; i++) { nextPhase(); await settle(); await wait(30); } await settle(); await wait(30); };      // the game may have walked through upkeep and draw by itself
     const round = async () => { await turn(); await toMain(); await turn(); await toMain(); };      // the other player's turn, then back to this one's main phase
     const said = re => G.log.some(e => re.test(e.msg));
-    { const src = [...document.scripts].map(s => s.textContent).find(t => t.includes('function pickTarget(title, cands, noneLabel)'));      // the game's own target picker (the test header stands in for it)
-      const i = src.indexOf('function pickTarget(title, cands, noneLabel)'), j = src.indexOf('\n}\n', i); (0, eval)(src.slice(i, j + 2)); }
+    pickTarget = listTarget;      // the game's own target picker, as a list (the test header stands in for pickTarget)
     let a, c1, t1, lastAsk = '';
     const stackBtns = () => [...document.querySelectorAll('#stackBox [data-act]')].map(b => b.dataset.act);
 

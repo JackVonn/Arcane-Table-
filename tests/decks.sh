@@ -8,7 +8,7 @@ cd "$WORK" || exit 1
 [ -s bulk/all-cards.js ] || { echo "Run  bash trig-audit.sh  once first: it downloads the card list."; exit 1; }
 { cat bulk/all-cards.js; echo; cat "$HERE/decks.js"; } > decks-all.js
 awk '
-/^<script>$/ && !d { print "<script>addEventListener(\"DOMContentLoaded\",function(){var c=document.getElementById(\"autoStep\");if(c)c.checked=false;});window.__errs=[];window.__dump=!!location.search;addEventListener(\"error\",e=>__errs.push(e.message+\" @\"+e.lineno));addEventListener(\"unhandledrejection\",e=>__errs.push(\"rejection: \"+(e.reason&&(e.reason.stack||e.reason.message||e.reason))));</script>"; d=1 }
+/^<script>$/ && !d { print "<script>addEventListener(\"DOMContentLoaded\",function(){var c=document.getElementById(\"autoStep\");if(c)c.checked=false;});window.__errs=[];window.__listTargets=true;window.__dump=!!location.search;addEventListener(\"error\",e=>__errs.push(e.message+\" @\"+e.lineno));addEventListener(\"unhandledrejection\",e=>__errs.push(\"rejection: \"+(e.reason&&(e.reason.stack||e.reason.message||e.reason))));</script>"; d=1 }
 /^<\/body>/ { print "<script src=\"decks-all.js\"></script>" }
 { print }' "$HERE/../arcane-table.html" > decks.html
 Q="${2:+?dump=1}"

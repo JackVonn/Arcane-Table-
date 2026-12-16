@@ -408,6 +408,9 @@ label{color:var(--dim)}
   background:linear-gradient(to bottom,#0b0d1200 0,#0b0d12cc 34px,#0b0d12f2 70px);transform:translateY(calc(100% - var(--peek)));transition:transform .18s ease-out;--peek:52px}
 #handbar:focus-within,#handbar.open{transform:none}
 .ci.atksel{outline:3px solid var(--red);outline-offset:2px;box-shadow:0 0 18px 6px #ff5a4daa}
+.ci.tgok,.tgok{outline:3px solid #ffd24a;outline-offset:2px;box-shadow:0 0 18px 6px #ffd24aaa;cursor:crosshair}
+body.tgpick #table .ci:not(.tgok){filter:brightness(.55)}
+#tgBar{position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:70;max-width:min(760px,94vw);padding:9px 14px;border:1px solid #ffd24a;border-radius:10px;background:var(--panel,#1b1b24);box-shadow:0 6px 24px #000a;display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:13px}
 body.atkpick .oppLife .lv,body.atkpick .oppTab,body.atkpick .wlife{box-shadow:0 0 0 3px #ff5a4d,0 0 18px 6px #ff5a4d88;cursor:crosshair}
 body.atkpick .opp,body.atkpick .opp .ci{cursor:crosshair}
 #tmain{--peek:52px}
@@ -572,7 +575,7 @@ body.atkpick .opp,body.atkpick .opp .ci{cursor:crosshair}
       <div id="boards"></div>
       <div id="stackBox"></div>
       <div id="handbar"></div>
-      <div id="goBox"><div id="goCap"></div><div id="atkBox" style="display:flex;flex-direction:column;gap:4px"></div><button class="primary" data-act="nextphase" id="nextBtn">Next step ▶</button><button id="sideBtn" title="Game menu: turn and phases, settings, dice and tokens, the log, end the game">☰</button></div>
+      <div id="goBox"><div id="goCap"></div><div id="atkBox" style="display:flex;flex-direction:column;gap:4px"></div><button class="primary" data-act="nextphase" id="nextBtn">Next step ▶</button><button data-act="resall" id="resAllBtn" style="display:none" title="Passes priority for you until the whole stack has resolved. Questions are still asked. It stops if another player adds something to the stack.">Resolve all ⏩</button><button id="sideBtn" title="Game menu: turn and phases, settings, dice and tokens, the log, end the game">☰</button></div>
     </div>
     <aside id="tside">
       <div class="row" style="justify-content:space-between;align-items:center"><b style="font-family:Georgia,serif">Game menu</b><button id="sideX" title="Close">✕</button></div>
@@ -596,6 +599,7 @@ body.atkpick .opp,body.atkpick .opp .ci{cursor:crosshair}
       <button data-act="players" title="Damage, life loss or life gain for several players at once">Damage / drain players…</button>
       <button data-act="endcombat" title="Exiles myriad tokens and clears attack markers">End combat</button>
       <label>Card size <input type="range" id="csize" min="56" max="120" value="76"></label>
+      <button data-act="report" title="Tell the error log something went wrong: your note is saved with the last moves of the game">🐞 Report a problem…</button>
       <button class="danger" data-act="quit">End game</button>
       <div id="log"></div>
     </aside>
@@ -755,6 +759,7 @@ function toast(msg, ms = 1800) {
    Now a question says what closing it means: onDismiss settles it the same way its Cancel would.
    A question opened with { must: true } cannot be dismissed at all, because the only sensible answer
    is the player's own: the opening hand, and choosing which cards to discard. */
+const asking = () => $('#overlay').style.display === 'flex' || (typeof TGT !== 'undefined' && !!TGT);      // a question is open on this screen
 let ovDismiss = null;
 function overlay(html, opts = {}) {
   const o = $('#overlay');
@@ -2165,7 +2170,33 @@ const ZLABEL = { library: 'Library', hand: 'Hand', battlefield: 'Battlefield', g
 const PUBLIC = new Set(['battlefield', 'graveyard', 'exile', 'command', 'stack']);
 let saveT = null;
 function saveGame() { clearTimeout(saveT); saveT = setTimeout(() => DB.set('game', G).catch(e => console.warn(e)), 400); }
-function log(msg, cls = '') { if (!G) return; G.seq = (G.seq || 0) + 1; G.log.push({ msg, cls }); if (G.log.length > 400) G.log.shift(); }
+function log(msg, cls = '') { if (!G) return; G.seq = (G.seq || 0) + 1; G.log.push({ msg, cls }); if (G.log.length > 400) G.log.shift(); if (WATCH_RE.test(msg)) watchReport('log', msg); }
+/* Watching for errors. Script errors, and log lines that say the game could not do something (a trigger that did
+   nothing, a part left to do by hand), are sent to the game server, which writes them to cache/watch.log with the
+   last moves of the game. In an online room they go to the host's server. A player can add a note too (☰ menu). */
+const WATCH = { sent: 0, last: new Map() };
+const WATCH_RE = /does nothing|by hand|could not read|I could not|isn't automated|not automated|can't be paid|no legal one|nothing happens|Resolve error/i;
+function watchReport(kind, msg, force) {
+  try {
+    const base = roomBase() || (LOCAL ? '' : null);
+    if (base == null) return false;
+    const key = kind + '|' + String(msg).slice(0, 160), now = Date.now();
+    if (!force && (WATCH.sent >= 300 || (WATCH.last.get(key) || 0) > now - 60000)) return false;
+    WATCH.last.set(key, now); WATCH.sent++;
+    const me = G ? (G.online && NET ? NET.me : G.viewHand) : -1;
+    const body = {
+      kind, msg: String(msg).slice(0, 1500), room: NET ? NET.room : '', who: G && G.players[me] ? G.players[me].name : '',
+      turn: G ? G.turn || 0 : 0, phase: G ? G.phase || '' : '', build: (serverInfo && serverInfo.build) || '',
+      stack: G ? stackItems().map(f => f.x.card.name).join(' | ').slice(0, 600) : '',
+      recent: G ? G.log.slice(-15).map(e => e.msg).join('\n').slice(0, 5000) : ''
+    };
+    fetch(`${base}/report`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => { });
+    return true;
+  } catch (e) { return false; }
+}
+addEventListener('error', e => { if (G) watchReport('error', `${e.message} @${e.lineno}:${e.colno}`); });
+addEventListener('unhandledrejection', e => { if (G) watchReport('error', 'rejection: ' + (e.reason && (e.reason.stack || e.reason.message) || e.reason)); });
+{ const warn0 = console.warn.bind(console); console.warn = (...a) => { warn0(...a); if (G && a.some(v => v instanceof Error || /error/i.test(String(v)))) watchReport('error', a.map(v => v && v.stack ? v.stack : String(v)).join(' ').slice(0, 1500)); }; }
 function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 function inst(card, owner, token = false) { return { uid: U++, card, owner, tapped: false, counters: {}, faceDown: false, flipped: false, token, sick: token }; }
 function findInst(uid) {
@@ -2451,7 +2482,7 @@ function passHandTo(seat) {
 // get there, the screen either shows the cards or asks for the right person. (The old way of hiding a
 // hand — blank it and wait for a "Show hand" button — could leave a player with neither.)
 function gateWatch() {
-  if (!G || G.over || gateUp() || $('#overlay').style.display === 'flex') return;
+  if (!G || G.over || gateUp() || asking()) return;
   if (mullPending()) return;        // the opening hands are still going round: mullCheck hands the screen over,
                                     // in its own order (everyone else first, the starting player last)
   if (!G.mull && gateFor < 0) return;   // a game that has not been dealt yet: its first handover is not ours
@@ -2846,7 +2877,7 @@ function bfRootEl() {
   q('#bfMapSvg').addEventListener('mouseover', e => { const k = e.target.dataset && e.target.dataset.k; if (k != null) { BFV.tgt.s = +k; BFV.edge = 0; } });
   q('#bfMapSvg').addEventListener('click', e => { const k = e.target.dataset && e.target.dataset.k; if (k != null) { BFV.tgt.s = +k; BFV.over = false; } });
   document.addEventListener('keydown', e => {
-    if (!r.isConnected || !G || gateUp() || $('#overlay').style.display === 'flex' || /^(INPUT|SELECT|TEXTAREA|BUTTON)$/.test(e.target.tagName)) return;
+    if (!r.isConnected || !G || gateUp() || asking() || /^(INPUT|SELECT|TEXTAREA|BUTTON)$/.test(e.target.tagName)) return;
     if (e.key === 'ArrowLeft') BFV.tgt.s = Math.round(BFV.tgt.s) + 1;
     else if (e.key === 'ArrowRight') BFV.tgt.s = Math.round(BFV.tgt.s) - 1;
     else if (e.key === ' ') { BFV.over = !BFV.over; e.preventDefault(); }
@@ -4332,7 +4363,7 @@ function actRestore() {
   log(`${a.who} decides not to use ${a.what} after all: it is as it was, and what it cost is given back`, 't');
 }
 const TAKE_BACK = "Cancel — don't use the ability";
-function pickOption(title, labels) {
+function pickOption(title, labels, opts = {}) {
   if (actGone()) return Promise.resolve(null);
   const undo = actAsk();
   if (undo) title = String(title).replace(/\s*Cancel = no more\.?/, '');
@@ -4347,17 +4378,17 @@ function pickOption(title, labels) {
     if (asCards) {
       overlay(`<b>${esc(title)}</b><div class="cardpick">${labels.map((l, i) =>
         `<div class="ci cpc" data-i="${i}" data-prev="${esc(ids[i])}" title="${esc(text(l))}">${faceHTML(cards[i], false)}<span class="cpNote">${esc(text(l))}</span></div>`).join('')}</div>
-        <div class="row"><button id="poNo">Cancel</button></div>`);
+        ${opts.must ? '' : '<div class="row"><button id="poNo">Cancel</button></div>'}`, { must: !!opts.must });
     } else {
-      overlay(`<b>${esc(title)}</b><div class="pick">${labels.map((l, i) => `<button data-i="${i}" style="text-align:left">${l}</button>`).join('')}</div><div class="row"><button id="poNo">Cancel</button></div>`);
+      overlay(`<b>${esc(title)}</b><div class="pick">${labels.map((l, i) => `<button data-i="${i}" style="text-align:left">${l}</button>`).join('')}</div>${opts.must ? '' : '<div class="row"><button id="poNo">Cancel</button></div>'}`, { must: !!opts.must });
     }
     let said = false;
     const say = v => { if (said) return; said = true; closeOverlay(); res(v); };
     const no = () => { if (said) return; if (undo && ACT) ACT.cancelled = true; say(null); };
-    if (undo) $('#poNo').textContent = TAKE_BACK;
-    onDismiss(no);                          // clicked away: the same as Cancel, never a hang
+    if (undo && $('#poNo')) $('#poNo').textContent = TAKE_BACK;
+    if (!opts.must) onDismiss(no);          // closed some other way: the same as Cancel, never a hang
     $$('#ovBox [data-i]').forEach(b => b.onclick = () => say(+b.dataset.i));
-    $('#poNo').onclick = no;
+    if ($('#poNo')) $('#poNo').onclick = no;
   });
 }
 // "This creature can attack as though it didn't have defender." (also while a condition holds, for one turn, or for a group)
@@ -7360,7 +7391,7 @@ function legendGroups() {
   return out;
 }
 async function legendRule() {
-  if (legendBusy || !G || !G.rules || $('#overlay').style.display === 'flex') return;
+  if (legendBusy || !G || !G.rules || asking()) return;
   legendBusy = true;
   try {
     for (const g of legendGroups()) {
@@ -7779,7 +7810,9 @@ document.addEventListener('contextmenu', e => {
 $('#csize').oninput = e => document.documentElement.style.setProperty('--cw', e.target.value + 'px');
 // Clicking the dark background closes a box — unless it is a question that has to be answered,
 // such as the opening hand or choosing cards to discard. Those stay until the player chooses.
-$('#overlay').addEventListener('mousedown', e => { if (e.target.id === 'overlay' && !ovMust()) closeOverlay(); });
+// In a game a click beside a question no longer answers it: a missed click used to cancel an ability or leave a trigger
+// without its target. The question's own buttons answer it. (Boxes that only show something still close.)
+$('#overlay').addEventListener('mousedown', e => { if (e.target.id === 'overlay' && !ovMust() && !(G && ovDismiss)) closeOverlay(); });
 
 /* ====================== Online rooms ======================
    The server keeps one shared document per room: { lobby, game }. Every player polls for
@@ -8192,14 +8225,75 @@ function tgName(t) {
   const f = findInst(t.uid); return f ? (f.x.faceDown ? 'a face-down card' : f.x.card.name) : 'something that is gone';
 }
 const TG_ABORT = { abort: true };                             // Cancel pressed while choosing targets for a spell being cast
-function pickTarget(title, cands, noneLabel) {
+function pickTarget(title, cands, noneLabel, must) {
+  const onTable = t => t.k === 'player' || ((t.k === 'perm' || t.k === 'spell') && !!document.querySelector(`#table .ci[data-uid="${t.uid}"]`));
+  // (window.__listTargets: the older tests answer targets through the list)
+  if (G && !window.__listTargets && cands.length && cands.every(onTable) && $('#overlay').style.display !== 'flex' && !TGT && document.getElementById('table')) return boardTarget(title, cands, noneLabel, must);
+  return listTarget(title, cands, noneLabel, must);
+}
+/* Choosing a target the way Arena does it: what may be chosen lights up on the table, and a click on the card (or on a
+   player's life) chooses it. A bar at the top says what is being chosen and holds Cancel, "No target" when one is
+   optional, and "Show as list" for anything hard to see (a card tucked under another). */
+let TGT = null;
+function boardTarget(title, cands, noneLabel, must) {
+  if (actGone()) return Promise.resolve(null);
+  const undo = actAsk();
+  return new Promise(res => {
+    const me = { title, cands, noneLabel, must: !!must, undo };
+    const fin = v => { if (TGT !== me) return; TGT = null; tgMark(); res(v); };
+    me.pick = t => fin(t);
+    me.none = () => fin(null);
+    me.cancel = () => { if (me.must) return; if (undo && ACT) ACT.cancelled = true; fin(noneLabel ? TG_ABORT : null); };
+    me.list = async () => { if (TGT !== me) return; TGT = null; tgMark(); if (undo && ACT) ACT.asked--; res(await listTarget(title, cands, noneLabel, must)); };
+    TGT = me; tgMark();
+  });
+}
+function tgMark() {
+  const on = !!(G && TGT);
+  document.body.classList.toggle('tgpick', on);
+  for (const el of document.querySelectorAll('.tgok')) el.classList.remove('tgok');
+  let bar = document.getElementById('tgBar');
+  if (!on) { if (bar) bar.remove(); return; }
+  for (const t of TGT.cands) {
+    if (t.k === 'player') for (const el of document.querySelectorAll(`#table .oppLife[data-p="${t.p}"] .lv, #table [data-life="${t.p}"], #table [data-opp="${t.p}"]`)) el.classList.add('tgok');
+    else { const el = document.querySelector(`#table .ci[data-uid="${t.uid}"]`); if (el) el.classList.add('tgok'); }
+  }
+  if (!bar) { bar = document.createElement('div'); bar.id = 'tgBar'; document.body.appendChild(bar); }
+  const key = TGT.title + '|' + TGT.cands.length;
+  if (bar.dataset.key !== key) {
+    bar.dataset.key = key;
+    bar.innerHTML = `<b>🎯 ${esc(TGT.title)}</b><span class="dim">Click a glowing card, or a glowing player's life.</span>${TGT.noneLabel ? `<button id="tgNone">${esc(TGT.noneLabel)}</button>` : ''}<button id="tgList">Show as list</button>${TGT.must ? '' : `<button id="tgNo">${TGT.undo ? esc(TAKE_BACK) : 'Cancel'}</button>`}`;
+    const b = id => bar.querySelector('#' + id);
+    if (b('tgNone')) b('tgNone').onclick = () => TGT && TGT.none();
+    b('tgList').onclick = () => TGT && TGT.list();
+    if (b('tgNo')) b('tgNo').onclick = () => TGT && TGT.cancel();
+  }
+}
+document.addEventListener('click', e => {
+  if (!TGT || !G) return;
+  const el = e.target;
+  if (!el.closest || el.closest('#tgBar') || el.closest('#overlay') || el.closest('#ctx') || el.closest('#tside') || el.closest('#sideBtn') || el.closest('#chat')) return;
+  if (!el.closest('#table')) return;
+  e.stopPropagation(); e.preventDefault();
+  const ci = el.closest('.ci[data-uid]');
+  let t = null;
+  if (ci) t = TGT.cands.find(c => c.k !== 'player' && c.uid === +ci.dataset.uid);
+  else {
+    const h = el.closest('[data-opp]') || el.closest('.oppLife[data-p]') || el.closest('[data-life]') || el.closest('.phead');
+    const seat = !h ? null : h.dataset.opp != null ? +h.dataset.opp : h.dataset.life != null ? +h.dataset.life : h.dataset.p != null ? +h.dataset.p : (h.closest('.pboard[data-p]') ? +h.closest('.pboard[data-p]').dataset.p : null);
+    if (seat != null) t = TGT.cands.find(c => c.k === 'player' && c.p === seat);
+  }
+  if (t) TGT.pick(t); else toast(ci ? "That can't be chosen for this" : 'Click one of the glowing cards, or a glowing life total', 2400);
+}, true);
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && TGT) TGT.cancel(); });
+function listTarget(title, cands, noneLabel, must) {
   const label = t => {
     if (t.k === 'player') return `👤 ${esc(G.players[t.p].name)} <span class="dim">(${G.players[t.p].life} life)</span>`;
     const f = findInst(t.uid), x = f.x;
     if (x.faceDown) return `Face-down card <span class="dim">(${esc(G.players[f.p].name)})</span>`;
     return `<span data-prev="${esc(x.card.id)}">${esc(x.card.name)}${t.k === 'perm' && isCreature(x) ? ' ' + pt(x, f.p).join('/') : ''}</span> <span class="dim">(${esc(G.players[f.p].name)}${t.k === 'spell' ? ', on the stack' : ''})</span>`;
   };
-  return pickOption(title, [...cands.map(label), ...(noneLabel ? [noneLabel] : [])]).then(i => i == null ? (noneLabel ? TG_ABORT : null) : i >= cands.length ? null : cands[i]);
+  return pickOption(title, [...cands.map(label), ...(noneLabel ? [noneLabel] : [])], { must: !!must && !noneLabel }).then(i => i == null ? (noneLabel ? TG_ABORT : null) : i >= cands.length ? null : cands[i]);
 }
 // Picks every target a program needs. Returns one entry per target (null = an optional one left out),
 // or null when a needed target doesn't exist or the player backed out.
@@ -8214,7 +8308,7 @@ async function chooseTargets(prog, p, src, name, pol, paid, casting) {
     if (!cands.length) { if (sp.opt && !sp.must) { if (sp.grp != null) stopped.add(sp.grp); out.push(null); continue; } return null; }
     let pick = null;
     if (pl.bot) pick = botTarget(prog, i, cands, p, pol);
-    else if (canControl(p)) pick = await pickTarget(`${name}: choose ${sp.must ? '' : sp.opt ? 'up to one ' : ''}target ${sp.raw === 'any' ? 'for it' : sp.raw}${sp.must ? ` (${sp.needX} of ${xv})` : sp.grp != null ? ' — or no more' : ''}${sp.loose ? ' — check the card, I could not read every restriction' : ''}${casting ? ' (Cancel = don\'t cast it)' : ''}`, cands, casting && sp.opt && !sp.must ? (sp.grp != null ? 'No more targets' : 'No target') : undefined);
+    else if (canControl(p)) pick = await pickTarget(`${name}: choose ${sp.must ? '' : sp.opt ? 'up to one ' : ''}target ${sp.raw === 'any' ? 'for it' : sp.raw}${sp.must ? ` (${sp.needX} of ${xv})` : sp.grp != null ? ' — or no more' : ''}${sp.loose ? ' — check the card, I could not read every restriction' : ''}${casting ? ' (Cancel = don\'t cast it)' : ''}`, cands, casting && sp.opt && !sp.must ? (sp.grp != null ? 'No more targets' : 'No target') : undefined, !casting && (!sp.opt || sp.must));      // a trigger's target: one has to be chosen
     if (pick === TG_ABORT) return null;
     if (!pick && (!sp.opt || sp.must)) return null;
     if (!pick && sp.grp != null) stopped.add(sp.grp);
@@ -12548,9 +12642,10 @@ let tickBusy = false;
 async function priorityTick() {
   if (!G || !G.rules || G.over || tickBusy || resolving || mullPending() || gateUp()) return;
   if (G.online && (!NET || NET.busy || NET.dirty)) return;
-  if ($('#overlay').style.display === 'flex') return;               // someone is answering a question
+  if (asking()) return;                                           // someone is answering a question
   const stk = stackItems();
   if (!stk.length) {
+    if (RESALL) { RESALL = null; render(); }
     const ph = phase();
     dmgGoTick();
     autoStepTick();
@@ -12560,7 +12655,7 @@ async function priorityTick() {
     return;
   }
   const s = prioSeat();
-  if (s >= 0) { if (seatMine(s) && !canRespond(s)) passPriority(s); return; }
+  if (s >= 0) { if (seatMine(s) && (!canRespond(s) || resAllFor(s))) passPriority(s); return; }
   const top = stk[stk.length - 1];
   if (!seatMine(top.p)) return;
   tickBusy = true;
@@ -12568,8 +12663,24 @@ async function priorityTick() {
 }
 setInterval(priorityTick, 450);
 // Skipping steps with nothing to do is checked more often than the rest, so it feels immediate
-setInterval(() => { try { if (!G || !G.rules || G.over || tickBusy || resolving || mullPending() || gateUp() || (G.online && (!NET || NET.busy || NET.dirty)) || $('#overlay').style.display === 'flex' || stackItems().length) return; autoStepTick(); } catch (e) { console.warn(e); } }, 110);
+setInterval(() => { try { if (!G || !G.rules || G.over || tickBusy || resolving || mullPending() || gateUp() || (G.online && (!NET || NET.busy || NET.dirty)) || asking() || stackItems().length) return; autoStepTick(); } catch (e) { console.warn(e); } }, 110);
+/* Resolve all: priority is passed for this player until the stack is empty. Another player adding something stops it,
+   so they can answer it themselves. */
+let RESALL = null;
+function resAllFor(s) {
+  if (!RESALL || RESALL.p !== s || !canControl(s)) return false;
+  const fresh = stackItems().find(f => !RESALL.seen.has(f.x.uid) && f.p !== s);
+  if (fresh) { RESALL = null; toast(`${G.players[fresh.p].name} added ${fresh.x.card.name} to the stack: Resolve all stopped`, 4000); render(); return false; }
+  for (const f of stackItems()) RESALL.seen.add(f.x.uid);
+  return true;
+}
 async function doAct2(act) {
+  if (act === 'resall') { const s = prioSeat(); if (s < 0 || !canControl(s) || !stackItems().length) return false; RESALL = { p: s, seen: new Set(stackItems().map(f => f.x.uid)) }; log(`${G.players[s].name} passes until the stack has resolved (Resolve all)`); passPriority(s); return true; }
+  if (act === 'report') {
+    const t = await askText('What went wrong? It is written to the error log with the last moves of the game, so it can be looked at and fixed.', '', 'e.g. Terror of the Peaks did not trigger');
+    if (t) toast(watchReport('player', t, true) ? 'Sent to the error log. Thanks!' : 'This game is not connected to a game server, so it could not be sent', 3600);
+    return true;
+  }
   if (act === 'pass') { const s = prioSeat(); if (s < 0 || !canControl(s)) return false; log(`${G.players[s].name} passes priority`); passPriority(s); return true; }
   return false;
 }
@@ -14217,6 +14328,7 @@ function renderRulesUI() {
   const usable = passMine || ((bw.length ? bwMine != null : dp.length ? (G.atkPass ? dwMine != null : myTurn) : (myTurn || blockingBot)) && !stkN && !G.over);
   nb.disabled = !usable; nb.classList.toggle('waiting', !usable);
   nb.dataset.act = passMine ? 'pass' : 'nextphase';
+  { const rb = $('#resAllBtn'); if (rb) rb.style.display = passMine && !RESALL ? '' : 'none'; }
   if (passMine) {
     nb.textContent = `${!G.online && G.players.filter(q => !q.bot && !q.lost).length > 1 ? G.players[prio].name + ': ' : ''}Pass priority ▶`;
     nb.title = 'Nothing to respond with: let it resolve. Or cast an instant or use an ability first.';
@@ -15113,7 +15225,7 @@ async function openingHandPlays(seat) {
 let mullBusy = false;
 async function mullCheck() {
   if (G && G.mull && !G.mullBots) { G.mullBots = true; for (let i = 0; i < G.players.length; i++) if (G.players[i].bot) await openingHandPlays(i); }      // the bots' Leylines
-  if (!G || !G.mull || mullBusy || gateUp() || $('#overlay').style.display === 'flex' || !$('#play').classList.contains('on')) return;
+  if (!G || !G.mull || mullBusy || gateUp() || asking() || !$('#play').classList.contains('on')) return;
   // On one shared screen the opening hands are asked for in turn order starting after the player who
   // goes first, so that player is asked last and is still holding the screen when their turn begins.
   // (Asking in seat order left the screen with whoever was asked last, and nothing handed it back.)
@@ -15197,7 +15309,7 @@ function turnTimerTick() {
   const w = waitingOn(), key = w ? `${w.seat}|${w.kind}|${G.seq || 0}|${G.turn}|${phase()}` : '';
   const t = w && G.tmr && G.tmr.key === key ? G.tmr : null;
   ropeShow(w, t ? t.until - Date.now() : null);
-  if (!isHost() || !($('#turnTimer') && $('#turnTimer').checked) || NET.busy || NET.dirty || resolving || $('#overlay').style.display === 'flex' && w && w.seat === NET.me) return;
+  if (!isHost() || !($('#turnTimer') && $('#turnTimer').checked) || NET.busy || NET.dirty || resolving || asking() && w && w.seat === NET.me) return;
   if (!w) { TT.key = ''; TT.seat = null; return; }
   if (TT.key !== key) {
     // something happened while it was this player's move and it was not the game moving on for them: they are here
@@ -15458,7 +15570,7 @@ const renderPlain = withBonusCache(render);
 botAttack = withBonusCache(botAttack); botBlocks = withBonusCache(botBlocks);
 render = function () {
   const r = renderPlain.apply(this, arguments);
-  for (const fn of [matchTabs, fanRows, atkMark, fxPlay, chatRender, chatBubbles, hintPlayable, drawArrows, endCard, turnNudge, previewAt, gateWatch]) { try { fn(); } catch (e) { console.warn(e); } }
+  for (const fn of [matchTabs, fanRows, atkMark, tgMark, fxPlay, chatRender, chatBubbles, hintPlayable, drawArrows, endCard, turnNudge, previewAt, gateWatch]) { try { fn(); } catch (e) { console.warn(e); } }
   if (G && G.mull && mullPending()) Promise.resolve().then(mullCheck).catch(e => console.warn(e));
   return r;
 };

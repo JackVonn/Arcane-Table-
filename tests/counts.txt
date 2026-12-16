@@ -37,11 +37,11 @@ tests35.js 1
 tests36.js 44
 tests37.js 30
 tests38.js 59
-tests39.js 44
+tests39.js 48
 tests4.js 7
 tests40.js 35
 tests41.js 1
-tests42.js 33
+tests42.js 34
 tests43.js 48
 tests44.js 43
 tests45.js 66
@@ -106,3 +106,4 @@ tests98.js 51
 tests99.js 26
 tests108.js 11
 tests109.js 29
+tests110.js 20

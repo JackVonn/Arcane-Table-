@@ -58,11 +58,13 @@ window.addEventListener('load', () => setTimeout(async () => {
     ok('and this time the Bauble is spent', zone() === 'graveyard');
     ok('with no take-back afterwards', !said(/decides not to use/) || G.log.filter(e => /decides not to use/.test(e.msg)).length === 1);
 
-    // clicking the dark background is the same as Cancel
+    // a click on the dark background no longer answers the question: Cancel does, and takes the ability back
     start(bauble); click();
     await until(() => ovOpen() && !!$('#poNo'));
-    $('#overlay').dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
-    ok('clicking the question away also takes the ability back', await until(() => zone() === 'battlefield' && tappedLands() === 0), zone() + ' / ' + tappedLands());
+    $('#overlay').dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); await wait(200);
+    ok('a click beside the question leaves it open, and the ability is still being used', ovOpen() && zone() !== 'battlefield', zone());
+    $('#poNo').click();
+    ok('…Cancel then takes the ability back', await until(() => zone() === 'battlefield' && tappedLands() === 0), zone() + ' / ' + tappedLands());
 
     // ---- once something else has happened, Cancel keeps its ordinary meaning ----
     start(bauble); click();

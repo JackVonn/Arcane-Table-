@@ -297,6 +297,30 @@ function Set-RoomCors($req, $res) {
     $res.AddHeader('Access-Control-Allow-Private-Network', 'true'); $res.AddHeader('Access-Control-Max-Age', '600')
   }
 }
+# Errors and odd moments from the players' games (and notes from "Report a problem"), one JSON line each in
+# cache/watch.log, so they can be looked at while a game goes on. Short reports only, and only so many a minute:
+# the internet link can be open.
+$WatchLog = Join-Path $CacheDir 'watch.log'
+$script:RepMin = -1; $script:RepCount = 0
+function Invoke-Report($req, $res) {
+  Set-RoomCors $req $res
+  if ($req.HttpMethod -eq 'OPTIONS') { $res.StatusCode = 204; return }
+  if ($req.HttpMethod -ne 'POST') { Send-Text $res 'method not allowed' -status 405; return }
+  if ($req.ContentLength64 -lt 0 -or $req.ContentLength64 -gt 16KB) { Send-Text $res '{"error":"too big"}' 'application/json' 413; return }
+  $min = [int][Math]::Floor(([DateTime]::UtcNow - [DateTime]'2020-01-01').TotalMinutes)
+  if ($min -ne $script:RepMin) { $script:RepMin = $min; $script:RepCount = 0 }
+  $script:RepCount++
+  if ($script:RepCount -gt 120) { Send-Text $res '{"error":"slow down"}' 'application/json' 429; return }
+  $body = Read-Body $req
+  if ($body.Length -gt 16384 -or -not $body.Trim().StartsWith('{')) { Send-Text $res '{"error":"bad data"}' 'application/json' 400; return }
+  try { $null = $body | ConvertFrom-Json -ErrorAction Stop } catch { Send-Text $res '{"error":"bad data"}' 'application/json' 400; return }
+  $line = '{"at":"' + [DateTime]::Now.ToString('s') + '","r":' + ($body -replace '[\r\n]+', ' ') + '}'
+  try {
+    if ((Test-Path $WatchLog) -and (Get-Item $WatchLog).Length -gt 4MB) { Move-Item $WatchLog (Join-Path $CacheDir 'watch.old.log') -Force }
+    [IO.File]::AppendAllText($WatchLog, $line + "`n", (New-Object Text.UTF8Encoding($false)))
+  } catch {}
+  Send-Text $res '{"ok":true}' 'application/json'
+}
 function Invoke-Room($req, $res) {
   Set-RoomCors $req $res
   if ($req.HttpMethod -eq 'OPTIONS') { $res.StatusCode = 204; return }
@@ -583,6 +607,7 @@ try {
       if (& $SlowPath $p)                 { $handedOver = Invoke-Slow $ctx $req $res }
       elseif ($p.StartsWith('/room/'))    { Invoke-Room $req $res }
       elseif ($p -eq '/info')             { Invoke-Info $req $res }
+      elseif ($p -eq '/report')           { Invoke-Report $req $res }
       elseif ($p -eq '/tunnel/start')     { Invoke-Tunnel $req $res }
       else                                { Invoke-Static $req $res }
     } catch {
