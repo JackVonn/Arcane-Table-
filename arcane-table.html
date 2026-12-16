@@ -14651,6 +14651,47 @@ async function netCreate() {
 }
 // A seat whose game is a different version from the host's (both known)
 function buildOff(x, seats, lob) { const h = seats.find(y => y.cid === lob.host); return !!(x && h && x !== h && typeof x.build === 'string' && typeof h.build === 'string' && x.build && h.build && x.build !== h.build); }
+/* The host's internet link is watched while a room is open: when Cloudflare drops it, the host is told at once (in the
+   room, and during a game a banner with a button for a new link, shown once it works, ready to send). */
+let linkSeen = null, linkBan = false, linkBanBusy = false;
+async function linkTick(i) {
+  if (!i || !i.isHost || !NET || roomBase()) return;
+  const was = linkSeen, before = serverInfo;
+  linkSeen = i.public || null;
+  serverInfo = i;
+  if (was && !i.public && i.linkDied) {
+    toast('⚠ The internet link stopped working: Cloudflare dropped it. Friends playing through it are cut off until you send them a new one.', 9000);
+    if (G) { log('The internet link stopped working (Cloudflare dropped it)', 't'); linkBan = true; }
+  }
+  const changed = !before || before.public !== i.public || before.publicReady !== i.publicReady || before.linkDied !== i.linkDied;
+  if (changed && !G) renderLobby();
+  renderLinkBanner();
+}
+setInterval(async () => {
+  if (!NET || roomBase() || !LOCAL || document.hidden && !G) return;
+  try { await linkTick(await (await fetch('/info', { cache: 'no-store' })).json()); } catch { }
+}, 8000);
+function renderLinkBanner() {
+  let el = document.getElementById('linkBanner');
+  const i = serverInfo || {}, show = linkBan && !!G && !!NET;
+  if (!show) { if (el) el.remove(); return; }
+  if (!el) { el = document.createElement('div'); el.id = 'linkBanner'; el.style.cssText = 'position:fixed;top:56px;left:50%;transform:translateX(-50%);z-index:60;max-width:640px;padding:10px 14px;border:1px solid var(--red);border-radius:10px;background:var(--panel,#1b1b24);box-shadow:0 6px 24px #0009;display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:13px'; document.body.appendChild(el); }
+  const page = location.pathname.replace(/^\//, '') || 'arcane-table.html';
+  const url = i.public && i.publicReady !== false ? `${i.public}/${page}#room=${NET.room}` : '';
+  el.innerHTML = url
+    ? `<span>✅ New internet link. Send it to your friends: opening it gives them their seat back.</span><input readonly value="${esc(url)}" style="flex:1;min-width:260px" onclick="this.select()"><button class="primary" id="lbCopy">Copy</button><button id="lbClose" title="Close">✕</button>`
+    : i.public || linkBanBusy
+      ? `<span>⏳ Getting a new internet link… Cloudflare can take a few minutes to switch it on. It shows up here once it works.</span><button id="lbClose" title="Close">✕</button>`
+      : `<span>⚠ The internet link stopped working: Cloudflare dropped it (this often happens after the computer sleeps).</span><button class="primary" id="lbNew">Get a new link</button><button id="lbClose" title="Close">✕</button>`;
+  const c = el.querySelector('#lbCopy'); if (c) c.onclick = async () => { try { await navigator.clipboard.writeText(url); toast('Invite link copied'); } catch { toast('Select the link and press Ctrl+C'); } };
+  el.querySelector('#lbClose').onclick = () => { linkBan = false; renderLinkBanner(); };
+  const n = el.querySelector('#lbNew'); if (n) n.onclick = async () => {
+    linkBanBusy = true; renderLinkBanner();
+    try { const j = await (await fetch('/tunnel/start', { method: 'POST' })).json(); if (!j.public) toast(j.error || 'The link could not be opened', 6000); } catch (e) { toast('The link could not be opened: ' + e.message, 6000); }
+    linkBanBusy = false; serverInfo = null;
+    try { await linkTick(await (await fetch('/info', { cache: 'no-store' })).json()); } catch { renderLinkBanner(); }
+  };
+}
 let tunnelBusy = false, linkWaitTimer = 0, linkWasWaiting = false;
 async function renderLobby() {
   $('#table').style.display = 'none'; const s = $('#setup'); s.style.display = 'flex';
@@ -14686,6 +14727,7 @@ async function renderLobby() {
     <div><b>Invite link</b> <span class="dim">send this to your friends: they open it, pick a deck and press Join</span></div>
     ${links.map(([l, u], i) => `<div class="row"><span class="dim" style="width:170px">${l}</span><input readonly value="${esc(u)}" style="flex:1" onclick="this.select()"><button data-copy="${esc(u)}" class="${i ? '' : 'primary'}">Copy</button></div>`).join('')}
     ${linkWait ? `<div class="row" id="jLinkWait"><span class="dim" style="width:170px">From anywhere (internet)</span><span style="flex:1;color:var(--gold)">⏳ Cloudflare is still switching the link on. It shows up here once it works, usually within a few minutes. Don't send it before then: it won't open yet.</span></div>` : ''}
+    ${getLink && info.linkDied ? `<div class="row" id="jLinkDied" style="padding:8px 12px;border:1px solid var(--red);border-radius:8px"><span>⚠ The internet link stopped working: Cloudflare dropped it (this often happens after the computer sleeps). Press the button below for a new link, and send your friends the new one.</span></div>` : ''}
     ${getLink}
     ${!links.length && !getLink ? `<div class="dim">Only the host's computer can reach this room right now. The host can press "Open to online players" on their screen.</div>` : ''}
     ${!rb && !info.public && info.isHost && !(Array.isArray(info.lan) && info.lan.length) ? '<small class="dim">Friends on your own Wi-Fi can also join without the internet link: run <b>Allow friends on my Wi-Fi.bat</b> once, then restart the game.</small>' : ''}

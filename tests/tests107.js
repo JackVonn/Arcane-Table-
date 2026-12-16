@@ -1,5 +1,5 @@
 // An ability you could use stops auto-pass (a Treasure's mana ability too); after the blocks the attacking player passes to damage,
-// then each defending player; Leave room by Start game for the host and at the bottom for the others; the internet link shows once it works
+// then each defending player; Leave room by Start game for the host and at the bottom for the others; the internet link shows once it works, and a dropped link is said
 //   bash run.sh tests107.js
 window.addEventListener('load', () => setTimeout(async () => {
   const out = [];
@@ -155,6 +155,35 @@ window.addEventListener('load', () => setTimeout(async () => {
     clearTimeout(linkWaitTimer); await renderLobby();
     ok('a game server that does not say whether the link works shows it as before', [...$$('#setup input[readonly]')].some(i => /older-server/.test(i.value)));
     clearTimeout(linkWaitTimer); getInfo = realInfo; serverInfo = null; netLeave();
+
+    // ---------- when Cloudflare drops the link, the host is told ----------
+    toasts.length = 0; serverInfo = null; linkSeen = null;
+    const realInfo2 = getInfo; let INFO2 = { lan: [], public: 'https://live-link.trycloudflare.com', publicReady: true, linkDied: false, isHost: true };
+    getInfo = async () => (serverInfo = INFO2);
+    NET = { room: 'DROP01', base: '', cid: 'c1', v: 1, data: { lobby: JSON.parse(JSON.stringify(lob)), game: null }, me: -1, busy: true, dirty: false, timer: 0 };
+    await linkTick(INFO2); await wait(100);
+    INFO2 = { lan: [], public: null, publicReady: false, linkDied: true, isHost: true, hasTunnelProgram: true };
+    await linkTick(INFO2); await wait(300);
+    ok('in the room: a dropped link is said at once', toasts.some(t => /internet link stopped working/.test(t)) && !!$('#jLinkDied') && /Cloudflare dropped it/.test($('#jLinkDied').textContent) && !!$('#jTunnel'), toasts.join(' | '));
+    ok('…and the dead link is no longer shown', ![...$$('#setup input[readonly]')].some(i => /live-link/.test(i.value)));
+    // during a game
+    start(); toasts.length = 0; G.online = true;
+    NET = { me: 0, room: 'DROP01', base: '', cid: 'c1', v: 1, data: { lobby: JSON.parse(JSON.stringify(lob)) }, busy: true, dirty: false, timer: 0 };
+    linkSeen = null; INFO2 = { lan: [], public: 'https://live-link.trycloudflare.com', publicReady: true, isHost: true };
+    await linkTick(INFO2);
+    INFO2 = { lan: [], public: null, publicReady: false, linkDied: true, isHost: true };
+    await linkTick(INFO2);
+    ok('during a game: a banner says the link stopped working, with a button for a new one', !!$('#linkBanner') && /stopped working/.test($('#linkBanner').textContent) && !!$('#lbNew'), ($('#linkBanner') || {}).textContent);
+    ok('…and the log says so', G.log.some(e => /internet link stopped working/.test(e.msg)));
+    INFO2 = { lan: [], public: 'https://new-link.trycloudflare.com', publicReady: false, isHost: true };
+    await linkTick(INFO2);
+    ok('…a new link Cloudflare has not switched on yet: it says it is coming', /Getting a new internet link/.test($('#linkBanner').textContent) && !$('#linkBanner input'));
+    INFO2 = { ...INFO2, publicReady: true };
+    await linkTick(INFO2);
+    ok('…once it works, the banner shows it, ready to copy', !!$('#linkBanner input') && /new-link\.trycloudflare\.com\/.*#room=DROP01/.test($('#linkBanner input').value) && !!$('#lbCopy'), ($('#linkBanner input') || {}).value);
+    $('#lbClose').click();
+    ok('…and it can be closed', !$('#linkBanner'));
+    getInfo = realInfo2; serverInfo = null; G.online = false; NET = null;
   } catch (e) { out.push('THREW ' + (e && e.stack || e)); }
   const pre = document.createElement('pre'); pre.id = 'testout';
   pre.textContent = out.join('\n') + '\n' + (window.__errs || []).map(e => 'ERROR ' + e).join('\n') + '\nEND';

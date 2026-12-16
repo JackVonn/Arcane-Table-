@@ -7,7 +7,7 @@ tests103.js 17
 tests104.js 6
 tests105.js 1
 tests106.js 1
-tests107.js 30
+tests107.js 37
 tests11.js 26
 tests12.js 10
 tests13.js 18

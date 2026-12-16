@@ -372,12 +372,28 @@ function Test-PublicReady {
   } else { try { if (@([Net.Dns]::GetHostAddresses($h)).Count) { $script:PublicReady = $true } } catch {} }
   $script:PublicReady
 }
+# Cloudflare throws a quick link away when the tunnel has been cut off for a while (the computer slept, the network
+# dropped): from then on the tunnel program only hears "Tunnel not found" and the link is gone for good. Seen in its log,
+# the link is dropped here too, so the room says so and offers a new one instead of showing a dead link.
+$script:LinkDied = $false; $script:DeadAt = [DateTime]::MinValue
+function Test-TunnelDead {
+  if (-not $script:PublicUrl -or -not $script:tunnel) { return }
+  if (([DateTime]::UtcNow - $script:DeadAt).TotalSeconds -lt 4) { return }
+  $script:DeadAt = [DateTime]::UtcNow
+  $t = ''; try { $t = ((Get-Content (Join-Path $CacheDir 'tunnel.log') -Tail 60 -ErrorAction Stop) -join "`n") -replace "`0", '' } catch { return }
+  if ($t.LastIndexOf('Tunnel not found') -gt $t.LastIndexOf('Registered tunnel connection')) {
+    try { if (-not $script:tunnel.HasExited) { Stop-Process -Id $script:tunnel.Id -Force -ErrorAction SilentlyContinue } } catch {}
+    $script:PublicUrl = $null; $script:PublicReady = $false; $script:LinkDied = $true
+    Write-Host "  Internet    : Cloudflare dropped the link. Press 'Open to online players' in the room for a new one." -ForegroundColor Yellow
+  }
+}
 function Invoke-Info($req, $res) {
   $lan = if ($script:LanOk) { @(Get-LanIps | ForEach-Object { "http://$($_):$Port" }) } else { @() }
   $q = { param($s) '"' + ($s -replace '\\', '\\' -replace '"', '\"') + '"' }
-  if ($script:PublicUrl -and $script:tunnel -and $script:tunnel.HasExited) { $script:PublicUrl = $null }      # the tunnel stopped
+  if ($script:PublicUrl -and $script:tunnel -and $script:tunnel.HasExited) { $script:PublicUrl = $null; $script:PublicReady = $false; $script:LinkDied = $true }      # the tunnel stopped
+  Test-TunnelDead
   $json = '{"lan":[' + (($lan | ForEach-Object { & $q $_ }) -join ',') + '],"lanOk":' + ([bool]$script:LanOk).ToString().ToLower() +
-          ',"public":' + $(if ($script:PublicUrl) { & $q $script:PublicUrl } else { 'null' }) + ',"publicReady":' + ([bool](Test-PublicReady)).ToString().ToLower() + ',"internetAsked":' + ([bool]$Internet).ToString().ToLower() +
+          ',"public":' + $(if ($script:PublicUrl) { & $q $script:PublicUrl } else { 'null' }) + ',"publicReady":' + ([bool](Test-PublicReady)).ToString().ToLower() + ',"linkDied":' + ([bool]$script:LinkDied).ToString().ToLower() + ',"internetAsked":' + ([bool]$Internet).ToString().ToLower() +
           ',"isHost":' + ([bool](Test-HostRequest $req)).ToString().ToLower() + ',"hasTunnelProgram":' + ([bool](Get-Cloudflared)).ToString().ToLower() +
           ',"build":"' + (Get-Build) + '","workers":' + [string]$script:WorkerCount + ',"cardTtl":' + [string]$ApiTtl +
           ',"waiting":' + $(if (Get-CoolOff) { 'true' } else { 'false' }) + '}'
@@ -410,7 +426,7 @@ function Get-CloudflaredDownload {
 }
 function Start-Tunnel {
   if ($script:PublicUrl -and $script:tunnel -and -not $script:tunnel.HasExited) { return $script:PublicUrl }
-  $script:PublicUrl = $null; $script:PublicReady = $false
+  $script:PublicUrl = $null; $script:PublicReady = $false; $script:LinkDied = $false
   if ($script:tunnel -and -not $script:tunnel.HasExited) { Stop-Process -Id $script:tunnel.Id -Force -ErrorAction SilentlyContinue }
   $cf = Get-Cloudflared
   if (-not $cf) { return $null }
