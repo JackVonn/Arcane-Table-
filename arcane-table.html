@@ -599,6 +599,7 @@ body.atkpick .opp,body.atkpick .opp .ci{cursor:crosshair}
       <button data-act="players" title="Damage, life loss or life gain for several players at once">Damage / drain players…</button>
       <button data-act="endcombat" title="Exiles myriad tokens and clears attack markers">End combat</button>
       <label>Card size <input type="range" id="csize" min="56" max="120" value="76"></label>
+      <button data-act="lobby" id="lobbyBtn" style="display:none" title="Everyone in the room goes back to the waiting room, with their seats, to start a new game">↩ Back to lobby</button>
       <button data-act="report" title="Tell the error log something went wrong: your note is saved with the last moves of the game">🐞 Report a problem…</button>
       <button class="danger" data-act="quit">End game</button>
       <div id="log"></div>
@@ -7901,7 +7902,8 @@ function onRoomData(fromMe) {
     if (!$('#play').classList.contains('on')) showTab('play'); else if (!sameGame || fromMe || NET.viewSig !== sig) render();
     NET.viewSig = sig;
   } else {
-    if (G && G.online) { G = null; closeViewer(); }
+    if (G && G.online) { G = null; closeViewer(); TGT = null; RESALL = null; const ec = document.getElementById('endCard'); if (ec) ec.style.display = 'none'; endShown = null; }
+    setTimeout(lobbyRefill, 0);
     const sig = 'l' + JSON.stringify(d.lobby || null) + '|' + ((d.lobby && d.lobby.seats) || []).map(s => isAway(s.cid) ? 1 : 0).join('');
     if ($('#play').classList.contains('on') && (NET.viewSig !== sig || !$('#setup h2') || $('#table').style.display !== 'none')) renderLobby();
     NET.viewSig = sig;
@@ -7957,6 +7959,27 @@ function netStart(room, base = '') {
   NET = { room, base, cid: clientId(), v: 0, data: null, me: -1, busy: false, dirty: false, lastSent: '', fails: 0 };
   NET.timer = setInterval(netPoll, 700);
   if (location.hash !== roomHash(room, base)) history.replaceState(null, '', roomHash(room, base));
+}
+/* Back to the lobby: the room's game is cleared and everyone sees the waiting room again, in their seats. Bots go
+   (the host adds them again at the start). A game takes the decks out of the seats, so each player's own game puts
+   theirs back (lobbyRefill); the host can start once everybody there has a deck again. */
+async function netBackToLobby() {
+  if (!NET) return;
+  TGT = null; RESALL = null;
+  try {
+    await netModify(d => { if (!d.game) return false; d.game = null; d.gv = (d.gv || 0) + 1; if (d.lobby) d.lobby.seats = (d.lobby.seats || []).filter(s => !s.bot); });
+  } catch (e) { toast('Could not reach the room: ' + e.message, 4000); }
+  if (NET && !(NET.data || {}).game) { G = null; closeViewer(); renderLobby(); }
+}
+function lobbyRefill() {
+  const d = (NET && NET.data) || {};
+  if (!NET || d.game || NET.refill || !d.lobby || !Array.isArray(d.lobby.seats)) return;
+  const st = d.lobby.seats.find(s => s.cid === NET.cid); if (!st || Array.isArray(st.entries)) return;
+  const p = me(), deck = decks.find(x => x.name === st.deckName) || (p && decks.find(x => x.id === p.deck));
+  if (!deck || deckBlock(deck)) return;
+  NET.refill = true;
+  netModify(dd => { const s2 = dd.lobby && dd.lobby.seats.find(s => s.cid === NET.cid); if (dd.game || !s2 || Array.isArray(s2.entries)) return false; Object.assign(s2, seatFrom(s2.name, deck)); })
+    .catch(() => { }).finally(() => { if (NET) NET.refill = false; });
 }
 function netLeave() {
   if (NET) clearInterval(NET.timer);
@@ -12676,6 +12699,12 @@ function resAllFor(s) {
 }
 async function doAct2(act) {
   if (act === 'resall') { const s = prioSeat(); if (s < 0 || !canControl(s) || !stackItems().length) return false; RESALL = { p: s, seen: new Set(stackItems().map(f => f.x.uid)) }; log(`${G.players[s].name} passes until the stack has resolved (Resolve all)`); passPriority(s); return true; }
+  if (act === 'lobby') {
+    if (!G || !G.online || !NET) return false;
+    if (!G.over && !isHost()) { toast('Only the host can end the game for everyone before it is over', 3500); return false; }
+    if (!G.over && !(await confirmBox('End this game for everyone and go back to the lobby? Nobody wins it.'))) return false;
+    await netBackToLobby(); return false;
+  }
   if (act === 'report') {
     const t = await askText('What went wrong? It is written to the error log with the last moves of the game, so it can be looked at and fixed.', '', 'e.g. Terror of the Peaks did not trigger');
     if (t) toast(watchReport('player', t, true) ? 'Sent to the error log. Thanks!' : 'This game is not connected to a game server, so it could not be sent', 3600);
@@ -14328,6 +14357,7 @@ function renderRulesUI() {
   const usable = passMine || ((bw.length ? bwMine != null : dp.length ? (G.atkPass ? dwMine != null : myTurn) : (myTurn || blockingBot)) && !stkN && !G.over);
   nb.disabled = !usable; nb.classList.toggle('waiting', !usable);
   nb.dataset.act = passMine ? 'pass' : 'nextphase';
+  { const lb = $('#lobbyBtn'); if (lb) lb.style.display = G.online && NET && (G.over || isHost()) ? '' : 'none'; }
   { const rb = $('#resAllBtn'); if (rb) rb.style.display = passMine && !RESALL ? '' : 'none'; }
   if (passMine) {
     nb.textContent = `${!G.online && G.players.filter(q => !q.bot && !q.lost).length > 1 ? G.players[prio].name + ': ' : ''}Pass priority ▶`;
@@ -14977,6 +15007,9 @@ async function renderLobby() {
     const life = +$('#jLife').value || 40;
     netModify(d => {
       if (d.game || !d.lobby.seats.length) return false;
+      d.lobby.seats = d.lobby.seats.filter(s => s.bot || Array.isArray(s.entries) || !isAway(s.cid));
+      const noDeck = d.lobby.seats.filter(s => !s.bot && !Array.isArray(s.entries));
+      if (noDeck.length) { toast(`Waiting for ${noDeck.map(s => s.name).join(' and ')} to have a deck again: their game puts it back, or they pick one`, 4500); return false; }
       const all = d.lobby.seats.slice(), want = Math.min(d.lobby.size == null ? 4 : d.lobby.size, MAX_SEATS);
       const usable = decks.filter(x => deckCount(x) > 0 && !deckBlock(x));          // bots only get decks that are allowed
       for (let k = 1; all.length < want && usable.length; k++) {           // empty seats become bots, moved by the host's browser
@@ -15558,10 +15591,13 @@ function endCard() {
   b.innerHTML = `<div style="font-size:24px;font-weight:800;color:var(--gold,#d9b65a)">${win ? (me1 >= 0 && G.players[me1] === win ? 'Victory!' : me1 >= 0 && !G.players[me1].bot ? 'Defeat' : esc(win.name) + ' wins') : 'Game over'}</div>
     <div class="dim" style="margin:4px 0 12px">${win ? esc(win.name) + ' wins' : 'Nobody is left'} · turn ${G.turn}</div>
     <table style="margin:0 auto 14px;font-size:13px;border-collapse:collapse">${rows}</table>
-    <div class="row" style="justify-content:center;gap:8px"><button id="endClose">Look at the table</button><button class="primary" id="endNew">New game</button></div>`;
+    <div class="row" style="justify-content:center;gap:8px"><button id="endClose">Look at the table</button>${G.online ? '<button id="endLeave">Leave room</button><button class="primary" id="endLobby">↩ Back to lobby</button>' : '<button class="primary" id="endNew">New game</button>'}</div>`;
   b.style.display = 'block';
   b.querySelector('#endClose').onclick = () => { b.style.display = 'none'; };
-  b.querySelector('#endNew').onclick = () => { b.style.display = 'none'; const q = document.querySelector('[data-act="quit"]'); if (q) q.click(); };
+  const quit = () => { b.style.display = 'none'; const q = document.querySelector('[data-act="quit"]'); if (q) q.click(); };
+  if (b.querySelector('#endNew')) b.querySelector('#endNew').onclick = quit;
+  if (b.querySelector('#endLeave')) b.querySelector('#endLeave').onclick = quit;
+  if (b.querySelector('#endLobby')) b.querySelector('#endLobby').onclick = () => { b.style.display = 'none'; doAct('lobby'); };
 }
 // Every redraw is followed by whatever has not been shown yet: effects, chat, hints, arrows, the mulligan question
 // leaving a game by any road puts the tabs back

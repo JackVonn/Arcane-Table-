@@ -107,3 +107,4 @@ tests99.js 26
 tests108.js 11
 tests109.js 29
 tests110.js 20
+tests111.js 10
