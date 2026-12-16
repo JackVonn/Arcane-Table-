@@ -89,8 +89,8 @@ window.addEventListener('load', () => setTimeout(async () => {
     await tapForMana(dl, 0);
     ok('…with an empty hand it can\'t be done', !dl.tapped && !poolOf(P(0)).R, `${dl.tapped} ${pool(0)}`);
     // a mana part is still left as a note
-    start(); let fl = put(filter, 0); await tapForMana(fl, 0);
-    ok('"{1}, {T}": the {1} is still noted to pay by hand', G.log.some(e => /also pay: \{1\}/.test(e.msg)), G.log.slice(-2).map(e => e.msg).join(' | '));
+    start(); let fl = put(filter, 0), fl2 = put(land, 0); await tapForMana(fl, 0);
+    ok('"{1}, {T}": the {1} is paid too (another land is tapped for it)', fl.tapped && fl2.tapped && poolOf(P(0)).C === 2 && !G.log.some(e => /also pay/.test(e.msg)), `${fl2.tapped} ${pool(0)} ` + G.log.slice(-2).map(e => e.msg).join(' | '));
     optPick = 0;
   } catch (e) { out.push('THREW ' + (e && e.stack || e)); }
   const pre = document.createElement('pre'); pre.id = 'testout';

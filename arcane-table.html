@@ -4259,8 +4259,19 @@ function manaAbilities(card) {
       else if (/^two mana of different colors$/i.test(m[3])) opts = ['WU', 'WB', 'WR', 'WG', 'UB', 'UR', 'UG', 'BR', 'BG', 'RG'];
       const imprint = /^one mana of any of the exiled cards?'s? colors$/i.test(m[3]);      // Chrome Mox: see manaNow
       if (!opts.length && !chosen) continue;
+      // "Creatures you control have "{T}: Add …"", "It's an artifact with "{T}, Sacrifice this token: Add …"": an ability in quotes
+      // is one this card hands out (or the token it makes has), not one of its own. Only "it has "…"" / "this land has "…"" (Dryad
+      // Arbor) is its own.
+      const head = m[1].replace(/^[\n(]/, '');
+      let selfQ = false;
+      if (((text.slice(text.lastIndexOf('\n', m.index) + 1, m.index) + head).match(/"/g) || []).length % 2) {
+        if (!/(?:^|[\s(,])(?:it|~|this (?:creature|land|artifact|permanent|saga|enchantment|vehicle)) (?:has|gains) "$/i.test(head) || /\b(?:enchanted|equipped|each|all|other)\b|\bon it (?:has|gains) "$/i.test(head)) continue;
+        selfQ = true;
+      }
       const after = text.slice(m.index + m[0].length).split('\n')[0];          // the rest of that ability
-      let extra = (m[1] + m[2]).replace(/^[\s,]+|[\s,]+$/g, ''), vary = '';
+      let extra = (selfQ && /^(?:\(?this land isn't a spell|[^"]*? and it has ")/i.test(head) ? m[2] : m[1] + m[2]).replace(/^[\s,]+|[\s,]+$/g, ''), vary = '';
+      if (!/^exhaust\b/i.test(extra)) extra = extra.replace(/^[^—{}"\n]{1,60}? —\s*,?\s*/, '');      // "Metalcraft — {T}: …", "Ferocious — …": an ability word is only a label
+      const only = ((after.match(/\bActivate only ([^.]+)\./i) || [])[1] || '');
       const own = q => { const nm = card.name.split(' // ')[0]; return q.split(nm).join('~').split(nm.split(',')[0]).join('~'); };
       // "{G} for each creature you control", "X mana of any one color, where X is the number of…", "an amount of {G} equal to your devotion to green"
       if ((v = m[3].match(/^((?:\{[WUBRGC]\})+) for each (.+)$/i)) && countPhrase(own(v[2]), 0, null, true) != null) { opts = parseAdd(v[1]); vary = 'the number of ' + own(v[2]); }
@@ -4270,7 +4281,9 @@ function manaAbilities(card) {
       if (!extra && !vary && /for each|equal to|\bX\b/.test(m[3])) extra = 'the amount varies, add the rest with the ◈ button';
       if (!extra && /spend this mana only/i.test(after)) extra = 'this mana can only be spent on certain things';
       const pain = +((after.match(/^ [^.\n]*\bdeals (\d+) damage to you\./i) || [])[1] || 0);   // pain lands, talismans
-      out.push(chosen ? { extra, opts, pain, vary, chosen } : imprint ? { extra, opts, pain, vary, imprint } : { extra, opts, pain, vary });
+      const sacNone = ((after.match(/\bIf there are no ([a-z-]+) counters on (?:this \w+|~), sacrifice it\./i) || [])[1] || '');      // depletion lands, Gemstone Mine
+      const more = { ...(only ? { only, label: 'mana: ' + m[0] } : {}), ...(sacNone ? { sacNone } : {}) };
+      out.push(chosen ? { extra, opts, pain, vary, chosen, ...more } : imprint ? { extra, opts, pain, vary, imprint, ...more } : { extra, opts, pain, vary, ...more });
     }
     return out;
   });
@@ -4387,8 +4400,8 @@ function manaExtraCost(a, x) {
   if (!a || !a.extra || a.vary || /^max speed\b/i.test(a.extra)) return null;
   const nm = String(x.card.name || '').split(' // ')[0];
   const co = parseAbilityCost(nm ? a.extra.split(nm).join('~') : a.extra);
-  if (co.mana || co.other.length || co.untap || co.ctr || co.tap || co.loyalty != null) return null;
-  return co.sac || co.life || co.discard || (co.parts && co.parts.length) ? co : null;
+  if (co.other.length || co.untap || co.tap || co.loyalty != null || (co.ctr && co.ctr.x) || (co.mana && parseCost(co.mana).xs)) return null;
+  return co.mana || co.ctr || co.sac || co.life || co.discard || (co.parts && co.parts.length) ? co : null;
 }
 async function tapForMana(x, p) {
   { const off = abilitiesOff(x, p, true); if (off || x.detain) return toast(off ? `${off}: activated abilities of ${x.card.name} can't be activated` : `${x.card.name} is detained: it can't be tapped for mana`, 3200); }
@@ -4406,19 +4419,26 @@ async function tapForMana(x, p) {
   const cur = findInst(x.uid); if (!cur || cur.zone !== 'battlefield' || cur.x.tapped) return;
   if (/^max speed\b/i.test(choices[i][1].extra || '') && !((G.players[cur.p].speed || 0) >= 4)) return toast(`${x.card.name}: that mana is there only at max speed (your speed is ${G.players[cur.p].speed || 0})`, 3200);
   const [o0, a] = choices[i], pl = G.players[cur.p], po = poolOf(pl), more = tapBonus(cur.x, cur.p, o0);
+  { const why = a.only ? abOnlyWhy(a, cur.x, cur.p) : ''; if (why) return toast(`${x.card.name}: ${why.replace(/^That ability/, 'that mana ability')}`, 3200); }
   const co = manaExtraCost(a, cur.x); let picked = [];
-  if (co) {                                                     // the rest of the cost is checked, and what pays it chosen, before anything is paid
+  if (co) {
+    if (co.ctr && (cur.x.counters[co.ctr.kind] || 0) < co.ctr.n) return toast(`${x.card.name} doesn't have ${co.ctr.n === 1 ? 'a' : co.ctr.n} ${co.ctr.kind} counter${co.ctr.n === 1 ? '' : 's'} to remove`, 3000);                                                     // the rest of the cost is checked, and what pays it chosen, before anything is paid
     if (co.life && pl.life < co.life) return toast(`${pl.name} doesn't have ${co.life} life to pay`, 3000);
     if (co.discard && !pl.z.hand.length) return toast(`${x.card.name}: you have no card to discard`, 3000);
     if (co.parts && co.parts.length) {
       picked = await extraCostChoose(co, cur.x, cur.p, pl.bot, x.card.name); if (!picked) return;
       const again = findInst(x.uid); if (!again || again.zone !== 'battlefield' || again.x.tapped) return;
     }
+    if (co.mana) {                                              // "{1}, {T}: Add {C}{C}": paid from the pool, or by tapping other sources
+      cur.x.tapped = true; const plan = planPayment(cur.p, parseCost(co.mana)); cur.x.tapped = false;
+      if (!plan) return toast(`${x.card.name}: you can't pay ${co.mana} for that`, 3000);
+      const how = applyPlan(cur.p, plan); log(`${pl.name} pays ${co.mana} for ${x.card.name}'s mana ability${how ? ` (${how})` : ''}`);
+    }
   }
   const times = a.vary ? Math.max(0, amountOf(a.vary, cur.p, cur.x, null) || 0) : 1, o = o0.repeat(times) + more;      // Gaea's Cradle: one {G} for each creature
   cur.x.tapped = true;
   cur.x.mt = { o, pain: a.pain || 0 };                       // remembered so the tap can be taken back while the mana is unspent
-  for (const ch of o) po[ch]++;
+  { const po2 = poolOf(pl); for (const ch of o) po2[ch]++; }
   if (a.pain) pl.life -= a.pain;
   if (co) delete cur.x.mt;                                     // paid with more than a tap: there is no taking it back
   log(`${pl.name} taps ${cur.x.card.name} for ${o ? manaStr(o) : 'no mana'}` + (a.vary ? ` (${times}: ${a.vary})` : '') + (more ? ` (${manaStr(more)} of it from what is attached to it or watching it)` : '') + (a.extra && !co ? ` (also pay: ${a.extra})` : '') + (a.pain ? ` and takes ${a.pain} damage (life → ${pl.life})` : ''));
@@ -4426,7 +4446,9 @@ async function tapForMana(x, p) {
     if (co.life) { pl.life -= co.life; log(`${pl.name} pays ${co.life} life (life → ${pl.life})`); }
     if (picked.length) { const said = extraCostPay(picked, cur.x, cur.p); if (said) log(`${pl.name} ${said} (${cur.x.card.name})`); }
     if (co.discard) await chooseDiscard(cur.p, 1, false, cur.x.card.name);
+    if (co.ctr) { const k = co.ctr.kind; cur.x.counters[k] = (cur.x.counters[k] || 0) - co.ctr.n; if (cur.x.counters[k] <= 0) delete cur.x.counters[k]; log(`${pl.name} removes ${co.ctr.n === 1 ? 'a' : co.ctr.n} ${k} counter${co.ctr.n === 1 ? '' : 's'} from ${cur.x.card.name}`); }
     if (co.sac) { const me = findInst(cur.x.uid); if (me && me.zone === 'battlefield') { log(`${pl.name} sacrifices ${cur.x.card.name}`); watchSac(cur.x, cur.p); toGrave(cur.x); } }
+    else if (a.sacNone && !(cur.x.counters[a.sacNone] || 0)) { const me = findInst(cur.x.uid); if (me && me.zone === 'battlefield') { log(`${cur.x.card.name} has no ${a.sacNone} counters left: ${pl.name} sacrifices it`); watchSac(cur.x, cur.p); toGrave(cur.x); } }
   }
   render();
 }
@@ -4447,7 +4469,7 @@ function planPayment(p, cost) {
   const pl = G.players[p], pool = { W: 0, U: 0, B: 0, R: 0, G: 0, C: 0, ...(pl.pool || {}) };
   const sources = pl.z.battlefield.filter(x => !x.faceDown && canUseTap(x, p)).map(x => {
     const best = new Map();                                   // each kind of mana it can make, at its lowest damage
-    for (const a of manaNow(x)) if (!a.extra && !a.vary) for (const o of a.opts) if (!best.has(o) || best.get(o) > a.pain) best.set(o, a.pain);
+    for (const a of manaNow(x)) if (!a.extra && !a.vary && !(a.only && abOnlyWhy(a, x, p))) for (const o of a.opts) if (!best.has(o) || best.get(o) > a.pain) best.set(o, a.pain);
     return { x, opts: [...best].map(([o, pain]) => ({ o: o + tapBonus(x, p, o, true), pain })).sort((a, b) => a.pain - b.pain) };      // with what Wild Growth and the like add
   }).filter(s => s.opts.length).sort((a, b) => a.opts.length - b.opts.length || a.opts[0].o.length - b.opts[0].o.length);
   const use = [];
@@ -13156,7 +13178,16 @@ async function playCard(f0, opt = {}) {
 /* ---------- Activated abilities (rule 602): "cost: effect", equip, cycling, loyalty ---------- */
 function parseAbilityCost(s) {
   const cost = { mana: '', other: [] };
-  for (const part of s.split(/,\s*/)) {
+  s = String(s);
+  if (!/^exhaust\b/i.test(s)) s = s.replace(/^(?![{])[^:{}\n—"]{1,60}? — (?=[{A-Z])/, '');      // "Power-up — {4}{G}", "Descend 8 — …": an ability word is only a label
+  // "Sacrifice an artifact, creature, or land", "Pay half your life, rounded up": a comma inside one part of the cost
+  const parts = [];
+  for (const bit of s.split(/,\s*/)) {
+    if (!bit.trim()) continue;                                  // "{1}, , Sacrifice this artifact": what is left once the {T} is taken out
+    if (parts.length && !/^(?:\{|(?:sacrifice|pay|discard|remove|exile|tap|untap|return|put|mill|exert|reveal|choose|collect|forage|blight|behold|waterbend|unattach|roll)\b)/i.test(bit)) parts[parts.length - 1] += ', ' + bit;
+    else parts.push(bit);
+  }
+  for (const part of parts) {
     const t = part.trim(); let m;
     if (t === '{T}') cost.tap = true;
     else if (t === '{Q}') cost.untap = true;
@@ -13175,7 +13206,8 @@ function parseAbilityCost(s) {
    things pay for it before anything is paid, so backing out costs nothing. */
 // "creature", "artifact or creature", "nontoken creature", "Goblin", "Treasures" → a test for one permanent, or null
 function costThing(what) {
-  const w = String(what).trim().replace(/\band\/or\b/g, 'or');
+  let w = String(what).trim().replace(/\band\/or\b/g, 'or').replace(/\bor an? /g, 'or ');
+  if (/, or /.test(w)) w = w.replace(/,\s+(?:or\s+)?/g, ' or ');
   for (const v of [w, w.replace(/s$/, '')]) { const sp = parseSpec(v); if (!sp.bad && !sp.loose) return (x, q) => specMatch({ ...sp, ctrl: '' }, x, q, q, -1); }
   if (/^[A-Z][A-Za-z'-]+$/.test(w)) { const subs = [...new Set([w, w.replace(/s$/, ''), w.replace(/ies$/, 'y'), w.replace(/ves$/, 'f')])]; return x => !x.faceDown && subs.some(v => isSub(x, v)); }
   return null;
@@ -13193,10 +13225,16 @@ function extraCostParse(t, cost) {
   if (/^exile (?:~|this (?:artifact|creature|land|enchantment|permanent))$/i.test(t)) return add({ k: 'selfExileBf' });
   if ((m = t.match(new RegExp(`^exile ${NW} (.*?) ?cards? from your hand$`, 'i'))) && cardFilter(m[2])) return add({ k: 'handExile', n: amt(m[1]) || 1, filter: cardFilter(m[2]), what: m[2] });      // Force of Will, Solitude
   if ((m = t.match(new RegExp(`^exile ${NW} (.*?) ?cards? from your graveyard$`, 'i'))) && cardFilter(m[2])) return add({ k: 'gyExile', n: amt(m[1]) || 1, filter: cardFilter(m[2]), what: m[2] });
+  if ((m = t.match(new RegExp(`^tap (?:another|${NW} other) untapped (.+?) you control$`, 'i'))) && !/^x$/i.test(m[1] || '') && costThing(m[2])) return add({ k: 'tapOther', n: m[1] ? amt(m[1]) || 1 : 1, other: true, what: m[2] });      // "Tap another untapped creature you control"
   if ((m = t.match(new RegExp(`^tap ${NW} untapped (.+?) you control$`, 'i'))) && costThing(m[2])) return add({ k: 'tapOther', n: amt(m[1]) || 1, what: m[2] });
   if ((m = t.match(/^return another (.+?) you control to its owner's hand$/i)) && costThing(m[1])) return add({ k: 'bounce', n: 1, other: true, what: m[1] });
   if ((m = t.match(new RegExp(`^return ${NW} (.+?) you control to (?:its|their) owner'?s'? hands?$`, 'i'))) && costThing(m[2])) return add({ k: 'bounce', n: amt(m[1]) || 1, what: m[2] });
   if ((m = t.match(/^pay ((?:\{E\})+)$/i))) return add({ k: 'energy', n: m[1].length / 3 });
+  if ((m = t.match(/^pay (\w+) \{E\}$/i)) && amt(m[1]) > 0 && !/^x$/i.test(m[1])) return add({ k: 'energy', n: amt(m[1]) });      // "Pay six {E}"
+  if ((m = t.match(new RegExp(`^mill ${NW} cards?$`, 'i'))) && !/^x$/i.test(m[1])) return add({ k: 'mill', n: amt(m[1]) || 1 });
+  if ((m = t.match(new RegExp(`^exile the top (?:card|${NW} cards) of your library$`, 'i'))) && !/^x$/i.test(m[1] || '')) return add({ k: 'exileTop', n: m[1] ? amt(m[1]) || 1 : 1 });
+  if ((m = t.match(new RegExp(`^remove ${NW} counters? from (?:~|this \\w+)$`, 'i'))) && !/^x$/i.test(m[1])) return add({ k: 'ctrSelf', n: amt(m[1]) || 1 });      // any kind
+  if ((m = t.match(/^remove an? (?:([+-]\d+\/[+-]\d+|[a-z]+) )?counter from (an?|another) (.+?) you control$/i)) && costThing(m[3])) return add({ k: 'ctrFrom', n: 1, kind: m[1] ? m[1].toLowerCase() : '', other: /^another$/i.test(m[2]), what: m[3] });
   if ((m = t.match(/^collect evidence (\d+)$/i))) return add({ k: 'evidence', n: +m[1] });      // exile cards with total mana value N or greater from your graveyard
   if (/^forage$/i.test(t)) return add({ k: 'forage' });                                          // exile three cards from your graveyard or sacrifice a Food
   if ((m = t.match(/^blight (\d+)$/i))) return add({ k: 'blight', n: 1, cnt: +m[1] });           // N -1/-1 counters on a creature you control
@@ -13227,6 +13265,9 @@ function extraCostPools(co, x0, q) {
     else if (part.k === 'gyExile') { pool = pl.z.graveyard.filter(y => y.uid !== x0.uid && fitsCard(part.filter, y.card)); ok = pool.length >= part.n; }
     else if (part.k === 'handExile') { pool = pl.z.hand.filter(y => y.uid !== x0.uid && fitsCard(part.filter, y.card)); ok = pool.length >= part.n; }
     else if (part.k === 'energy') ok = (pl.energy || 0) >= part.n;
+    else if (part.k === 'mill' || part.k === 'exileTop') ok = pl.z.library.length >= part.n;
+    else if (part.k === 'ctrSelf') ok = Object.values(x0.counters || {}).reduce((t, v) => t + Math.max(0, +v || 0), 0) >= part.n;
+    else if (part.k === 'ctrFrom') { const fits = costThing(part.what); pool = pl.z.battlefield.filter(y => fits(y, q) && !(part.other && y.uid === x0.uid) && (part.kind ? (y.counters[part.kind] || 0) > 0 : Object.values(y.counters || {}).some(v => v > 0))); ok = pool.length >= 1; }
     else if (part.k === 'lifeCmdr') ok = pl.life >= cmdrColors(q);
     else if (part.k === 'evidence') { pool = pl.z.graveyard.filter(y => y.uid !== x0.uid); ok = pool.reduce((t, y) => t + cmcOf(y), 0) >= part.n; }
     else if (part.k === 'forage') { pool = pl.z.graveyard.filter(y => y.uid !== x0.uid); ok = pool.length >= 3 || pl.z.battlefield.some(y => !y.faceDown && isSub(y, 'Food')); }
@@ -13238,13 +13279,18 @@ function extraCostPools(co, x0, q) {
   return out;
 }
 const extraCostOK = (co, x0, q) => extraCostPools(co, x0, q).every(e => e.ok);
-const extraCostWord = part => part.k === 'named' ? `${part.act} ${part.name}` : part.k === 'evidence' ? `collect evidence ${part.n}` : part.k === 'forage' ? 'forage' : part.k === 'blight' ? `blight ${part.cnt} (put ${part.cnt} -1/-1 counter${part.cnt === 1 ? '' : 's'} on a creature you control)` : part.k === 'behold' ? `behold a ${part.sub} (one you control, or one in your hand)` : part.k === 'reveal' ? `reveal ${part.n > 1 ? part.n + ' ' : 'a '}${part.what} card${part.n > 1 ? 's' : ''} from your hand` : part.k === 'sac' ? `sacrifice ${part.n > 1 ? part.n + ' ' : ''}${part.other ? 'other ' : ''}${part.what}` : part.k === 'tapOther' ? `tap ${part.n > 1 ? part.n + ' ' : 'an '}untapped ${part.what}` : part.k === 'bounce' ? `return ${part.n > 1 ? part.n + ' ' : 'a '}${part.what} to hand` : part.k === 'discard' ? `discard ${part.n > 1 ? part.n + ' ' : 'a '}${part.what ? part.what + ' ' : ''}card${part.n > 1 ? 's' : ''}` : part.k === 'gyExile' ? `exile ${part.n > 1 ? part.n + ' ' : 'a '}${part.what ? part.what + ' ' : ''}card${part.n > 1 ? 's' : ''} from your graveyard` : part.k === 'handExile' ? `exile ${part.n > 1 ? part.n + ' ' : 'a '}${part.what ? part.what + ' ' : ''}card${part.n > 1 ? 's' : ''} from your hand` : '';
+const extraCostWord = part => part.k === 'mill' ? `mill ${part.n === 1 ? 'a card' : part.n + ' cards'}` : part.k === 'exileTop' ? `exile the top ${part.n === 1 ? 'card' : part.n + ' cards'} of your library` : part.k === 'ctrSelf' ? `remove ${part.n === 1 ? 'a counter' : part.n + ' counters'} from it` : part.k === 'ctrFrom' ? `remove a ${part.kind ? part.kind + ' ' : ''}counter from a ${part.what} you control` : part.k === 'named' ? `${part.act} ${part.name}` : part.k === 'evidence' ? `collect evidence ${part.n}` : part.k === 'forage' ? 'forage' : part.k === 'blight' ? `blight ${part.cnt} (put ${part.cnt} -1/-1 counter${part.cnt === 1 ? '' : 's'} on a creature you control)` : part.k === 'behold' ? `behold a ${part.sub} (one you control, or one in your hand)` : part.k === 'reveal' ? `reveal ${part.n > 1 ? part.n + ' ' : 'a '}${part.what} card${part.n > 1 ? 's' : ''} from your hand` : part.k === 'sac' ? `sacrifice ${part.n > 1 ? part.n + ' ' : ''}${part.other ? 'other ' : ''}${part.what}` : part.k === 'tapOther' ? `tap ${part.n > 1 ? part.n + ' ' : 'an '}untapped ${part.what}` : part.k === 'bounce' ? `return ${part.n > 1 ? part.n + ' ' : 'a '}${part.what} to hand` : part.k === 'discard' ? `discard ${part.n > 1 ? part.n + ' ' : 'a '}${part.what ? part.what + ' ' : ''}card${part.n > 1 ? 's' : ''}` : part.k === 'gyExile' ? `exile ${part.n > 1 ? part.n + ' ' : 'a '}${part.what ? part.what + ' ' : ''}card${part.n > 1 ? 's' : ''} from your graveyard` : part.k === 'handExile' ? `exile ${part.n > 1 ? part.n + ' ' : 'a '}${part.what ? part.what + ' ' : ''}card${part.n > 1 ? 's' : ''} from your hand` : '';
 // Asks (or, for a bot, decides) which things pay. Returns [{ part, xs }] or null when it can't or won't be paid.
 async function extraCostChoose(co, x0, q, bot, name) {
   const pl = G.players[q], out = [], worth = y => (isCreature(y) ? Math.max(0, pt(y, q)[0]) + Math.max(0, pt(y, q)[1]) : 0) + cmcOf(y) + (y.token ? 0 : 2) + (y.cmdr ? 50 : 0);
   for (const e of extraCostPools(co, x0, q)) {
     const part = e.part;
     if (!e.ok) { if (!bot) toast(`${name}: you can't ${extraCostWord(part) || 'pay that cost'} right now`, 3400); return null; }
+    if (part.k === 'ctrSelf') {                              // which kind of counter, when it has more than one kind
+      const kinds = Object.keys(x0.counters || {}).filter(k => x0.counters[k] > 0); let kind = kinds[0];
+      if (kinds.length > 1 && !bot) { const i = await pickOption(`${name}: remove ${part.n === 1 ? 'a' : part.n} counter${part.n === 1 ? '' : 's'} — which kind?`, kinds.map(k => `${esc(k)} <span class="dim">(${x0.counters[k]})</span>`)); if (i == null) return null; kind = kinds[i]; }
+      out.push({ part, xs: [], kind }); continue;
+    }
     if (!e.pool) { out.push({ part, xs: [] }); continue; }
     const taken = new Set(out.flatMap(o => o.xs.map(y => y.uid))), pool = e.pool.filter(y => !taken.has(y.uid));
     if (part.k === 'evidence') {                             // any cards whose mana values add up to N or more
@@ -13289,8 +13335,16 @@ async function extraCostChoose(co, x0, q, bot, name) {
 // Pays what was chosen. Returns words for the log.
 function extraCostPay(picked, x0, q) {
   const pl = G.players[q], said = [];
-  for (const { part, xs, food } of picked) {
+  for (const { part, xs, food, kind } of picked) {
     const names = xs.map(y => y.card.name).join(', ');
+    if (part.k === 'mill') { millCards(q, part.n, x0.card.name); said.push(`milled ${part.n === 1 ? 'a card' : part.n + ' cards'}`); continue; }
+    if (part.k === 'exileTop') { const got = []; for (let k = 0; k < part.n && pl.z.library.length; k++) { const y = pl.z.library[0]; moveInst(y.uid, q, 'exile'); got.push(y.card.name); } said.push(`exiled ${got.join(', ') || 'nothing'} from the top of the library`); continue; }
+    if (part.k === 'ctrSelf') {
+      let left = part.n; const taken = [];
+      for (const k of [kind, ...Object.keys(x0.counters || {})].filter(Boolean)) { while (left > 0 && (x0.counters[k] || 0) > 0) { x0.counters[k]--; left--; taken.push(k); } if (!x0.counters[k]) delete x0.counters[k]; }
+      said.push(`removed ${taken.length === 1 ? 'a ' + taken[0] + ' counter' : taken.length + ' counters (' + taken.join(', ') + ')'} from ${x0.card.name}`); continue;
+    }
+    if (part.k === 'ctrFrom') { for (const y of xs) { const k = part.kind || Object.keys(y.counters).find(c => y.counters[c] > 0); y.counters[k]--; if (!y.counters[k]) delete y.counters[k]; said.push(`removed a ${k} counter from ${y.card.name}`); } continue; }
     if (part.k === 'evidence') { for (const y of xs) moveInst(y.uid, q, 'exile'); said.push(`collected evidence: exiled ${names} from the graveyard`); if (G.rules) eachLine((y, i, line) => { const m = line.match(/^whenever you collect evidence, (.+)$/i); if (m && i === q) trig(y, i, m[1]); }); continue; }
     if (part.k === 'forage') { if (food) { together(() => { for (const y of xs) { watchSac(y, q); toGrave(y); } }); said.push(`foraged: sacrificed ${names}`); } else { for (const y of xs) moveInst(y.uid, q, 'exile'); said.push(`foraged: exiled ${names} from the graveyard`); } continue; }
     if (part.k === 'sac') { x0.sacPw = xs.reduce((s, y) => s + (isCreature(y) ? Math.max(0, pt(y, q)[0]) : 0), 0); x0.sacTh = xs.reduce((s, y) => s + (isCreature(y) ? Math.max(0, pt(y, q)[1]) : 0), 0); x0.sacMv = xs.reduce((s, y) => s + cmcOf(y), 0); together(() => { for (const y of xs) { watchSac(y, q); toGrave(y); } }); said.push(`sacrificed ${names}`); }
