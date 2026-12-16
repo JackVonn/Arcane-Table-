@@ -4381,6 +4381,15 @@ function abilitiesOff(x, p, isMana) {
 }
 const abilHaste = p => !!(G.rules && G.players[p].z.battlefield.some(y => !y.faceDown && /as though those creatures had haste/i.test(textOf(y.card)) && says(y, p, /^you may activate abilities of creatures you control as though those creatures had haste$/i)));
 const canUseTap = (x, p) => !x.detain && !abilitiesOff(x, p, true) && !x.tapped && !(isCreature(x) && x.sick && !kws(x, p).has('haste') && !abilHaste(p));
+// What a mana ability costs besides {T} that the game pays itself: "Sacrifice a creature" (Phyrexian Tower), "Sacrifice
+// this artifact" (Treasure), "Pay 1 life", "Discard a card". Anything else (mana, counters) stays a note to pay by hand.
+function manaExtraCost(a, x) {
+  if (!a || !a.extra || a.vary || /^max speed\b/i.test(a.extra)) return null;
+  const nm = String(x.card.name || '').split(' // ')[0];
+  const co = parseAbilityCost(nm ? a.extra.split(nm).join('~') : a.extra);
+  if (co.mana || co.other.length || co.untap || co.ctr || co.tap || co.loyalty != null) return null;
+  return co.sac || co.life || co.discard || (co.parts && co.parts.length) ? co : null;
+}
 async function tapForMana(x, p) {
   { const off = abilitiesOff(x, p, true); if (off || x.detain) return toast(off ? `${off}: activated abilities of ${x.card.name} can't be activated` : `${x.card.name} is detained: it can't be tapped for mana`, 3200); }
   if (!canUseTap(x, p)) return toast(`${x.card.name} is summoning sick and can't tap for mana yet`);
@@ -4397,12 +4406,28 @@ async function tapForMana(x, p) {
   const cur = findInst(x.uid); if (!cur || cur.zone !== 'battlefield' || cur.x.tapped) return;
   if (/^max speed\b/i.test(choices[i][1].extra || '') && !((G.players[cur.p].speed || 0) >= 4)) return toast(`${x.card.name}: that mana is there only at max speed (your speed is ${G.players[cur.p].speed || 0})`, 3200);
   const [o0, a] = choices[i], pl = G.players[cur.p], po = poolOf(pl), more = tapBonus(cur.x, cur.p, o0);
+  const co = manaExtraCost(a, cur.x); let picked = [];
+  if (co) {                                                     // the rest of the cost is checked, and what pays it chosen, before anything is paid
+    if (co.life && pl.life < co.life) return toast(`${pl.name} doesn't have ${co.life} life to pay`, 3000);
+    if (co.discard && !pl.z.hand.length) return toast(`${x.card.name}: you have no card to discard`, 3000);
+    if (co.parts && co.parts.length) {
+      picked = await extraCostChoose(co, cur.x, cur.p, pl.bot, x.card.name); if (!picked) return;
+      const again = findInst(x.uid); if (!again || again.zone !== 'battlefield' || again.x.tapped) return;
+    }
+  }
   const times = a.vary ? Math.max(0, amountOf(a.vary, cur.p, cur.x, null) || 0) : 1, o = o0.repeat(times) + more;      // Gaea's Cradle: one {G} for each creature
   cur.x.tapped = true;
   cur.x.mt = { o, pain: a.pain || 0 };                       // remembered so the tap can be taken back while the mana is unspent
   for (const ch of o) po[ch]++;
   if (a.pain) pl.life -= a.pain;
-  log(`${pl.name} taps ${cur.x.card.name} for ${o ? manaStr(o) : 'no mana'}` + (a.vary ? ` (${times}: ${a.vary})` : '') + (more ? ` (${manaStr(more)} of it from what is attached to it or watching it)` : '') + (a.extra ? ` (also pay: ${a.extra})` : '') + (a.pain ? ` and takes ${a.pain} damage (life → ${pl.life})` : ''));
+  if (co) delete cur.x.mt;                                     // paid with more than a tap: there is no taking it back
+  log(`${pl.name} taps ${cur.x.card.name} for ${o ? manaStr(o) : 'no mana'}` + (a.vary ? ` (${times}: ${a.vary})` : '') + (more ? ` (${manaStr(more)} of it from what is attached to it or watching it)` : '') + (a.extra && !co ? ` (also pay: ${a.extra})` : '') + (a.pain ? ` and takes ${a.pain} damage (life → ${pl.life})` : ''));
+  if (co) {                                                     // and pays the rest of the cost
+    if (co.life) { pl.life -= co.life; log(`${pl.name} pays ${co.life} life (life → ${pl.life})`); }
+    if (picked.length) { const said = extraCostPay(picked, cur.x, cur.p); if (said) log(`${pl.name} ${said} (${cur.x.card.name})`); }
+    if (co.discard) await chooseDiscard(cur.p, 1, false, cur.x.card.name);
+    if (co.sac) { const me = findInst(cur.x.uid); if (me && me.zone === 'battlefield') { log(`${pl.name} sacrifices ${cur.x.card.name}`); watchSac(cur.x, cur.p); toGrave(cur.x); } }
+  }
   render();
 }
 function parseCost(mana) {

@@ -1,0 +1,99 @@
+// A mana ability's other costs are paid: Phyrexian Tower sacrifices a creature, a Treasure sacrifices itself, life and discards are paid
+//   bash run.sh tests108.js
+window.addEventListener('load', () => setTimeout(async () => {
+  const out = [];
+  const ok = (name, cond, extra = '') => out.push((cond ? 'PASS ' : 'FAIL ') + name + (extra !== '' ? ' :: ' + extra : ''));
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  try {
+    const mk = (name, type, mana, text, pt, cmc, more) => ({ id: 'tst-' + name.toLowerCase().replace(/\W+/g, '-'), name, mana: mana || '', cmc: cmc || 0, type, text: text || '', pt: pt || '', loy: '', img: '', sm: '', back: '', ...(more || {}) });
+    const two = (lay, b) => ({ layout: lay, bmana: '', bpt: '', bloy: '', bcol: '', ...(b || {}) });
+    const land = mk('Wastes', 'Basic Land', '', '{T}: Add {C}.');
+    const bear = mk('Grizzly Bears', 'Creature — Bear', '{1}{G}', '', '2/2', 2);
+    const beast = mk('Test Beast', 'Creature — Beast', '{3}{G}', '', '4/4', 4);
+    const relic = mk('Test Relic', 'Artifact', '{1}', '', '', 1);
+    const shock = mk('Test Shock', 'Instant', '{R}', 'Test Shock deals 2 damage to any target.', '', 1);
+    const tower = mk('Phyrexian Tower', 'Legendary Land', '', '{T}: Add {C}.\n{T}, Sacrifice a creature: Add {B}{B}.');
+    const tre = mk('Treasure', 'Token Artifact — Treasure', '', '{T}, Sacrifice this artifact: Add one mana of any color.');
+    const lifeLand = mk('Test Blood Spring', 'Land', '', '{T}, Pay 1 life: Add {B}.');
+    const discLand = mk('Test Rift', 'Land', '', '{T}, Discard a card: Add {R}{R}.');
+    const filter = mk('Test Filter', 'Land', '', '{1}, {T}: Add {C}{C}.');
+    const all = [tower, tre, lifeLand, discLand, filter];
+    Cards.add(all);
+    showTab('play'); await wait(200);
+    const P = i => G.players[i];
+    const start = (n = 2) => {
+      ACT = null;
+      const seat = (name) => ({ name, bot: false, entries: [{ card: land, n: 60, cmdr: false }] });
+      G = buildGame(['Ann', 'Bob', 'Cid'].slice(0, n).map(seat), 40, false);
+      G.mull = {}; mullBusy = false; gateFor = 0; G.revealed = true; G.rules = true; G.active = 0; G.phase = 'main1'; G.draws = null;
+      G.players.forEach(pl => { pl.z.hand.length = 0; });
+      $('#autoUD').checked = true;
+      render();
+    };
+    const put = (c, p = 0, o = {}) => { const y = inst(c, p); y.sick = false; Object.assign(y, o); P(p).z.battlefield.push(y); log('test: ' + c.name + ' is put down'); checkState(); render(); return y; };
+    const give = (c, p = 0, zone = 'hand') => { const y = inst(c, p); if (zone === 'library') P(p).z.library.unshift(y); else P(p).z[zone].push(y); log('test: card'); render(); return y; };
+    const where = x => (findInst(x.uid) || {}).zone;
+    const settle = async () => { for (let k = 0; k < 60 && (stackItems().length || resolving); k++) { if (!resolving) await resolveTop(); await wait(50); } };
+    const mana = (p, s) => { const po = poolOf(P(p)); for (const ch of s) po[ch]++; };
+    let want = [], yes = true, optPick = 0, toasts = [], text = '0', many = [], asked = [];
+    const toast0 = toast; toast = (m, t) => { toasts.push(String(m)); return toast0(m, t); };
+    pickTarget = async (t, cands) => { const w = want.shift(); return cands.find(c => w && (w.p != null && c.k === 'player' ? c.p === w.p : c.uid === w.uid)) || cands[0]; };
+    confirmBox = async (msg) => typeof yes === 'function' ? yes(String(msg)) : yes;
+    pickOption = async (t, opts) => { asked.push(String(t) + ' :: ' + opts.join(' | ')); return typeof optPick === 'function' ? optPick(String(t), opts) : optPick; };
+    pickMany = async () => many;
+    pickPlayer = async (t, opts, d) => d != null ? d : opts[0];
+    pickCards = async (t, items, o) => items.slice(0, (o && o.need) || 1).map(i => i.uid);
+    askText = async () => text;
+    const POOL = 'WWWWUUUUBBBBRRRRGGGGCCCCCCCC';
+    const left = p => Object.values(P(p).pool || {}).reduce((s, v) => s + v, 0);
+    const play = async (x, pool = POOL) => { const f = findInst(x.uid); P(f.p).pool = null; mana(f.p, pool); await playAny(f); await wait(60); await settle(); const l = left(f.p); P(f.p).pool = null; return l; };
+    const cast = async (c, p = 0, pool = POOL) => { const x = give(c, p); await play(x, pool); return x; };
+    const unread = c => unreadLines(c, trigLines(c)).map(u => u.text || u.line || u).join(' | ');
+    const hand = p => P(p).z.hand.length;
+    const menu = async (y, a, pool = POOL) => { const f = findInst(y.uid); P(f.p).pool = null; mana(f.p, pool); await ctxExtraAct(a, f); await wait(60); await settle(); const l = left(f.p); P(f.p).pool = null; return l; };
+    const items = y => { const it = []; ctxExtra(it, findInst(y.uid)); return it.map(i => i[0] + '→' + i[1]).join(' | '); };
+    const use = async (x, re, pool = POOL) => { const f = findInst(x.uid), ab = abilitiesOf(f.zone === 'battlefield' ? cardNow(f.x) : f.x.card).find(a => a.zone === f.zone && re.test(a.label || a.effect || '')); if (!ab) return 'no such ability'; P(f.p).pool = null; mana(f.p, pool); const r = await activate(f, ab); await wait(60); await settle(); const l = left(f.p); P(f.p).pool = null; return r === false ? 'refused' : l; };
+    const combat = async () => { for (let i = 0; i < 8 && /^(attack|block|damage)$/.test(phase()); i++) { nextPhase(); await settle(); await wait(30); } };
+    const turn = async () => { endTurn(); await wait(60); await settle(); await wait(60); };
+    const lib = (p, n = 6) => { for (let i = 0; i < n; i++) give(land, p, 'library'); };
+    let x, y, b, h, l, lf, r;
+    const toMain = async () => { for (let i = 0; i < 4 && phase() !== 'main1'; i++) { nextPhase(); await settle(); await wait(30); } await settle(); await wait(30); };      // the game may have walked through upkeep and draw by itself
+    const round = async () => { await turn(); await toMain(); await turn(); await toMain(); };      // the other player's turn, then back to this one's main phase
+    const pool = q => JSON.stringify(Object.fromEntries(Object.entries(poolOf(P(q))).filter(([k, v]) => v)));
+    // Phyrexian Tower: the second ability sacrifices a creature
+    start(); let tw = put(tower, 0), b1 = put(bear, 0), b2 = put(beast, 0);
+    optPick = (t, o) => /tap for/.test(t) ? o.findIndex(l => /B.*B|BB|\{B\}\{B\}/.test(l)) : /which one/.test(t) ? o.findIndex(l => /Grizzly Bears/.test(l)) : 0;
+    asked.length = 0;
+    await tapForMana(tw, 0); await settle();
+    ok('Phyrexian Tower: tapping for {B}{B} asks which creature to sacrifice', asked.some(a => /Phyrexian Tower: sacrifice (a )?creature — which one\?/.test(a)), asked.join(' || '));
+    ok('…sacrifices it', where(b1) === 'graveyard' && where(b2) === 'battlefield', `${where(b1)} ${where(b2)}`);
+    ok('…and adds {B}{B}', poolOf(P(0)).B === 2 && tw.tapped, pool(0));
+    ok('…and the log says so', G.log.some(e => /sacrificed Grizzly Bears/.test(e.msg)), G.log.slice(-3).map(e => e.msg).join(' | '));
+    start(); tw = put(tower, 0);
+    optPick = (t, o) => /tap for/.test(t) ? o.findIndex(l => /\{B\}\{B\}|BB/.test(l)) : 0;
+    await tapForMana(tw, 0); await settle();
+    ok('…with no creature to sacrifice it can\'t be done: nothing is tapped or added', !tw.tapped && !poolOf(P(0)).B && toasts.some(t => /can't sacrifice (a )?creature/.test(t)), `${tw.tapped} ${pool(0)} ${toasts.slice(-1)}`);
+    optPick = 0; await tapForMana(tw, 0);
+    ok('…the plain {C} ability still works', tw.tapped && poolOf(P(0)).C === 1, pool(0));
+    // Treasure sacrifices itself
+    start(); let t1 = put(tre, 0); optPick = (t, o) => /tap for/.test(t) ? o.findIndex(l => /\{G\}|>G</.test(l)) : 0;
+    await tapForMana(t1, 0); await settle();
+    ok('a Treasure is sacrificed when it makes mana', where(t1) !== 'battlefield' && Object.values(poolOf(P(0))).reduce((a, b) => a + (b || 0), 0) === 1, `${where(t1)} ${pool(0)}`);
+    // pay life, discard
+    start(); let ll = put(lifeLand, 0); await tapForMana(ll, 0);
+    ok('"{T}, Pay 1 life": pays the life', P(0).life === 39 && poolOf(P(0)).B === 1, `${P(0).life} ${pool(0)}`);
+    start(); let dl = put(discLand, 0); const h1 = give(bear, 0); many = []; optPick = 0;
+    await tapForMana(dl, 0); await settle();
+    ok('"{T}, Discard a card": a card is discarded', where(h1) === 'graveyard' && poolOf(P(0)).R === 2, `${where(h1)} ${pool(0)}`);
+    start(); dl = put(discLand, 0);
+    await tapForMana(dl, 0);
+    ok('…with an empty hand it can\'t be done', !dl.tapped && !poolOf(P(0)).R, `${dl.tapped} ${pool(0)}`);
+    // a mana part is still left as a note
+    start(); let fl = put(filter, 0); await tapForMana(fl, 0);
+    ok('"{1}, {T}": the {1} is still noted to pay by hand', G.log.some(e => /also pay: \{1\}/.test(e.msg)), G.log.slice(-2).map(e => e.msg).join(' | '));
+    optPick = 0;
+  } catch (e) { out.push('THREW ' + (e && e.stack || e)); }
+  const pre = document.createElement('pre'); pre.id = 'testout';
+  pre.textContent = out.join('\n') + '\n' + (window.__errs || []).map(e => 'ERROR ' + e).join('\n') + '\nEND';
+  document.body.appendChild(pre);
+}, 300));
