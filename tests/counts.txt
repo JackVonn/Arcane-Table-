@@ -111,3 +111,4 @@ tests111.js 10
 tests132.js 26
 tests133.js 18
 tests134.js 44
+tests136.js 28

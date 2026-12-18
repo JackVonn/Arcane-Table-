@@ -3832,6 +3832,7 @@ function grantClause(clause, qs = []) {
         if (!w) continue;
         if ((u = w.match(/^§(\d+)§$/))) { g.abil.push(qs[+u[1]]); continue; }
         if ((u = w.match(/^protection from (.+)$/i))) { g.prot.push(...u[1].toLowerCase().split(/,?\s+and\s+from\s+|,\s*from\s+/).map(q => q.trim()).filter(Boolean)); g.kw.push('protection'); continue; }
+        if ((u = w.match(/^hexproof from (monocolored|multicolored|colorless|white|blue|black|red|green)$/i))) { g.kw.push('hexproof from ' + u[1].toLowerCase()); continue; }      // Dragonfire Blade
         if ((u = w.match(/^ward \{(\d+)\}$/i))) { g.kw.push('ward'); g.ward = Math.max(g.ward, +u[1]); continue; }
         if (KEYWORDS.includes(w.toLowerCase())) { g.kw.push(w.toLowerCase()); continue; }
         g.rest.push('has ' + w);
@@ -5207,7 +5208,7 @@ function watchDies(x, p) {
     if (many && several(y, 'omAt')) return;                   // several dying together count once
     const low = m[3].match(/^if its toughness was less than (\d+), (.+)$/i);                  // Massacre Girl, Known Killer
     if (low) { if (!x.lkPT || x.lkPT[1] >= +low[1]) return; pushAbility(y, q, low[2], { ctx: { hitP: p }, kind: 'trig' }); return; }
-    pushAbility(y, q, m[3], { ctx: { hitP: p }, kind: 'trig' });
+    pushAbility(y, q, m[3], { ctx: { hitP: p, ...(/^return it to the battlefield under your control at the beginning of the next end step/i.test(m[3]) ? { ent: x.uid } : {}) }, kind: 'trig' });      // Liliana, Defiant Necromancer's emblem needs to know which creature died
   }, { back: x, p });
 }
 // "Whenever an opponent draws a card, …", "Whenever you draw a card, …", "Whenever you draw your second card each turn, …"
@@ -5242,6 +5243,13 @@ function watchHit(x, p, target, n) {
     for (const line of linesOf(y)) {
       let m = line.match(/^whenever (?:equipped|enchanted) creature deals (?:combat )?damage to (?:a player|an opponent)(?: or (?:a )?(?:planeswalker|battle))?, (.+)$/i);
       if (m) { if (y.att === x.uid) pushAbility(y, q, m[1].replace(/\bthat (?:much|many)\b/gi, String(n)), { ctx: { ent: x.uid, hitP: target }, kind: 'trig' }); continue; }
+      m = line.match(/^whenever an opponent is dealt combat damage by one or more creatures you control, (.+)$/i);      // Lolth, Spider Queen's emblem: once for each player hit in one damage step
+      if (m) {
+        if (p !== q || target === q) continue;
+        const b = G.batch || 0; if (!y.omHit || y.omHit.b !== b) y.omHit = { b, t: [] }; if (y.omHit.t.includes(target)) continue; y.omHit.t.push(target);
+        pushAbility(y, q, m[1], { ctx: { ent: x.uid, hitP: target }, kind: 'trig' });
+        continue;
+      }
       m = line.match(/^whenever (an?|another|one or more(?: other)?) (.+?) deals? combat damage to (a player|an opponent|you|one of your opponents|enchanted player|enchanted opponent)(?: or (?:a )?(?:planeswalker|battle))?, (.+)$/i);
       if (!m || /^(~|this )/i.test(m[2])) continue;
       if (/it deals that much damage to each other opponent/i.test(m[4]) && /commander you control/i.test(m[2])) continue;      // Kediss: hitPlayer does this one itself
@@ -5653,6 +5661,8 @@ function blockTriggers() {
     });
     // "Whenever ~ becomes blocked by a creature / blocks a nonblack creature, …": once for each such creature, which is "that creature"
     for (const b of bl) {
+      if (!a.x.faceDown) for (const line of linesOf(a.x)) { const m = line.match(/^when(?:ever)? (an?) (.+?) blocks or becomes blocked by (?:~|this creature), (.+)$/i); if (m && fitsPhrase(m[1], m[2], b.x, b.p, a.x, a.p)) { trig(a.x, a.p, m[3], { ent: b.x.uid }); n++; } }      // Mirror Shield: a creature with deathtouch blocks the creature that has it
+      if (!b.x.faceDown) for (const line of linesOf(b.x)) { const m = line.match(/^when(?:ever)? (an?) (.+?) blocks or becomes blocked by (?:~|this creature), (.+)$/i); if (m && fitsPhrase(m[1], m[2], a.x, a.p, b.x, b.p)) { trig(b.x, b.p, m[3], { ent: a.x.uid }); n++; } }      // ...or it blocks one that has deathtouch
       if (!b.x.faceDown) for (const line of linesOf(b.x)) { const m = line.match(/^when(?:ever)? (?:~|this creature) blocks or becomes blocked by (an?) (.+?), (.+)$/i); if (m && fitsPhrase(m[1], m[2], a.x, a.p, b.x, b.p)) { trig(b.x, b.p, m[3], { ent: a.x.uid }); n++; } }
       if (!a.x.faceDown) for (const line of linesOf(a.x)) { const m = line.match(/^when(?:ever)? (?:~|this creature) (?:blocks or )?becomes blocked by (an?) (.+?), (.+)$/i); if (m && fitsPhrase(m[1], m[2], b.x, b.p, a.x, a.p)) { trig(a.x, a.p, m[3], { ent: b.x.uid }); n++; } }
       if (!b.x.faceDown) for (const line of linesOf(b.x)) { const m = line.match(/^when(?:ever)? (?:~|this creature) blocks (an?) (.+?)(?: or becomes blocked by an? .+?)?, (.+)$/i); if (m && !/^creature$/i.test(m[2]) && fitsPhrase(m[1], m[2], a.x, a.p, b.x, b.p)) { trig(b.x, b.p, m[3], { ent: a.x.uid }); n++; } }
@@ -7298,6 +7308,17 @@ function checkState() {
       if (!now) G.players.forEach(q => q.z.battlefield.forEach(y => { if (y.pin && y.pin.src === x.uid && y.pin.mode === 'tapped') delete y.pin; }));
       if (!x.faceDown && !pl.lost) { fire(x, p, now ? 'tapped' : 'untapped'); watchTap(x, p, now); }
     }));
+    // "Whenever one or more loyalty counters are removed from ~, …" (Chandra, Fire Artisan): seen by comparing with the last look, so it does not matter
+    // whether a loyalty ability's cost, damage or an effect took them
+    G.players.forEach((pl, p) => pl.z.battlefield.slice().forEach(x => {
+      const now = (x.counters && x.counters.loyalty) || 0;
+      if (x.loySeen == null) { x.loySeen = now; return; }
+      const was = x.loySeen; x.loySeen = now;
+      if (now < was && !x.faceDown && !pl.lost) for (const line of linesOf(x)) {
+        const m = line.match(/^whenever one or more loyalty counters are removed from (?:~|this planeswalker|this permanent), (.+)$/i);
+        if (m) pushAbility(x, p, m[1].replace(/^(?:she|he|it) deals /i, '~ deals ').replace(/\bthat (?:much|many)\b/gi, String(was - now)), { ctx: {}, kind: 'trig' });
+      }
+    }));
     for (let pass = 0; pass < 6; pass++) {
       const dead = [];
       G.players.forEach((pl, p) => pl.z.battlefield.forEach(x => {
@@ -8109,7 +8130,8 @@ function parseSpec(raw) {
   if (own) sp.gReq = parts.map(q => ({ adj: q.adj, non: q.non, any: q.any }));
   if (!sp.types.length) { sp.types = ['permanent']; if (!sp.adj.includes('token') && !sp.adj.includes('commander')) sp.loose = true; }      // "token you control" is a full description
   if (sp.withs === 'lesser power') { sp.lesser = true; sp.withs = ''; }      // mentor: less power than the creature whose ability it is
-  if (sp.withs && !/^(power|toughness) \d+ or (less|greater)$|^mana value \d+(?: or (?:less|greater))?$/.test(sp.withs) && !KEYWORDS.includes(sp.withs) && !WITH_CTR.test(sp.withs)) sp.loose = true;
+  if (/^mana value x(?: or less)?$/.test(sp.withs || '')) sp.mvX = /or less/.test(sp.withs) ? 'le' : 'eq';      // Liliana, Defiant Necromancer's −X: the X that was chosen is applied when the targets are chosen
+  if (sp.withs && !/^(power|toughness) \d+ or (less|greater)$|^mana value \d+(?: or (?:less|greater))?$|^mana value x(?: or less)?$/.test(sp.withs) && !KEYWORDS.includes(sp.withs) && !WITH_CTR.test(sp.withs)) sp.loose = true;
   return sp;
 }
 function specMatch(sp, x, xp, me, srcUid) {
@@ -8165,6 +8187,7 @@ function specMatch(sp, x, xp, me, srcUid) {
     }
     else if ((m = sp.withs.match(/^mana value (\d+) or (less|greater)$/))) { const v = x.card.cmc || 0; if (m[2] === 'less' ? v > +m[1] : v < +m[1]) return false; }
     else if ((m = sp.withs.match(/^mana value (\d+)$/))) { if ((x.card.cmc || 0) !== +m[1]) return false; }
+    else if (sp.mvX) { /* mana value X: X is known only when the targets are chosen (chooseTargets) */ }
     else if (KEYWORDS.includes(sp.withs)) { if (!(gs.length > 1 && gs.slice(0, -1).some(fitsG)) && !kws(x, xp).has(sp.withs)) return false; }      // "artifact, enchantment, or creature with flying"
     else if ((m = sp.withs.match(WITH_CTR))) { const cs = x.lkCtr || x.counters || {}, any = Object.values(cs).some(v => v > 0); if (m[1] === 'no' ? any : m[1] ? !(cs[m[1]] > 0) : !any) return false; }
   }
@@ -8230,6 +8253,11 @@ function candidates(sp, me, src) {
     if (!x.faceDown) {
       const k = kws(x, i);
       if (k.has('shroud') || (k.has('hexproof') && i !== me)) return;
+      if (i !== me && src && src.card) for (const h of k) {      // hexproof from monocolored / multicolored / colorless / a colour (Dragonfire Blade)
+        const hm = /^hexproof from (.+)$/.exec(h); if (!hm) continue;
+        const cs = colorsOf(src.card), w = hm[1];
+        if (w === 'monocolored' ? cs.size === 1 : w === 'multicolored' ? cs.size > 1 : w === 'colorless' ? cs.size === 0 : cs.has(COLOR_WORD[w])) return;
+      }
       if (i !== me && src && src.card && x.hexFromT && x.hexFromT.k === turnKey() && [...colorsOf(src.card)].some(ch => (x.hexFromT.cols || []).includes(ch))) return;      // hexproof from blue and from black (Veil of Summer)
       if (src && protectedFrom(x, i, src)) return;
     }
@@ -8329,7 +8357,8 @@ async function chooseTargets(prog, p, src, name, pol, paid, casting) {
     if (paid && ((sp.paid && !paid[sp.paid]) || (sp.unpaid && paid[sp.unpaid]))) { out.push(null); continue; }      // "If this spell was kicked, exile target nonland permanent instead."
     if (sp.grp != null && stopped.has(sp.grp)) { out.push(null); continue; }      // "any number of target…": no more were wanted
     if (sp.needX && !(xv != null && xv >= sp.needX)) { out.push(null); continue; }      // "X target…": only the first X of the places are used
-    const cands = candidates(sp, p, src).filter(c => !out.some(o => o && o.k === c.k && o.uid === c.uid && o.p === c.p && c.k !== 'player'));
+    const cands = candidates(sp, p, src).filter(c => !out.some(o => o && o.k === c.k && o.uid === c.uid && o.p === c.p && c.k !== 'player'))
+      .filter(c => !sp.mvX || xv == null || (() => { const f = c.uid != null ? findInst(c.uid) : null; if (!f) return false; const v = cmcOf(f.x); return sp.mvX === 'le' ? v <= xv : v === xv; })());      // "…with mana value X"
     if (!cands.length) { if (sp.opt && !sp.must) { if (sp.grp != null) stopped.add(sp.grp); out.push(null); continue; } return null; }
     let pick = null;
     if (pl.bot) pick = botTarget(prog, i, cands, p, pol);
@@ -9073,6 +9102,7 @@ function parseSentence(s, T) {
   if ((m = s.match(/^if you (win|lose) the flip, (.+)$/i))) { const a = parseSentence(m[2], T); return a && !a.some(x => x.op === 'manual') ? a.map(x => ({ ...x, flip: m[1].toLowerCase() })) : null; }
   // ----- later this turn -----
   if ((m = s.match(/^return (?:it|that card|them|those cards|the exiled card|the exiled cards|that creature|that permanent) to the battlefield( tapped)? under (?:its|their) owner'?s'? control at the beginning of the next end step$/i))) return one({ op: 'later', act: 'back', when: 'end', tapped: !!m[1] });
+  if (/^return (?:it|that card) to the battlefield under your control at the beginning of the next end step$/i.test(s)) return one({ op: 'backEnd' });      // Liliana, Defiant Necromancer's emblem: the creature that died comes back under your control
   if (/^if (?:it|that creature|that permanent|that planeswalker|that creature or planeswalker) would die this turn, exile it instead$/i.test(s)) return one({ op: 'dieExile' });
   if (/^if (?:a|any) (?:creature|permanent|creature or planeswalker) dealt damage this way would die this turn, exile it instead$/i.test(s)) return one({ op: 'dieExile', hurt: true });
   if ((m = s.match(/^if a creature( an opponent controls)? would die this turn, exile it instead$/i))) return one({ op: 'dieExileAll', opp: !!m[1] });
@@ -9179,6 +9209,7 @@ function parseSentence(s, T) {
     return null;
   }
   if ((m = s.match(new RegExp(`^${WHO}draws? ${NW} cards?$`, 'i')))) return one({ op: 'draw', n: m[2], who: who(m[1]) });
+  if ((m = s.match(/^if that player lost less than (\d+) life this turn, they lose life equal to the difference$/i))) return one({ op: 'lifeDiff', n: m[1] });      // Lolth, Spider Queen's emblem: up to 8 life lost in all this turn
   if ((m = s.match(new RegExp(`^${WHO}(gains?|loses?) ${NW} life$`, 'i')))) return one({ op: 'life', n: m[3], sign: /^gain/i.test(m[2]) ? 1 : -1, who: who(m[1]) });
   if ((m = s.match(/^its controller gains life equal to its (power|toughness)$/i))) return one({ op: 'lifeEq', stat: m[1].toLowerCase(), who: { w: 'ctrl' } });
   if ((m = s.match(/^you gain life equal to its (power|toughness)$/i))) return one({ op: 'lifeEq', stat: m[1].toLowerCase(), who: { w: 'you' } });
@@ -9377,6 +9408,7 @@ function parseSentence(s, T) {
     const sp = parseSpec(m[3]); if (sp.bad || sp.loose) return null;
     return one({ op: 'edict', n: m[2], spec: sp, what: m[3], who: who(m[1]) });
   }
+  if ((m = s.match(/^return (?:target|an?) (.*?) ?card with mana value x from your graveyard to (your hand|the battlefield)$/i)) && cardFilter(m[1])) return one({ op: 'gy', filter: cardFilter(m[1]), mvX: true, from: 'you', dest: /hand/i.test(m[2]) ? 'hand' : 'bf', what: (m[1] ? m[1] + ' ' : '') + 'card with mana value X' });      // Liliana, Defiant Necromancer's −X
   if ((m = s.match(/^return (?:up to one )?(?:target|an?) (.*?) ?card( with no abilities)?((?: with (?:mana value|power|toughness) \d+(?: or (?:less|greater))?)?) from your graveyard to (your hand|the battlefield)( tapped)?(?: with (an?|two|three|\d+) ([+-]\d\/[+-]\d|[a-z]+) counters? on it)?$/i)) && cardFilter(m[1] + m[3]) && !(m[7] && /hand/i.test(m[4]))) return one({ op: 'gy', filter: cardFilter(m[1] + m[3]), plain: !!m[2], from: 'you', dest: /hand/i.test(m[4]) ? 'hand' : 'bf', tapped: !!m[5], what: m[1] + (m[2] || '') + m[3], ...(m[7] ? { ctrIn: { k: m[7].toLowerCase(), n: /^an?$/i.test(m[6]) ? 1 : WORDN[m[6].toLowerCase()] || +m[6] || 1 } } : {}) });
   // "Return up to two target creature cards from your graveyard to your hand."  "Return another target creature card…"
   if ((m = s.match(/^return (up to )?(one|two|three|four|five) (?:other )?target (.*?) ?cards?((?: with (?:mana value|power|toughness) \d+(?: or (?:less|greater))?)?) from your graveyard to (your hand|the battlefield)( tapped)?$/i)) && (m[1] || WORDN[m[2].toLowerCase()] > 1) && cardFilter(m[3] + m[4])) return one({ op: 'gy', filter: cardFilter(m[3] + m[4]), from: 'you', max: WORDN[m[2].toLowerCase()], upto: !!m[1], dest: /hand/i.test(m[5]) ? 'hand' : 'bf', tapped: !!m[6], what: m[3] + m[4] });
@@ -9950,6 +9982,15 @@ function effectProgram(text) {
         if ((m = s.match(/^you may (collect evidence \d+|forage)\.?$/i)) && !/^(?:if|when) you do, /i.test(nx)) {
           const co = gateCostOf(m[1]);
           if (co) { steps.push({ op: 'gate', cost: { any: co }, text: s.replace(/\.$/, '') }); continue; }
+        }
+        if (/^exile (?:~|this [a-z]+), then return (?:it|him|her|them) to the battlefield (?:tapped and )?transformed under (?:your|(?:its|his|her|their) owner's) control\.?$/i.test(s) && /^if you do, /i.test(nx)) {      // Liliana, Heretical Healer: the Zombie comes only if she was there to be exiled
+          const keep = T.slice(), first = parse(s);
+          if (first.length === 1 && first[0].op === 'returnT') {
+            const then = parse(nx.replace(/^if you do, /i, ''));
+            steps.push({ ...first[0], gateSelf: true }, ...then.map(x => ({ ...x, gated: true })));
+            prev = then; i++; continue;
+          }
+          T.length = 0; T.push(...keep);
         }
         if (/^sacrifice (?:~|this [a-z]+)\.?$/i.test(s) && /^if you do, /i.test(nx)) {
           const keep = T.slice(), first = parse(s);
@@ -10728,7 +10769,7 @@ async function runProgram0(prog, c) {
       } break;
       case 'gy': {
         const pool = [];
-        G.players.forEach((q, i) => { if (s.from === 'you' && i !== c.p) return; q.z.graveyard.forEach(x => { if (s.other && x.uid === (c.srcUid != null ? c.srcUid : c.src ? c.src.uid : -1)) return; if (fitsCard(s.filter, x.card) && !(s.plain && String(x.card.text || '').replace(/\([^)]*\)/g, '').trim())) pool.push({ x, i }); }); });
+        G.players.forEach((q, i) => { if (s.from === 'you' && i !== c.p) return; q.z.graveyard.forEach(x => { if (s.other && x.uid === (c.srcUid != null ? c.srcUid : c.src ? c.src.uid : -1)) return; if (fitsCard(s.filter, x.card) && (!s.mvX || cmcOf(x) === amt('x', c)) && !(s.plain && String(x.card.text || '').replace(/\([^)]*\)/g, '').trim())) pool.push({ x, i }); }); });
         if (!pool.length) { say(`there is no ${s.what ? s.what + ' ' : ''}card in ${s.from === 'you' ? 'the graveyard' : 'any graveyard'} to take`); break; }
         if (s.max != null) {                                   // several cards, or one that may be left: chosen together
           const max = Math.min(s.max, pool.length), hostile = s.dest === 'exile', word = { hand: 'to return to your hand', bf: 'to put onto the battlefield', exile: 'to exile', top: 'to put on top of the library', bottom: 'to put on the bottom of the library' }[s.dest];
@@ -11431,11 +11472,15 @@ async function runProgram0(prog, c) {
         say(`${pl.name} reveals ${x.card.name}: ${hit ? 'onto the battlefield' : 'into their hand'}`);
         moveInst(x.uid, c.p, hit ? 'battlefield' : 'hand');
       } break;
-      case 'destroy': for (const f of perms(s)) {
-        if (s.noCmdr && f.x.cmdr) continue;
-        if (!f.x.faceDown && kws(f.x, f.p).has('indestructible')) say(`${f.x.card.name} is indestructible`);
-        else if (spared(f.x, f.p, !!(prog.steps[prog.steps.indexOf(s0) + 1] || {}).noRegen)) { }
-        else { say(`destroys ${cname(f.x, 'battlefield')}`); toGrave(f.x); }
+      case 'destroy': {                                        // all of them at once (rule 701.8): what one of them gives another (Bastion Protector's indestructible) is still there for the rest
+        const doomed = [];
+        for (const f of perms(s)) {
+          if (s.noCmdr && f.x.cmdr) continue;
+          if (!f.x.faceDown && kws(f.x, f.p).has('indestructible')) say(`${f.x.card.name} is indestructible`);
+          else if (spared(f.x, f.p, !!(prog.steps[prog.steps.indexOf(s0) + 1] || {}).noRegen)) { }
+          else doomed.push(f);
+        }
+        for (const f of doomed) { say(`destroys ${cname(f.x, 'battlefield')}`); toGrave(f.x); }
       } break;
       case 'exile': { const sf0 = selfF(), keep = !!sf0 && sf0.zone === 'battlefield' && /*detect*//\breturn the exiled cards? to\b/i.test(sf0.x.card.text || '');
         if (s.self && c.src && !c.src.abil && (findInst(c.src.uid) || {}).zone === 'stack') { if (!c.src.copy) { c.src.toExile = true; say('is exiled'); } break; }      // the spell itself, once it has resolved
@@ -11521,6 +11566,14 @@ async function runProgram0(prog, c) {
         if (dealtN && c.src && !c.src.abil) dealtAny(c.src, c.p, dealtN);
       } break;
       case 'draw': seats(s.who).forEach(i => draw(i, n)); break;
+      case 'lifeDiff': {                                       // "If that player lost less than 8 life this turn, they lose life equal to the difference" (Lolth, Spider Queen's emblem)
+        const hp = c.hitP != null ? c.hitP : last && last.k === 'player' ? last.p : null, hq = hp != null ? G.players[hp] : null;
+        if (!hq || hq.lost) break;
+        checkState();                                           // the combat damage it follows counts as life lost this turn
+        const had = lifeLostThisTurn(hp), d = +s.n - had;
+        if (d > 0) { hq.life -= d; lostWay += d; say(`${hq.name} has lost ${had} life this turn, so loses ${d} more (→ ${hq.life})`); }
+        else say(`${hq.name} has already lost ${had} life this turn: nothing`);
+      } break;
       case 'life': seats(s.who).forEach(i => { const q = G.players[i]; q.life += s.sign * n; if (s.sign < 0) lostWay += n; say(`${q.name} ${s.sign > 0 ? 'gains' : 'loses'} ${n} life (→ ${q.life})`); }); break;
       case 'topHand': {                                        // the card is spoken of by what follows ("…equal to that card's mana value")
         const x = pl.z.library[0]; if (!x) { say(`${pl.name}'s library has no cards`); last = { k: 'card', uid: -1, p: c.p, mv: 0 }; break; }
@@ -12238,6 +12291,12 @@ async function runProgram0(prog, c) {
         let x = opts.slice().sort((a, b) => cmcOf(b) - cmcOf(a))[0];
         if (human && opts.length > 1) { const i = await pickOption(`${c.name}: choose a card for ${q.name} to discard`, opts.map(o => `<span data-prev="${esc(o.card.id)}">${esc(o.card.name)}</span>`)); if (i != null) x = opts[i]; }
         say(`${q.name} discards ${x.card.name}`); moveInst(x.uid, t.p, 'graveyard');
+      } break;
+      case 'backEnd': {                                        // "Whenever a creature dies, return it to the battlefield under your control at the beginning of the next end step."
+        const u = c.it != null ? c.it : last && last.uid != null ? last.uid : null, f = u != null ? findInst(u) : null;
+        if (!f || f.x.token || f.zone !== 'graveyard') { say('it is not in a graveyard, so nothing comes back'); break; }
+        (G.delayed = G.delayed || []).push({ k: 'endDo', act: 'backGy', uids: [f.x.uid], p: c.p, name: c.name });
+        say(`at the beginning of the next end step: ${f.x.card.name} returns to the battlefield under ${G.players[c.p].name}'s control`);
       } break;
       case 'selfBack': {
         const f = findInst(c.srcUid != null ? c.srcUid : c.src ? c.src.uid : -1);
@@ -14153,6 +14212,7 @@ function laterDo(kind) {
   const due = (G.delayed || []).filter(d => d.k === kind); if (!due.length) return;
   G.delayed = G.delayed.filter(d => d.k !== kind);
   together(() => { for (const d of due) for (const u of d.uids) {
+    if (d.act === 'backGy') { const e = findInst(u); if (e && e.zone === 'graveyard') { log(`${d.name}: ${e.x.card.name} returns to the battlefield under ${G.players[d.p].name}'s control`, 't'); putOnto(e.x, d.p, false); } continue; }
     if (d.act === 'back') { const e = findInst(u); if (e && e.zone === 'exile') { log(`${d.name}: ${e.x.card.name} returns to the battlefield`, 't'); putOnto(e.x, e.x.owner, d.tapped); } continue; }
     const f = findInst(u); if (!f || f.zone !== 'battlefield') continue;
     if (d.act === 'sac') { log(`${d.name}: ${G.players[f.p].name} sacrifices ${f.x.card.name}`, 't'); watchSac(f.x, f.p); toGrave(f.x); }
