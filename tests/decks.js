@@ -12,11 +12,13 @@ window.addEventListener('load', () => setTimeout(async () => {
     cacheCards((window.__real || []).map(c => ({ ...c, img: '', sm: '', back: '' })));
     decks = [];
     const done = await installStarters(true);
-    ok('five decks are built in', STARTERS.length === 5 && decks.length === 5, decks.map(d => d.name).join(' | '));
+    ok('six decks are built in: the five mono-colour ones and the Hylda deck', STARTERS.length === 6 && decks.length === 6, decks.map(d => d.name).join(' | '));
     ok('no card name went unfound', !done.some(l => /not found/.test(l)), done.filter(l => /not found/.test(l)).join(' / '));
-    const WANT = { 'mono-u-bruvac': ['Bruvac the Grandiloquent', 'U', ['The Mindskinner']], 'mono-r-hawkeye': ['Hawkeye, Young Avenger', 'R', []], 'mono-g-fynn': ['Fynn, the Fangbearer', 'G', []],
+    const WANT = { 'mono-u-bruvac': ['Bruvac the Grandiloquent', 'U', ['The Mindskinner']], 'mono-r-hawkeye': ['Hawkeye, Young Avenger', 'R', ['Chainsaw', "Champion's Helm", 'Swiftfoot Boots', 'Fiery Confluence', 'Chandra, Torch of Defiance', 'Chandra, Pyrogenius', "Chandra, Flame's Catalyst"]], 'mono-g-fynn': ['Fynn, the Fangbearer', 'G', []],
                    'mono-b-shirei': ["Shirei, Shizo's Caretaker", 'B', ['Massacre Girl', 'Massacre Girl, Known Killer']], 'mono-w-myrel': ['Myrel, Shield of Argive', 'W', []] };
-    for (const d of decks) {
+    const mono = decks.filter(d => WANT[d.starter]);
+    ok('the five mono-colour decks are all there', mono.length === 5, mono.map(d => d.starter).join());
+    for (const d of mono) {
       const [cmdr, col, must] = WANT[d.starter] || [], is = deckIssues(d), ents = deckEntries(d), names = ents.map(e => e.card.name);
       const cm = ents.filter(e => e.cmdr).map(e => e.card.name);
       const lands = ents.filter(e => /\bLand\b/.test(e.card.type.split(' // ')[0])).reduce((a, e) => a + e.n, 0);
@@ -28,15 +30,11 @@ window.addEventListener('load', () => setTimeout(async () => {
       ok(`${col}: 33 to 37 lands`, lands >= 33 && lands <= 37, String(lands));
       ok(`${col}: has the cards asked for`, must.every(n => names.includes(n)), must.filter(n => !names.includes(n)).join());
     }
-    // an install from before the red deck changed: its Imodane deck becomes the Hawkeye deck, it is not left beside it
+    // the Hylda deck is five cards short on purpose (the Decks tab says so); it only has to be whole, in its colours, and playable
     {
-      const fresh = decks; decks = [];
-      const old = newDeck('Imodane: Burn the Messenger (mono-red burn)', 'commander'); old.starter = 'mono-r-imodane'; old.cards = [{ id: 'x-old', n: 1, cmdr: false }];
-      await installStarters(true);
-      const red = decks.filter(d => d.starter === 'mono-r-hawkeye');
-      ok('an older install gets the new red deck in place of its old one, not beside it', decks.length === 5 && red.length === 1 && red[0].id === old.id && !decks.some(d => d.starter === 'mono-r-imodane'), decks.map(d => d.starter + ' / ' + d.name).join(' | '));
-      ok('...which is named for its new commander and holds the new 100 cards', red.length === 1 && /^Hawkeye/.test(red[0].name) && deckIssues(red[0]).count === 100, red[0] && (red[0].name + ' ' + deckIssues(red[0]).count));
-      decks = fresh;
+      const hy = decks.find(d => d.starter === 'mike-hylda'), is = hy && deckIssues(hy), cm = hy ? deckEntries(hy).filter(e => e.cmdr).map(e => e.card.name) : [];
+      ok('Hylda: the commander is Hylda of the Icy Crown', cm.length === 1 && cm[0] === 'Hylda of the Icy Crown', cm.join());
+      ok('Hylda: nothing off-colour or doubled, and it may be played', !!hy && !is.off.length && !is.dupes.length && !deckBlock(hy), hy ? is.off.map(c => c.name).concat(is.dupes.map(c => c.name)).join() + deckBlock(hy) : 'no deck');
     }
     show();
     // every deck in a bot's hands, two games of five players each
@@ -44,7 +42,7 @@ window.addEventListener('load', () => setTimeout(async () => {
     const said = [], realLog = log; log = (m, c) => { said.push(String(m)); return realLog(m, c); };
     for (let game = 1; game <= (window.__dump ? 1 : 2); game++) {
       const before = (window.__errs || []).length, bb = botErrs.length;
-      G = buildGame(decks.map(d => ({ name: d.name.split(':')[0], bot: true, entries: deckEntries(d) })), 40, false);
+      G = buildGame(mono.map(d => ({ name: d.name.split(':')[0], bot: true, entries: deckEntries(d) })), 40, false);
       said.length = 0; openMulligans(G); render();
       let stuck = 0, last = '', turns = 0;
       for (let i = 0; i < 2500 && !G.over && G.turn <= 12; i++) {

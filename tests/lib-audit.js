@@ -6,6 +6,7 @@
 //   bash with-cards.sh lib-audit.js 600000 top-Sm-200   the top 200 patterns of one kind (K? T- Tm Am A- Ac Sm S? M?)
 //   bash with-cards.sh lib-audit.js 600000 decks        every unread line of every card in the built-in decks
 //   bash with-cards.sh lib-audit.js 600000 has-word_word  cards with an unread line containing those words
+//   bash with-cards.sh lib-audit.js 600000 name-Card_One~Card_Two   those cards by name (_ is a space, ~ separates): what is unread, and which are fully read
 window.addEventListener('load', () => setTimeout(() => {
   const out = [];
   try {
@@ -143,11 +144,13 @@ window.addEventListener('load', () => setTimeout(() => {
     const cards = real.filter(c => !/\bBasic\b/.test(c.type || '') || (c.text || '').length > 30);
 
     // pop-1-500 : every card ranked 1 to 500 that has something unread, most played first
-    if (Q === 'decks' || /^has-/.test(Q) || /^deck-[urgbw]$/.test(Q) || /^pop-\d+-\d+$/.test(Q)) {
+    if (Q === 'decks' || /^has-/.test(Q) || /^name-/.test(Q) || /^deck-[urgbw]$/.test(Q) || /^pop-\d+-\d+$/.test(Q)) {
       const want = /^has-/.test(Q) ? Q.slice(4).replace(/_/g, ' ').toLowerCase() : null, dk = /^deck-/.test(Q) ? Q.slice(5) : '';
       const pop = Q.match(/^pop-(\d+)-(\d+)$/);
+      const names = /^name-/.test(Q) ? new Map(Q.slice(5).split('~').map(x => [x.replace(/_/g, ' ').trim().toLowerCase(), 0])) : null;
       let n = 0, shown = 0;
       for (const c of pop ? cards.filter(c => c.rank >= +pop[1] && c.rank <= +pop[2]).sort((a, b) => a.rank - b.rank) : cards) {
+        if (names) { if (!names.has(c.name.toLowerCase())) continue; names.set(c.name.toLowerCase(), 1); const rr = auditCard(c).filter(r => BAD(r.tag)); n++; if (!rr.length) out.push(`ok ${c.name} [${c.rank || ''}]`); else { shown++; out.push(`${c.name} [${c.rank || ''}] ${(c.type || '').split(' // ')[0]} ${c.mana || ''} ${c.pt || ''}`, ...rr.map(r => `  ${r.tag} ${r.line}${r.why && r.why !== r.line ? '   <= ' + r.why : ''}`)); } continue; }
         if (!want && !pop && !inDeck.has(c.name)) continue;
         if (dk && !inDeck.get(c.name).includes(dk)) continue;
         const rows = auditCard(c).filter(r => BAD(r.tag));
@@ -156,6 +159,7 @@ window.addEventListener('load', () => setTimeout(() => {
         if (++shown > (pop ? 4000 : 400)) break;
         out.push(`${c.name} [${inDeck.get(c.name) || (c.rank || '')}] ${(c.type || '').split(' // ')[0]} ${c.mana || ''} ${c.pt || ''}`, ...rows.map(r => `  ${r.tag} ${r.line}${r.why && r.why !== r.line ? '   <= ' + r.why : ''}`));
       }
+      if (names) for (const [k, v] of names) if (!v) out.push('NOT FOUND ' + k);
       out.unshift(`cards looked at: ${n}, with something unread: ${shown}`);
     } else {
       const tallies = {}, tot = { cards: 0, clean: 0, pop: 0, popClean: 0, deck: 0, deckClean: 0, lines: 0, bad: 0 }, kinds = {};
