@@ -1,0 +1,315 @@
+// Trap cards and other cast conditions: cheaper costs and casting restrictions are only allowed while their 'if' is true
+//   bash run.sh tests123.js
+window.addEventListener('load', () => setTimeout(async () => {
+  const out = [];
+  const ok = (name, cond, extra = '') => out.push((cond ? 'PASS ' : 'FAIL ') + name + (extra !== '' ? ' :: ' + extra : ''));
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  try {
+    const mk = (name, type, mana, text, pt, cmc, more) => ({ id: 'tst-' + name.toLowerCase().replace(/\W+/g, '-'), name, mana: mana || '', cmc: cmc || 0, type, text: text || '', pt: pt || '', loy: '', img: '', sm: '', back: '', ...(more || {}) });
+    const two = (lay, b) => ({ layout: lay, bmana: '', bpt: '', bloy: '', bcol: '', ...(b || {}) });
+    const land = mk('Wastes', 'Basic Land', '', '{T}: Add {C}.');
+    const bear = mk('Grizzly Bears', 'Creature — Bear', '{1}{G}', '', '2/2', 2);
+    const beast = mk('Test Beast', 'Creature — Beast', '{3}{G}', '', '4/4', 4);
+    const relic = mk('Test Relic', 'Artifact', '{1}', '', '', 1);
+    const shock = mk('Test Shock', 'Instant', '{R}', 'Test Shock deals 2 damage to any target.', '', 1);
+    const T = (n, mana, text, cmc) => mk(n, 'Instant — Trap', mana, text, '', cmc);
+    const mind = T('Mindbreak Trap', '{2}{U}{U}', "If an opponent cast three or more spells this turn, you may pay {0} rather than pay this spell's mana cost.\nExile any number of target spells.", 4);
+    const rico = T('Ricochet Trap', '{3}{R}', "If an opponent cast a blue spell this turn, you may pay {R} rather than pay this spell's mana cost.\nChange the target of target spell with a single target.", 4);
+    const whip = T('Whiplash Trap', '{3}{U}{U}', "If an opponent had two or more creatures enter the battlefield under their control this turn, you may pay {U} rather than pay this spell's mana cost.\nReturn two target creatures to their owners' hands.", 5);
+    const baloth = T('Baloth Cage Trap', '{3}{G}{G}', "If an opponent had an artifact enter the battlefield under their control this turn, you may pay {1}{G} rather than pay this spell's mana cost.\nCreate a 4/4 green Beast creature token.", 5);
+    const leth = T('Lethargy Trap', '{3}{U}', "If three or more creatures are attacking, you may pay {U} rather than pay this spell's mana cost.\nAttacking creatures get -3/-0 until end of turn.", 4);
+    const pit = T('Pitfall Trap', '{2}{W}', "If exactly one creature is attacking, you may pay {W} rather than pay this spell's mana cost.\nDestroy target attacking creature without flying.", 3);
+    const inf = T('Inferno Trap', '{3}{R}', "If you've been dealt damage by two or more creatures this turn, you may pay {R} rather than pay this spell's mana cost.\nInferno Trap deals 4 damage to target creature.", 4);
+    const needle = T('Needlebite Trap', '{5}{B}{B}', "If an opponent gained life this turn, you may pay {B} rather than pay this spell's mana cost.\nTarget player loses 5 life and you gain 5 life.", 7);
+    const arch = T('Archive Trap', '{3}{U}{U}', "If an opponent searched their library this turn, you may pay {0} rather than pay this spell's mana cost.\nTarget opponent mills thirteen cards.", 5);
+    const rune = T('Runeflare Trap', '{4}{R}{R}', "If an opponent drew three or more cards this turn, you may pay {R} rather than pay this spell's mana cost.\nRuneflare Trap deals damage to target player equal to the number of cards in that player's hand.", 6);
+    const summ = T('Summoning Trap', '{4}{G}{G}', "If a creature spell you cast this turn was countered by a spell or ability an opponent controlled, you may pay {0} rather than pay this spell's mana cost.\nLook at the top seven cards of your library. You may put a creature card from among them onto the battlefield. Put the rest on the bottom of your library in any order.", 6);
+    const cobra = T('Cobra Trap', '{4}{G}{G}', "If a noncreature permanent under your control was destroyed this turn by a spell or ability an opponent controlled, you may pay {G} rather than pay this spell's mana cost.\nCreate four 1/1 green Snake creature tokens.", 6);
+    const raven = T('Ravenous Trap', '{2}{B}{B}', "If an opponent had three or more cards put into their graveyard from anywhere this turn, you may pay {0} rather than pay this spell's mana cost.\nExile target player's graveyard.", 4);
+    const perma = T('Permafrost Trap', '{2}{U}{U}', "If an opponent had a green creature enter the battlefield under their control this turn, you may pay {U} rather than pay this spell's mana cost.\nTap up to two target creatures. Those creatures don't untap during their controller's next untap step.", 4);
+    const lava = T('Lavaball Trap', '{6}{R}{R}', "If an opponent had two or more lands enter the battlefield under their control this turn, you may pay {3}{R}{R} rather than pay this spell's mana cost.\nDestroy two target lands. Lavaball Trap deals 4 damage to each creature.", 8);
+    const refr = T('Refraction Trap', '{3}{W}', "If an opponent cast a red instant or sorcery spell this turn, you may pay {W} rather than pay this spell's mana cost.\nPrevent the next 3 damage that a source of your choice would deal to you and/or permanents you control this turn. If damage is prevented this way, Refraction Trap deals that much damage to any target.", 4);
+    const nemes = T('Nemesis Trap', '{4}{B}{B}', "If a white creature is attacking, you may pay {B}{B} rather than pay this spell's mana cost.\nExile target attacking creature. Create a token that's a copy of that creature. Exile it at the beginning of the next end step.", 6);
+    const sling = T('Slingbow Trap', '{3}{G}', "If a black creature with flying is attacking, you may pay {G} rather than pay this spell's mana cost.\nDestroy target attacking creature with flying.", 4);
+    const arrow = T('Arrow Volley Trap', '{3}{W}{W}', "If four or more creatures are attacking, you may pay {1}{W} rather than pay this spell's mana cost.\nArrow Volley Trap deals 5 damage divided as you choose among any number of target attacking creatures.", 5);
+    const grant = mk('Land Grant', 'Sorcery', '{1}{G}', "If you have no land cards in hand, you may reveal your hand rather than pay this spell's mana cost.\nSearch your library for a Forest card, reveal that card, put it into your hand, then shuffle.", '', 2);
+    const odds = mk('Even the Odds', 'Instant', '{2}{W}', 'Cast this spell only if you control fewer creatures than each opponent.\nCreate three 1/1 white Soldier creature tokens.', '', 3);
+    const tidal = mk('Tidal Influence', 'Enchantment', '{2}{U}', 'Cast this spell only if no permanents named Tidal Influence are on the battlefield.\nThis enchantment enters with a tide counter on it.', '', 3);
+    const lure = mk('Lure of Prey', 'Instant', '{2}{G}{G}', 'Cast this spell only if an opponent cast a creature spell this turn.\nYou may put a green creature card from your hand onto the battlefield.', '', 4);
+    const talara = mk("Talara's Battalion", 'Creature — Elf Warrior', '{1}{G}', "Cast this spell only if you've cast another green spell this turn.\nTrample", '4/3', 2);
+    const suff = mk('Suffocation', 'Instant', '{1}{U}', "Cast this spell only if you were dealt damage this turn by a red instant or sorcery spell.\nSuffocation deals 4 damage to the controller of the last red instant or sorcery spell that dealt damage to you this turn.", '', 2);
+    const scorn = mk("Patrician's Scorn", 'Instant', '{3}{W}', "If you've cast another white spell this turn, you may cast this spell without paying its mana cost.\nDestroy all enchantments.", '', 4);
+    const ebon = mk('Ebondeath, Dracolich', 'Legendary Creature — Zombie Dragon', '{2}{B}{B}', "Flash\nFlying\nEbondeath enters tapped.\nYou may cast this card from your graveyard if a creature not named Ebondeath, Dracolich died this turn.", '5/2', 4);
+    const sprint = mk('Undead Sprinter', 'Creature — Zombie', '{B}{R}', "Trample, haste\nYou may cast this card from your graveyard if a non-Zombie creature died this turn. If you do, this creature enters with a +1/+1 counter on it.", '2/2', 2);
+    const eel = mk('Eelectrocute', 'Instant', '{1}{R}', "Eelectrocute deals 2 damage to any target.\nYou may cast this card from your graveyard as long as you've rolled a 6 this turn. If you cast it this way and it would be put into your graveyard, exile it instead.", '', 2);
+    const prowl = mk('Test Prowler', 'Creature — Faerie Rogue', '{3}{B}', 'Flying\nProwl {1}{B} (You may cast this for its prowl cost if you dealt combat damage to a player this turn with a Faerie or a Rogue.)', '2/2', 4);
+    const freer = mk('Test Freerunner', 'Creature — Human Assassin', '{3}{B}', 'Freerunning {1}{B} (You may cast this spell for its freerunning cost if you dealt combat damage to a player this turn with an Assassin or commander.)', '3/3', 4);
+    const counter = mk('Test Counter', 'Instant', '{U}{U}', 'Counter target spell.', '', 2);
+    const smash = mk('Test Smash', 'Instant', '{1}{R}', 'Destroy target artifact.', '', 2);
+    const redA = mk('Test Red Imp', 'Creature — Imp', '{1}{R}', '', '2/1', 2);
+    const whiteA = mk('Test White Knight', 'Creature — Knight', '{1}{W}', '', '2/2', 2);
+    const bat = mk('Test Black Bat', 'Creature — Bat', '{1}{B}', 'Flying', '1/1', 2);
+    const rogue = mk('Test Rogue', 'Creature — Human Rogue', '{1}{B}', '', '2/2', 2);
+    const assn = mk('Test Assassin', 'Creature — Human Assassin', '{1}{B}', '', '2/2', 2);
+    const lesson = mk('Test Lesson', 'Sorcery — Lesson', '{1}', 'You gain 1 life.', '', 1);
+    const serp = mk('Serpent of the Pass', 'Creature — Serpent', '{5}{U}{U}', "If there are three or more Lesson cards in your graveyard, you may cast this spell as though it had flash.\nThis spell costs {1} less to cast for each noncreature, nonland card in your graveyard.", '6/5', 7);
+    const all = [mind, rico, whip, baloth, leth, pit, inf, needle, arch, rune, summ, cobra, raven, perma, lava, refr, nemes, sling, arrow, grant, odds, tidal, lure, talara, suff, scorn, ebon, sprint, eel, prowl, freer, counter, smash, redA, whiteA, bat, rogue, assn, lesson, serp];
+    Cards.add(all);
+    showTab('play'); await wait(200);
+    const P = i => G.players[i];
+    const start = (n = 2) => {
+      ACT = null;
+      const seat = (name) => ({ name, bot: false, entries: [{ card: land, n: 60, cmdr: false }] });
+      G = buildGame(['Ann', 'Bob', 'Cid'].slice(0, n).map(seat), 40, false);
+      G.mull = {}; mullBusy = false; gateFor = 0; G.revealed = true; G.rules = true; G.active = 0; G.phase = 'main1'; G.draws = null;
+      G.players.forEach(pl => { pl.z.hand.length = 0; });
+      $('#autoUD').checked = true;
+      render();
+    };
+    const put = (c, p = 0, o = {}) => { const y = inst(c, p); y.sick = false; Object.assign(y, o); P(p).z.battlefield.push(y); log('test: ' + c.name + ' is put down'); checkState(); render(); return y; };
+    const give = (c, p = 0, zone = 'hand') => { const y = inst(c, p); if (zone === 'library') P(p).z.library.unshift(y); else P(p).z[zone].push(y); log('test: card'); render(); return y; };
+    const where = x => (findInst(x.uid) || {}).zone;
+    const settle = async () => { for (let k = 0; k < 60 && (stackItems().length || resolving); k++) { if (!resolving) await resolveTop(); await wait(50); } };
+    const mana = (p, s) => { const po = poolOf(P(p)); for (const ch of s) po[ch]++; };
+    let want = [], yes = true, optPick = 0, toasts = [], text = '0', many = [], asked = [];
+    const toast0 = toast; toast = (m, t) => { toasts.push(String(m)); return toast0(m, t); };
+    pickTarget = async (t, cands) => { const w = want.shift(); return cands.find(c => w && (w.p != null && c.k === 'player' ? c.p === w.p : c.uid === w.uid)) || cands[0]; };
+    confirmBox = async (msg) => typeof yes === 'function' ? yes(String(msg)) : yes;
+    pickOption = async (t, opts) => { asked.push(String(t) + ' :: ' + opts.join(' | ')); return typeof optPick === 'function' ? optPick(String(t), opts) : optPick; };
+    pickMany = async () => many;
+    pickPlayer = async (t, opts, d) => d != null ? d : opts[0];
+    pickCards = async (t, items, o) => items.slice(0, (o && o.need) || 1).map(i => i.uid);
+    askText = async () => text;
+    const POOL = 'WWWWUUUUBBBBRRRRGGGGCCCCCCCC';
+    const left = p => Object.values(P(p).pool || {}).reduce((s, v) => s + v, 0);
+    const play = async (x, pool = POOL) => { const f = findInst(x.uid); P(f.p).pool = null; mana(f.p, pool); await playAny(f); await wait(60); await settle(); const l = left(f.p); P(f.p).pool = null; return l; };
+    const cast = async (c, p = 0, pool = POOL) => { const x = give(c, p); await play(x, pool); return x; };
+    const unread = c => unreadLines(c, trigLines(c)).map(u => u.text || u.line || u).join(' | ');
+    const hand = p => P(p).z.hand.length;
+    const menu = async (y, a, pool = POOL) => { const f = findInst(y.uid); P(f.p).pool = null; mana(f.p, pool); await ctxExtraAct(a, f); await wait(60); await settle(); const l = left(f.p); P(f.p).pool = null; return l; };
+    const items = y => { const it = []; ctxExtra(it, findInst(y.uid)); return it.map(i => i[0] + '→' + i[1]).join(' | '); };
+    const use = async (x, re, pool = POOL) => { const f = findInst(x.uid), ab = abilitiesOf(f.zone === 'battlefield' ? cardNow(f.x) : f.x.card).find(a => a.zone === f.zone && re.test(a.label || a.effect || '')); if (!ab) return 'no such ability'; P(f.p).pool = null; mana(f.p, pool); const r = await activate(f, ab); await wait(60); await settle(); const l = left(f.p); P(f.p).pool = null; return r === false ? 'refused' : l; };
+    const combat = async () => { for (let i = 0; i < 8 && /^(attack|block|damage)$/.test(phase()); i++) { nextPhase(); await settle(); await wait(30); } };
+    const turn = async () => { endTurn(); await wait(60); await settle(); await wait(60); };
+    const lib = (p, n = 6) => { for (let i = 0; i < n; i++) give(land, p, 'library'); };
+    let x, y, b, h, l, lf, r;
+    const toMain = async () => { for (let i = 0; i < 4 && phase() !== 'main1'; i++) { nextPhase(); await settle(); await wait(30); } await settle(); await wait(30); };      // the game may have walked through upkeep and draw by itself
+    const round = async () => { await turn(); await toMain(); await turn(); await toMain(); };      // the other player's turn, then back to this one's main phase
+    const offered = (c, mana, p = 0) => altCosts(c, p, 'hand').some(a => (a.kind === 'own' || a.kind === 'alt') && (mana == null || a.mana === mana));
+    const labels = (c, p = 0) => JSON.stringify(altCosts(c, p, 'hand').map(a => a.label));
+    const casts = (p, ...list) => { G.casts = { key: turnKey(), by: { [p]: list } }; };
+    const enter = (c, p) => { const q = give(c, p); moveInst(q.uid, p, 'battlefield'); return q; };
+    const twoOf = (a, b) => [a, b];
+
+    // ---------- every Trap: nothing is cheaper until its "if" is true ----------
+    // Mindbreak Trap
+    start(); give(mind, 0);
+    ok('Mindbreak Trap: with nothing cast, there is no other cost to pay', !offered(mind), labels(mind));
+    casts(1, 'Instant|U', 'Sorcery|R');
+    ok('…two spells are not enough', !offered(mind), labels(mind));
+    casts(1, 'Instant|U', 'Sorcery|R', 'Creature — Bear|G');
+    ok('…three spells cast by the opponent: {0} is offered', offered(mind, '{0}'), labels(mind));
+    casts(0, 'Instant|U', 'Sorcery|R', 'Creature — Bear|G');
+    ok('…three spells cast by yourself do not count', !offered(mind), labels(mind));
+    // Ricochet Trap, Refraction Trap
+    start(); give(rico, 0); casts(1, 'Instant|R');
+    ok('Ricochet Trap: a red spell is not a blue one', !offered(rico), labels(rico));
+    casts(1, 'Creature — Merfolk|U');
+    ok('…a blue spell: {R}', offered(rico, '{R}'), labels(rico));
+    start(); give(refr, 0); casts(1, 'Creature — Imp|R');
+    ok('Refraction Trap: a red creature spell is not an instant or sorcery', !offered(refr), labels(refr));
+    casts(1, 'Instant|U');
+    ok('…nor is a blue instant', !offered(refr), labels(refr));
+    casts(1, 'Instant|R');
+    ok('…a red instant: {W}', offered(refr, '{W}'), labels(refr));
+    casts(1, 'Sorcery|BR');
+    ok('…a black-and-red sorcery counts too', offered(refr, '{W}'), labels(refr));
+    // Whiplash Trap, Baloth Cage Trap, Permafrost Trap, Lavaball Trap: what came in under the opponent's control
+    start(); give(whip, 0); enter(bear, 1);
+    ok('Whiplash Trap: one creature came in', !offered(whip), labels(whip));
+    enter(beast, 1);
+    ok('…two did: {U}', offered(whip, '{U}'), labels(whip));
+    start(); give(whip, 0); enter(bear, 0); enter(bear, 0);
+    ok('…two of your own do not count', !offered(whip), labels(whip));
+    start(); give(baloth, 0); enter(bear, 1);
+    ok('Baloth Cage Trap: a creature is not an artifact', !offered(baloth), labels(baloth));
+    enter(relic, 1);
+    ok('…an artifact: {1}{G}', offered(baloth, '{1}{G}'), labels(baloth));
+    start(); give(perma, 0); enter(redA, 1);
+    ok('Permafrost Trap: a red creature is not a green one', !offered(perma), labels(perma));
+    enter(bear, 1);
+    ok('…a green one: {U}', offered(perma, '{U}'), labels(perma));
+    start(); give(lava, 0); enter(land, 1);
+    ok('Lavaball Trap: one land came in', !offered(lava), labels(lava));
+    enter(land, 1);
+    ok('…two lands: {3}{R}{R}', offered(lava, '{3}{R}{R}'), labels(lava));
+    // the attackers: Lethargy, Arrow Volley, Pitfall, Nemesis, Slingbow
+    start(); give(leth, 0); give(arrow, 0); give(pit, 0); put(bear, 1, { atkP: 0 }); put(bear, 1, { atkP: 0 });
+    ok('Lethargy Trap: two attackers are not three', !offered(leth, '{U}'), labels(leth));
+    ok('Pitfall Trap: two attackers are not exactly one', !offered(pit), labels(pit));
+    put(bear, 1, { atkP: 0 });
+    ok('…three attackers: Lethargy Trap {U}', offered(leth, '{U}'), labels(leth));
+    ok('…and Arrow Volley Trap still needs four', !offered(arrow), labels(arrow));
+    put(bear, 1, { atkP: 0 });
+    ok('…four attackers: Arrow Volley Trap {1}{W}', offered(arrow, '{1}{W}'), labels(arrow));
+    start(); give(pit, 0); put(bear, 1, { atkP: 0 });
+    ok('…exactly one attacker: Pitfall Trap {W}', offered(pit, '{W}'), labels(pit));
+    start(); give(pit, 0); put(bear, 1);
+    ok('a creature that is not attacking does not count', !offered(pit), labels(pit));
+    start(); give(nemes, 0); give(sling, 0); put(redA, 1, { atkP: 0 });
+    ok('Nemesis Trap: a red attacker is not a white one', !offered(nemes), labels(nemes));
+    put(whiteA, 1, { atkP: 0 });
+    ok('…a white attacker: {B}{B}', offered(nemes, '{B}{B}'), labels(nemes));
+    ok('Slingbow Trap: a white knight is not a black flier', !offered(sling), labels(sling));
+    put(bat, 1);
+    ok('…a black flier that is not attacking is not enough', !offered(sling), labels(sling));
+    put(bat, 1, { atkP: 0 });
+    ok('…a black flier attacking: {G}', offered(sling, '{G}'), labels(sling));
+    // Inferno Trap: damage from two creatures
+    start(); give(inf, 0); y = put(bear, 1); b = put(redA, 1);
+    srcDamagePlayer(1, 0, 2, y, true);
+    ok('Inferno Trap: one creature hit you', !offered(inf), labels(inf));
+    srcDamagePlayer(1, 0, 2, y, true);
+    ok('…the same creature again is still one creature', !offered(inf), labels(inf));
+    srcDamagePlayer(1, 0, 3, b, true);
+    ok('…a second creature: {R}', offered(inf, '{R}'), labels(inf));
+    start(); give(inf, 0); x = give(shock, 1); b = give(shock, 1);
+    srcDamagePlayer(1, 0, 2, x, false); srcDamagePlayer(1, 0, 2, b, false);
+    ok('…two spells are not creatures', !offered(inf), labels(inf));
+    // Needlebite Trap, Archive Trap, Runeflare Trap, Ravenous Trap
+    start(); give(needle, 0); gainedLife(0, 3);
+    ok('Needlebite Trap: your own life gain does not count', !offered(needle), labels(needle));
+    gainedLife(1, 3);
+    ok('…the opponent gained life: {B}', offered(needle, '{B}'), labels(needle));
+    start(); give(arch, 0); watchSearch(0);
+    ok('Archive Trap: your own search does not count', !offered(arch), labels(arch));
+    watchSearch(1);
+    ok('…the opponent searched their library: {0}', offered(arch, '{0}'), labels(arch));
+    start(); lib(1, 10); give(rune, 0); draw(1, 2);
+    ok('Runeflare Trap: two cards drawn are not three', !offered(rune), labels(rune));
+    draw(1, 1);
+    ok('…three: {R}', offered(rune, '{R}'), labels(rune));
+    start(); give(raven, 0); for (let i = 0; i < 2; i++) moveInst(give(bear, 1).uid, 1, 'graveyard');
+    ok('Ravenous Trap: two cards into the graveyard', !offered(raven), labels(raven));
+    moveInst(give(bear, 1).uid, 1, 'graveyard');
+    ok('…three: {0}', offered(raven, '{0}'), labels(raven));
+    start(); give(raven, 0); for (let i = 0; i < 3; i++) moveInst(give(bear, 0).uid, 0, 'graveyard');
+    ok('…three into your own graveyard do not count', !offered(raven), labels(raven));
+    // Summoning Trap: a creature spell of yours countered by an opponent
+    start(); give(summ, 0); y = give(bear, 0); moveInst(y.uid, 0, 'stack');
+    ok('Summoning Trap: nothing has been countered', !offered(summ), labels(summ));
+    want = [{ uid: y.uid }]; await cast(counter, 1, 'UU');
+    ok('…the creature spell is countered by an opponent: {0}', where(y) === 'graveyard' && offered(summ, '{0}'), `${where(y)} ${labels(summ)}`);
+    start(); give(summ, 0); y = give(bear, 0); moveInst(y.uid, 0, 'stack');
+    want = [{ uid: y.uid }]; await cast(counter, 0, 'UU');
+    ok('…countering it yourself is not the same', where(y) === 'graveyard' && !offered(summ), `${where(y)} ${labels(summ)}`);
+    // Cobra Trap: a noncreature permanent of yours destroyed by an opponent
+    start(); give(cobra, 0); y = put(relic, 0); want = [{ uid: y.uid }]; await cast(smash, 0, 'RR');
+    ok('Cobra Trap: destroying your own artifact yourself does not count', where(y) === 'graveyard' && !offered(cobra), `${where(y)} ${labels(cobra)}`);
+    start(); give(cobra, 0); y = put(relic, 0); want = [{ uid: y.uid }]; await cast(smash, 1, 'RR');
+    ok('…an opponent destroys it: {G}', where(y) === 'graveyard' && offered(cobra, '{G}'), `${where(y)} ${labels(cobra)}`);
+
+    // ---------- casting them: the game will not let it be done for the other cost unless the "if" is true ----------
+    start(); x = give(needle, 0); want = [{ p: 1 }]; optPick = 1; asked.length = 0;
+    await play(x, '');
+    ok('Needlebite Trap with no mana and no gain: it is not cast (still in hand)', where(x) === 'hand', where(x));
+    ok('…and nobody was offered another cost', !asked.some(q => /cast it for which cost/.test(q)), asked.join(' / '));
+    gainedLife(1, 2); want = [{ p: 1 }]; asked.length = 0;
+    await play(x, 'B');
+    ok('…after the opponent gained life it is cast for {B}', where(x) !== 'hand' && left(0) === 0, `${where(x)} ${left(0)}`);
+    ok('…the question offered the other cost', asked.some(q => /cast it for which cost/.test(q) && /instead/.test(q)), asked.join(' / '));
+    optPick = 0;
+
+    // ---------- Land Grant: reveal your hand ----------
+    start(); x = give(grant, 0);
+    ok('Land Grant: with no land in hand, revealing the hand is offered', altCosts(grant, 0, 'hand').some(a => a.kind === 'alt' && /reveal your hand/i.test(a.words)), labels(grant));
+    give(land, 0);
+    ok('…with a land card in hand it is not', !altCosts(grant, 0, 'hand').some(a => /reveal your hand/i.test(a.words || '')), labels(grant));
+    start(); x = give(grant, 0); optPick = 1; await play(x, '');
+    ok('…cast that way it costs no mana and leaves the hand', where(x) !== 'hand', where(x));
+    optPick = 0;
+
+    // ---------- "Cast this spell only if …" ----------
+    start(); give(odds, 0); put(bear, 0);
+    ok('Even the Odds: one creature against none cannot be cast', /only if you control fewer creatures/.test(castLock(0, odds, 'hand')), castLock(0, odds, 'hand'));
+    put(bear, 1); put(beast, 1);
+    ok('…one against two can', castLock(0, odds, 'hand') === '', castLock(0, odds, 'hand'));
+    start(3); give(odds, 0); put(bear, 0); put(bear, 1); put(beast, 1);
+    ok('…against each of two opponents: one has none, so it cannot', /fewer creatures/.test(castLock(0, odds, 'hand')), castLock(0, odds, 'hand'));
+    start(); give(tidal, 0);
+    ok('Tidal Influence: can be cast with none in play', castLock(0, tidal, 'hand') === '', castLock(0, tidal, 'hand'));
+    put(tidal, 1);
+    ok('…not while one is on the battlefield (anybody\'s)', /only if no permanents named/.test(castLock(0, tidal, 'hand')), castLock(0, tidal, 'hand'));
+    start(); give(lure, 0);
+    ok('Lure of Prey: nobody cast a creature spell', /creature spell this turn/.test(castLock(0, lure, 'hand')), castLock(0, lure, 'hand'));
+    casts(1, 'Instant|G');
+    ok('…an instant is not a creature spell', /creature spell this turn/.test(castLock(0, lure, 'hand')), castLock(0, lure, 'hand'));
+    casts(1, 'Creature — Elf|G');
+    ok('…the opponent cast a creature spell: allowed', castLock(0, lure, 'hand') === '', castLock(0, lure, 'hand'));
+    start(); give(talara, 0); casts(0, 'Creature — Knight|W');
+    ok("Talara's Battalion: a white spell is not another green spell", /green spell/.test(castLock(0, talara, 'hand')), castLock(0, talara, 'hand'));
+    casts(0, 'Creature — Knight|W', 'Creature — Elf|G');
+    ok('…after a green one it can be cast', castLock(0, talara, 'hand') === '', castLock(0, talara, 'hand'));
+    start(); give(suff, 0); y = put(bear, 1); srcDamagePlayer(1, 0, 2, y, true);
+    ok('Suffocation: combat damage from a creature is not a red spell', /red instant or sorcery/.test(castLock(0, suff, 'hand')), castLock(0, suff, 'hand'));
+    x = give(shock, 1); srcDamagePlayer(1, 0, 2, x, false);
+    ok('…damage from Test Shock (a red instant) allows it', castLock(0, suff, 'hand') === '', castLock(0, suff, 'hand'));
+    start(); give(scorn, 0);
+    ok("Patrician's Scorn: no white spell cast yet, so it is not free", !altCosts(scorn, 0, 'hand').some(a => a.kind === 'free'), labels(scorn));
+    casts(0, 'Instant|W');
+    ok('…after another white spell it may be cast without paying', altCosts(scorn, 0, 'hand').some(a => a.kind === 'free'), labels(scorn));
+
+    // ---------- Prowl and Freerunning ----------
+    start(); give(prowl, 0); y = put(bear, 0);
+    ok('Prowl: before any damage, no prowl cost', !altCosts(prowl, 0, 'hand').some(a => a.kind === 'prowl'), labels(prowl));
+    srcDamagePlayer(0, 1, 2, y, true);
+    ok('…a Bear dealt combat damage: it is not a Faerie or a Rogue', !altCosts(prowl, 0, 'hand').some(a => a.kind === 'prowl'), labels(prowl));
+    srcDamagePlayer(0, 1, 2, put(rogue, 0), false);
+    ok('…a Rogue dealing noncombat damage is not enough', !altCosts(prowl, 0, 'hand').some(a => a.kind === 'prowl'), labels(prowl));
+    srcDamagePlayer(0, 1, 2, put(rogue, 0), true);
+    ok('…a Rogue dealt combat damage: prowl {1}{B}', altCosts(prowl, 0, 'hand').some(a => a.kind === 'prowl' && a.mana === '{1}{B}'), labels(prowl));
+    start(); give(freer, 0); srcDamagePlayer(0, 1, 2, put(rogue, 0), true);
+    ok('Freerunning: a Rogue is not an Assassin', !altCosts(freer, 0, 'hand').some(a => a.kind === 'freerunning'), labels(freer));
+    srcDamagePlayer(0, 1, 2, put(assn, 0), true);
+    ok('…an Assassin dealt combat damage: freerunning {1}{B}', altCosts(freer, 0, 'hand').some(a => a.kind === 'freerunning' && a.mana === '{1}{B}'), labels(freer));
+    start(); give(freer, 0); srcDamagePlayer(0, 1, 2, put(bear, 0, { cmdr: true }), true);
+    ok('…or a commander', altCosts(freer, 0, 'hand').some(a => a.kind === 'freerunning'), labels(freer));
+    start(); give(freer, 0); srcDamagePlayer(1, 0, 2, put(assn, 1), true);
+    ok('…an opponent\'s Assassin does not count for you', !altCosts(freer, 0, 'hand').some(a => a.kind === 'freerunning'), labels(freer));
+
+    // ---------- "You may cast this card from your graveyard if …" ----------
+    start(); y = give(ebon, 0, 'graveyard');
+    ok('Ebondeath: nothing has died, so it cannot be cast from the graveyard', !/Cast from your graveyard/.test(items(y)), items(y));
+    moveInst(put(ebon, 1).uid, 1, 'graveyard');
+    ok('…a creature of the same name died: still not', !/Cast from your graveyard/.test(items(y)), items(y));
+    moveInst(put(bear, 1).uid, 1, 'graveyard');
+    ok('…another creature died: it can be cast from the graveyard', /Cast from your graveyard/.test(items(y)), items(y));
+    start(); y = give(sprint, 0, 'graveyard'); moveInst(put(sprint, 1).uid, 1, 'graveyard');
+    ok('Undead Sprinter: a Zombie dying is not a non-Zombie dying', !/Cast from your graveyard/.test(items(y)), items(y));
+    moveInst(put(bear, 1).uid, 1, 'graveyard');
+    ok('…a Bear dying is', /Cast from your graveyard/.test(items(y)), items(y));
+    await menu(y, 'x:gyc', 'BR');
+    ok('…cast that way it enters with a +1/+1 counter (a 3/3)', where(y) === 'battlefield' && (findInst(y.uid).x.counters['+1/+1'] === 1) && pt(findInst(y.uid).x, 0)[0] === 3, `${where(y)} ${JSON.stringify(findInst(y.uid).x.counters)}`);
+    start(); y = give(eel, 0, 'graveyard');
+    ok('Eelectrocute: no 6 rolled, so no', !/Cast from your graveyard/.test(items(y)), items(y));
+    noteRoll(0, 4);
+    ok('…a 4 is not a 6', !/Cast from your graveyard/.test(items(y)), items(y));
+    noteRoll(0, 6); want = [{ p: 1 }];
+    ok('…a 6 is', /Cast from your graveyard/.test(items(y)), items(y));
+    await menu(y, 'x:gyc', 'RR');
+    ok('…cast that way it deals 2 damage and is exiled instead of going to the graveyard', P(1).life === 38 && where(y) === 'exile', `${P(1).life} ${where(y)}`);
+
+    // ---------- a few more conditions read directly ----------
+    start(); for (let i = 0; i < 2; i++) give(lesson, 0, 'graveyard');
+    ok('Serpent of the Pass: two Lessons are not three, so no flash', !hasFlash(serp, 0), '');
+    give(lesson, 0, 'graveyard');
+    ok('…three Lesson cards in the graveyard: flash', hasFlash(serp, 0), '');
+    start(); put(bear, 0, { atkP: 1 });
+    ok('"a creature is attacking and a creature is blocking": nothing is blocking', condCheck('a creature is attacking and a creature is blocking', 0, null, null) === false, '');
+    y = put(beast, 1); y.blk = 0;
+    ok('…something is', condCheck('a creature is attacking and a creature is blocking', 0, null, null) === true, '');
+  } catch (e) { out.push('THREW ' + (e && e.stack || e)); }
+  const pre = document.createElement('pre'); pre.id = 'testout';
+  pre.textContent = out.join('\n') + '\n' + (window.__errs || []).map(e => 'ERROR ' + e).join('\n') + '\nEND';
+  document.body.appendChild(pre);
+}, 300));

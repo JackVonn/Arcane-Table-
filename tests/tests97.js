@@ -80,7 +80,7 @@ window.addEventListener('load', () => setTimeout(async () => {
 
     for (const c of [stand, favor, chaotic, warcry, seedtime, feast, rouse, stop, dreams, extract, lapse, mind, probe, duress]) ok(`${c.name}: every sentence is understood`, !man(spellText(c).pre.join('\n')), man(spellText(c).pre.join('\n')));
     ok('the plain Duress wording is still one step', effectProgram(spellText(duress).pre.join('\n')).steps.map(q => q.op).join() === 'duress', effectProgram(spellText(duress).pre.join('\n')).steps.map(q => q.op).join());
-    ok('a condition the game cannot check is still left to the players', /fewer creatures/.test(man('Cast this spell only if you control fewer creatures than each opponent.')), man('Cast this spell only if you control fewer creatures than each opponent.'));
+    ok('a condition the game cannot check is still left to the players', /stars are right/.test(man('Cast this spell only if the stars are right.')), man('Cast this spell only if the stars are right.'));
 
     // ---------- "Cast this spell only during combat." ----------
     start(); a = put(bear, 0); want = [a]; g = await cast(favor, 0, 'W');

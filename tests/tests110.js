@@ -107,14 +107,14 @@ window.addEventListener('load', () => setTimeout(async () => {
     ok('"Show as list" asks the old way', got && got.k === 'player' && got.p === 1, JSON.stringify(got));
     pickOption = po1;
     // ---------- Resolve all
-    start(); tickBusy = true; const zh = give(zap, 0); put(land, 0); const gain = put(bear, 0);
+    start(); tickBusy = gameKey(G); const zh = give(zap, 0); put(land, 0); const gain = put(bear, 0);
     pushAbility(gain, 0, 'You gain 1 life.', { kind: 'trig', ctx: {} }); pushAbility(gain, 0, 'You gain 1 life.', { kind: 'trig', ctx: {} }); G.passed = []; render(); await wait(100);
     ok('with things on the stack and priority, the Resolve all button shows', $('#resAllBtn').style.display !== 'none' && canRespond(0), `${$('#resAllBtn').style.display} ${canRespond(0)}`);
     tickBusy = false; await doAct2('resall');
     for (let k = 0; k < 40 && stackItems().length; k++) await wait(150);
     await wait(700);
     ok('…pressing it resolves the whole stack, though there was an instant to respond with', !stackItems().length && P(0).life === 42 && RESALL === null, `${stackItems().length} ${P(0).life} ${JSON.stringify(RESALL)}`);
-    start(); tickBusy = true; give(zap, 0); put(land, 0); const g2 = put(bear, 0), o2 = put(beast, 1);
+    start(); tickBusy = gameKey(G); give(zap, 0); put(land, 0); const g2 = put(bear, 0), o2 = put(beast, 1);
     pushAbility(g2, 0, 'You gain 1 life.', { kind: 'trig', ctx: {} }); G.passed = []; render();
     const ra = await doAct2('resall'); pushAbility(o2, 1, 'You gain 1 life.', { kind: 'trig', ctx: {} });
     ok('…another player adding something stops it', ra && resAllFor(0) === false && RESALL === null && /Resolve all stopped/.test(toasts[toasts.length - 1] || ''), `${ra} prio ${prioSeat()} ${toasts.slice(-1)}`);

@@ -151,6 +151,13 @@ BUILDING A DECK: QUICK ADD
   there. "＋ Category" makes your own (Ramp, Removal, …). The ✕ beside a
   category name removes it; its cards stay in the deck. Dropping a card on
   Commander makes it a commander. Categories are only for sorting the list.
+- Art and version: left-click a card's name in the deck list. A window
+  shows every printing of that card, newest first, with its set, number
+  and year (promo, borderless and similar versions say so). Click one and
+  the deck uses that picture, in the deck list, the hover view and in a
+  game, also for friends in your room. The box at the top filters by set,
+  year or number. Custom cards have only the one picture. The version
+  list comes from Scryfall, so it needs the internet.
 - In a Commander deck a card outside the commander's colours is refused,
   with the reason. Shift+Enter (or Shift+click) adds it anyway.
 
@@ -521,7 +528,8 @@ SPELLS, TARGETS AND THE STACK (plays like Arena)
   for Flashback. Kicker and convoke are asked about when you cast.
 - "Choose one" spells ask which mode you want.
 - Turns now have Upkeep and Draw steps. The game walks through them by
-  itself; tick "Stop at upkeep + draw" if you want to act there.
+  itself, even when you hold an instant; it stops only if something triggers
+  from drawing a card. Tick "Stop at upkeep + draw" if you want to act there anyway.
 - You can't move to the next step while something is on the stack.
 - Attack button: planeswalkers can be attacked. An attacker with two or more
   blockers asks how to split its damage.

@@ -110,6 +110,31 @@ same number of actions.
 `nextPhase` refuses to leave the block step with a single blocker on a menace creature, with a
 toast naming it. Arena simply will not let you assign the block. Same outcome.
 
+### 3.4 Blocking and damage, checked against Arena (December 2026) — **Fine now**
+
+Found and fixed: a blocker now deals its damage back to the creature it blocked; dragging a blocker
+no longer moves it to the opponent's side; clicking after "Done blocking" no longer takes a block
+away; menace is checked again when damage is dealt; an attacker whose blockers left the battlefield
+stays blocked (no damage goes through unless it has trample); "becomes blocked" and "isn't
+blocked" triggers fire on the right creatures; whoever is attacked always says when they are done
+blocking and passes before damage; an attacker blocked by several creatures gets a window to divide
+its damage (also when something in the fight has first strike); the online game continues a block
+trigger on the right screen.
+
+### 3.5 What is still different in combat — **Gap, minor**
+
+- An attacker with double strike that faces first strikers gets an automatic damage split in both
+  steps instead of a prompt for each step.
+- A creature that can block two attackers puts all its damage on the first of them.
+- No priority between first-strike and regular damage (see 2.4).
+- "Whenever this becomes blocked / blocks" triggers go on the stack when the attacker presses
+  "Deal combat damage", not at the moment blockers are declared as in Arena.
+- A defender whose only legal blocks are unusable (menace with one blocker) is still asked to say
+  "done" if some other creature could legally block.
+- In an online game, "that player may pay {cost}" questions (Chain Lightning and the other chain
+  spells) are left "by hand" when the other player is a human on another computer: only that
+  player's own screen can answer for them.
+
 ---
 
 ## 4. Cards and abilities
@@ -153,6 +178,70 @@ you cast a spell that targets a creature you control" and "whenever enchanted pl
 
 Note the script downloads ~25 MB of bulk card data from Scryfall the first time, then works
 offline from the cache.
+
+### 4.1a Where the cards stand now (17 December 2026) — **Better, still a gap**
+
+`tests/lib-audit.js` (run with `bash with-cards.sh lib-audit.js 600000 sum` from a copy of the
+tests folder) reads every line of every card the way the game reads it and says what is carried
+out by the game and what is left "by hand". After this round of work:
+
+| | cards | fully read by the game |
+|---|---|---|
+| the whole library | 32,640 | 21,975 (**67.3%**) |
+| the 3,000 most played (2,989 found in the list) | 2,989 | 2,322 (**77.7%**) |
+| the five built-in decks | 401 | 400 (**99.8%**) |
+| the 404 cards in the saved rooms | 404 | all but 7, and those 7 are read by special code the audit cannot see |
+
+What changed in this round: a card should never say "do this part by hand". Every ability that
+asked the players to apply something themselves in the saved rooms and the built-in decks is now
+carried out by the game — both Jace planeswalkers (Telepath Unbound and the Perfected Mind), the
+Backgrounds (the commander's "Choose a Background" partner granting a trigger to a group), Crosis,
+Taigam, Jeska, Cait Sith, Intet, Territorial Hellkite, Kid Loki, the Circles of Protection and the
+"next time a source of your choice would deal damage" shields, Feather, Paladin Class, Boneyard
+Scourge (its own death trigger from the graveyard), Mirror of the Forebears and Scion of the
+Ur-Dragon (a permanent that is a copy of another until end of turn), Sunforger (Unattach as a cost,
+then cast a card from the library for free) and Fortunate Few.
+
+The rest of the library has a long tail: 14,862 ability lines in 10,665 cards (667 of them among
+the 2,989 most played) have a sentence that is not understood. The game then does not guess:
+it logs `<card>: do this part by hand: <the sentence>` and shows the card's note, and the table
+applies that one sentence. The most common leftovers are "look at the top N cards … you may cast
+a spell from among them" variants, "copy that spell" on a trigger, "put it into your hand" after
+a "reveal until" with a condition, cast-from-exile permission wordings, and keywords nobody
+plays (mutate, banding, haunt, splice, champion).
+
+A choice that belongs to another human player on another computer (the second player of a
+two-computer game being asked to choose a permanent, to pay a "may pay {cost}" cost, to
+search their library) cannot be asked from the host's screen. For most effects the game says
+whose choice it was and the player applies it by hand; for Fortunate Few, where waiting is not
+possible because everything else is destroyed at once, the game picks that player's most valuable
+permanent for them and says so.
+
+### 4.1b Conditions on free and alternative casts — **Fine now**
+
+A Trap is cast for {0} or a lower cost only when its "if" is true: "If an opponent searched their
+library this turn", "If a creature dealt damage to you this turn", "If you've been dealt damage by
+two or more creatures this turn", "If an opponent had two or more cards in a graveyard this turn"
+and the rest of the 20 Trap cards in the library. The same goes for every other alternative cost with a condition
+(Prowl, Freerunning, "if an opponent controls a …" costs, "cast this spell only if …", flash only
+under a condition). The game keeps what happened this turn for this (spells cast, damage dealt,
+creatures that died, libraries searched, cards drawn, life gained, who attacked whom last turn).
+Casting for the alternative cost when the condition is false is refused with the reason in a toast.
+The right-click menu still has "Cast for a different cost…" as a manual override.
+
+### 4.1c Smaller card gaps found in this round — **Gap, minor**
+
+- Abilities that let you cast a card from a graveyard this turn (Jace, Telepath Unbound's −3,
+  Emry and the like) pick the card when the ability resolves, not as a target when it is put on the
+  stack. Arena asks at the same moment, so the result is the same unless the card is gone in between.
+- Flash that depends on what the spell targets ("you may cast this as though it had flash if it
+  targets a commander you control") is not read yet.
+- About a dozen alternative costs that are not mana (exile a card from your hand, return a land and
+  so on) are not read; "Cast for a different cost…" in the right-click menu covers them by hand.
+- "The next time a source of your choice would deal damage to you this turn, prevent it" covers
+  damage to you only, not "to you or a permanent you control".
+- Eight of the Backgrounds grant an ability that is itself not understood, so the grant works and
+  the granted ability is then left by hand.
 
 ### 4.2 Keyword coverage
 
