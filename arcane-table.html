@@ -1043,6 +1043,8 @@ function deckAdd(d, card, n = 1, cmdr = false) {
 
 /* ---------- Art and version: every printing of a card, chosen by clicking its name in the deck list ---------- */
 const PRINTS = new Map();                                    // a card's name → all its printings, newest first (kept while the page is open)
+// Only a real Scryfall page may be a link: a card from another player's browser could carry "javascript:" as its address
+const scryUri = c => /^https:\/\/scryfall\.com\//i.test(String(c && c.uri || '')) ? c.uri : '';
 const frontName = n => String(n || '').split(' // ')[0];
 const artable = c => !!c && !c.custom && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(String(c.id));
 function printOf(j) {                                        // what tells one printing from another
@@ -1149,7 +1151,7 @@ document.addEventListener('contextmenu', e => {
   e.preventDefault();
   const m = $('#ctx');
   m.innerHTML = `<div style="color:var(--gold);cursor:default;font-weight:600">${esc(c.name)}</div><div data-a="art">Change art / version…</div>` +
-    (c.uri ? `<hr><a href="${esc(c.uri)}" target="_blank" rel="noopener">Open on Scryfall ↗</a>` : '');
+    (scryUri(c) ? `<hr><a href="${esc(scryUri(c))}" target="_blank" rel="noopener">Open on Scryfall ↗</a>` : '');
   m.style.display = 'block';
   const r = m.getBoundingClientRect();
   m.style.left = Math.max(0, Math.min(e.clientX, innerWidth - r.width - 6)) + 'px';
@@ -8162,7 +8164,7 @@ async function showRules(c) {
   if (!data) {
     try {
       const j = await sf(`${API}/cards/${c.id}/rulings`);
-      data = { source: 'scryfall', url: c.uri, rulings: j.data.filter(r => r.source === 'wotc').map(r => ({ rulingDate: r.published_at, rulingStatement: r.comment })) };
+      data = { source: 'scryfall', url: scryUri(c), rulings: j.data.filter(r => r.source === 'wotc').map(r => ({ rulingDate: r.published_at, rulingStatement: r.comment })) };
     } catch (e) { if (body()) body().innerHTML = `<span class="dim">${esc(e.message)}</span>`; return; }
   }
   if (!body()) return;
@@ -8300,7 +8302,7 @@ document.addEventListener('contextmenu', e => {
   if (strict && !items.some(([t, a]) => a && a.startsWith('x:'))) items.unshift(['Nothing to use here right now', '']);
   m.innerHTML = `<div style="color:var(--gold);cursor:default;font-weight:600">${esc(x.faceDown ? 'Face-down card' : c.name)}</div>${strict ? `<div class="dim" style="cursor:default;font-size:12px;max-width:260px">Only its abilities. Tapping, counters and moving cards by hand are off (side panel: "Allow changes by hand").</div>` : mine ? '' : `<div class="dim" style="cursor:default;font-size:12px">${esc(G.players[p].name)}'s card. Only what your own spell or ability does to it:</div>`}<hr>` +
     items.map(([t, a]) => t === '-' ? '<hr>' : `<div data-a="${a}">${esc(t)}</div>`).join('') +
-    (c.uri ? `<hr><a href="${esc(c.uri)}" target="_blank" rel="noopener">Open on Scryfall ↗</a>` : '');
+    (scryUri(c) ? `<hr><a href="${esc(scryUri(c))}" target="_blank" rel="noopener">Open on Scryfall ↗</a>` : '');
   m.style.display = 'block';
   const r = m.getBoundingClientRect();
   m.style.left = Math.min(e.clientX, innerWidth - r.width - 6) + 'px';

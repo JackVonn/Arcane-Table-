@@ -53,6 +53,15 @@ window.addEventListener('load', () => setTimeout(async () => {
     const ev1 = rclick(lineOf('Sol Ring').querySelector('.mc')); await wait(30);
     ok('…it works anywhere on the line, not only on the name', ev1.defaultPrevented && $('#ctx').style.display === 'block');
     document.body.click(); await wait(30);
+    const solC = Cards.byId.get(entOf('Sol Ring').id), uri0 = solC.uri;
+    solC.uri = 'javascript:alert(1)'; rclick(lineOf('Sol Ring').querySelector('.nm')); await wait(30);
+    ok('a card whose address is not a Scryfall page gets no link in the menu', $('#ctx').style.display === 'block' && !document.querySelector('#ctx a'));
+    document.body.click(); await wait(30);
+    solC.uri = 'https://scryfall.com/card/cmm/410/sol-ring'; rclick(lineOf('Sol Ring').querySelector('.nm')); await wait(30);
+    ok('…a Scryfall address gets one', !!document.querySelector('#ctx a[href^="https://scryfall.com/"]'));
+    document.body.click(); await wait(30); solC.uri = uri0;
+    ok('only an https://scryfall.com/… address passes', scryUri({ uri: 'javascript:alert(1)' }) === '' && scryUri({ uri: 'data:text/html,x' }) === '' && scryUri({ uri: 'http://scryfall.com/card/x' }) === '' && scryUri({ uri: 'https://scryfall.com.evil.test/x' }) === '' && scryUri({ uri: 'https://scryfall.com@evil.test/x' }) === '' && scryUri({}) === '' && scryUri(null) === '' && scryUri({ uri: 'https://scryfall.com/card/x' }) === 'https://scryfall.com/card/x');
+    ok('…and no link anywhere is built from a card address as it is', !/esc\(c\.uri\)/.test([...document.scripts].map(x => x.text).join('')));
     ok('right-clicking something that is not a card is left alone', !rclick(document.querySelector('#deckMain h2, #deckMain input') || document.body).defaultPrevented);
 
     // ---------- right click, Change art / version: every printing, newest first ----------
