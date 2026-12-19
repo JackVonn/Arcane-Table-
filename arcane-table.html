@@ -131,7 +131,7 @@ label{color:var(--dim)}
 .dline{display:flex;align-items:center;gap:6px;padding:2px 4px;border-radius:4px}
 .dline:hover{background:var(--panel2)}
 .dline .n{width:22px;text-align:right;color:var(--gold)}
-.dline .nm{flex:1;cursor:pointer}
+.dline .nm{flex:1}
 #overlay .box:has(.artpick){max-width:96vw}
 .artpick{width:min(1000px,92vw);display:flex;flex-direction:column;gap:8px}
 .artpick .apgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:10px;max-height:min(64vh,660px);overflow:auto;padding:4px;align-content:start}
@@ -1074,24 +1074,25 @@ async function loadPrints(c, onPage, alive) {
   PRINTS.set(key, rec);
   return rec;
 }
+const rememberPrint = p => { Cards.byId.set(p.id, p); DB.putCards([p]).catch(e => console.warn(e)); };
 // The deck line uses this printing from now on: the deck holds the printing's id, so the game, the hover picture and a room all show it
 function deckSetArt(d, ent, p) {
   if (!ent || p.id === ent.id) return;
-  Cards.byId.set(p.id, p); DB.putCards([p]).catch(e => console.warn(e));
+  rememberPrint(p);
   const same = d.cards.find(x => x !== ent && x.id === p.id);          // the deck already has this very printing on another line
   if (same) { same.n += ent.n; if (ent.cmdr) same.cmdr = true; d.cards = d.cards.filter(x => x !== ent); }
   else ent.id = p.id;
   saveDecks(); renderDecks(); renderAddTo();
 }
-async function openArtPicker(d, ent) {
-  const c = Cards.byId.get(ent.id); if (!c) return;
+// The window with every printing of card c; onPick(printing) when one other than the one in use is clicked
+async function pickArt(c, onPick) {
   if (!artable(c)) return toast(c.custom ? `${c.name} is a custom card: it has just the one picture` : `There are no other versions of ${c.name} to choose from`, 2800);
   overlay(`<div class="artpick"><b>Art and version: ${esc(frontName(c.name))}</b>
     <div class="row" style="justify-content:flex-start;align-items:center;gap:10px"><input id="apFilter" placeholder="Filter by set, year or number (for example: commander, 2019, 263, promo)" autocomplete="off" spellcheck="false" style="flex:1"><span id="apInfo" class="dim" style="font-size:12px"></span></div>
     <div class="apgrid" id="apGrid"></div>
     <div class="row"><button id="apClose">Close</button></div></div>`);
   const grid = $('#apGrid'), info = $('#apInfo'), flt = $('#apFilter'), alive = () => grid.isConnected;
-  const oldId = ent.id;
+  const oldId = c.id;
   let rec = { list: [], total: 0 }, loading = true, centred = false;
   const tile = p => {
     const pr = p.pr || {}, cur = p.id === oldId, line = [pr.set && pr.num ? `${pr.set} #${pr.num}` : pr.set, pr.year].filter(Boolean).join(' · ');
@@ -1112,14 +1113,49 @@ async function openArtPicker(d, ent) {
     const b = e.target.closest('[data-pid]'); if (!b) return;
     const p = [c, ...rec.list].find(x => x.id === b.dataset.pid); if (!p) return;
     closeOverlay();
-    if (p.id === oldId) return;
-    const dk = decks.find(x => x.id === d.id) || d, en = dk.cards.find(x => x.id === oldId); if (!en) return;      // the deck as it is now
-    deckSetArt(dk, en, p); toast(`${frontName(c.name)}: now using ${p.pr && p.pr.name ? p.pr.name + (p.pr.num ? ' #' + p.pr.num : '') : 'that version'}`, 2600);
+    if (p.id !== oldId) onPick(p);
   };
   paint(); flt.focus();
   try { await loadPrints(c, r => { if (alive()) { rec = r; paint(); } }, alive); loading = false; if (alive()) { rec = PRINTS.get(frontName(c.name).toLowerCase()) || rec; paint(); } }
   catch (e) { loading = false; if (alive()) info.textContent = e.message; }
 }
+const printName = p => p.pr && p.pr.name ? p.pr.name + (p.pr.num ? ' #' + p.pr.num : '') : 'that version';
+// Deck list: the printing picked is used by that line of the deck
+async function openArtPicker(d, ent) {
+  const c = Cards.byId.get(ent.id); if (!c) return;
+  const oldId = ent.id;
+  return pickArt(c, p => {
+    const dk = decks.find(x => x.id === d.id) || d, en = dk.cards.find(x => x.id === oldId); if (!en) return;      // the deck as it is now
+    deckSetArt(dk, en, p); toast(`${frontName(c.name)}: now using ${printName(p)}`, 2600);
+  });
+}
+// Cards tab: the printing picked takes the place of that card in the list, so adding the card adds that version
+function browseSetArt(c) {
+  return pickArt(c, p => {
+    const k = browseResults.indexOf(c); if (k < 0) return;
+    rememberPrint(p); browseResults[k] = p; renderBrowse();
+    toast(`${frontName(c.name)}: ${printName(p)}. Click it to add that version to the deck.`, 3200);
+  });
+}
+// Right-click on a card in the deck list or in the Cards tab: a small menu to change its art / version
+document.addEventListener('contextmenu', e => {
+  const row = e.target.closest && e.target.closest('#deckMain .dline[data-id], #grid .tile[data-i]'); if (!row) return;
+  let c, run;
+  if (row.matches('.dline')) {
+    const d = (curDeck && decks.find(x => x.id === curDeck.id)) || curDeck, ent = d && d.cards.find(x => x.id === row.dataset.id);
+    c = ent && Cards.byId.get(ent.id); run = () => openArtPicker(d, ent);
+  } else { c = browseResults[+row.dataset.i]; run = () => browseSetArt(c); }
+  if (!c) return;
+  e.preventDefault();
+  const m = $('#ctx');
+  m.innerHTML = `<div style="color:var(--gold);cursor:default;font-weight:600">${esc(c.name)}</div><div data-a="art">Change art / version…</div>` +
+    (c.uri ? `<hr><a href="${esc(c.uri)}" target="_blank" rel="noopener">Open on Scryfall ↗</a>` : '');
+  m.style.display = 'block';
+  const r = m.getBoundingClientRect();
+  m.style.left = Math.max(0, Math.min(e.clientX, innerWidth - r.width - 6)) + 'px';
+  m.style.top = Math.max(0, Math.min(e.clientY, innerHeight - r.height - 6)) + 'px';
+  m.onclick = ev => { if (ev.target.dataset.a !== 'art') return; hideCtx(); run(); };
+});
 
 /* ---------- Commander deck rules (rule 903) ----------
    A card's colour identity is every colour of mana symbol in its cost and in its rules text (reminder
@@ -1303,7 +1339,7 @@ function renderDecks() {
     const xs = (groups[g] || []).sort((a, b) => a.c.cmc - b.c.cmc || a.c.name.localeCompare(b.c.name));
     return `<div class="group" data-cat="${esc(g)}"><h4><span>${esc(g)} (${xs.reduce((a, x) => a + x.e.n, 0)})</span>${g === CAT_CMD || g === CAT_NONE ? '' : `<button class="catx" data-catx title="Remove the category &quot;${esc(g)}&quot;">✕</button>`}</h4>` + (xs.length ? '' : '<div class="catempty">Drag cards here</div>') + xs.map(({ e, c }) =>
       `<div class="dline" draggable="true" title="Drag onto another category to move it there" data-id="${c.id}"><span class="n">${e.n}</span><button data-d="-1">−</button><button data-d="1">+</button>` +
-      `<span class="nm" data-prev="${c.id}" ${offIds.has(c.id) ? 'style="color:var(--red)" title="Outside your commander\'s colours. Click for other art and versions"' : dupIds.has(c.id) ? 'style="color:var(--gold)" title="More than one copy. Click for other art and versions"' : 'title="Click to choose a different art or version"'}>${offIds.has(c.id) ? '✖ ' : ''}${esc(c.name)}${c.custom ? ' <span class="dim">(custom)</span>' : ''}${flipBtn(c, 'flipn')}</span><span class="mc">${esc(c.mana)}</span>` +
+      `<span class="nm" data-prev="${c.id}" ${offIds.has(c.id) ? 'style="color:var(--red)" title="Outside your commander\'s colours. Right-click for other art and versions"' : dupIds.has(c.id) ? 'style="color:var(--gold)" title="More than one copy. Right-click for other art and versions"' : 'title="Right-click for other art and versions"'}>${offIds.has(c.id) ? '✖ ' : ''}${esc(c.name)}${c.custom ? ' <span class="dim">(custom)</span>' : ''}${flipBtn(c, 'flipn')}</span><span class="mc">${esc(c.mana)}</span>` +
       `<button class="crown ${e.cmdr ? 'on' : ''}" data-cm title="Commander / companion (starts in the command zone)">♛</button></div>`).join('') + `</div>`;
   }).join('');
   m.innerHTML = `
@@ -1970,7 +2006,6 @@ $('#deckMain').addEventListener('click', async e => {
   const ent = d.cards.find(x => x.id === line.dataset.id); if (!ent) return;
   if (t.dataset.d) { ent.n += +t.dataset.d; if (ent.n <= 0) d.cards = d.cards.filter(x => x !== ent); }
   else if ('cm' in t.dataset) ent.cmdr = !ent.cmdr;
-  else if (t.closest('.nm') && !t.closest('button')) return openArtPicker(d, ent);      // left click on the name: choose the art / version
   else return;
   saveDecks(); renderDecks(); renderAddTo();
 });

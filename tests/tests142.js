@@ -1,5 +1,5 @@
 // @memory-storage
-// Art and version: left-clicking a card's name in the deck list lists every printing of it (Scryfall, newest first) and the one you click is the one the deck uses.
+// Art and version: right-clicking a card (deck list, Cards tab) offers "Change art / version", which lists every printing of it (Scryfall, newest first) and the one you click is the one the deck uses.
 //   bash run.sh tests142.js
 window.addEventListener('load', () => setTimeout(async () => {
   const out = [];
@@ -37,16 +37,27 @@ window.addEventListener('load', () => setTimeout(async () => {
     const entOf = name => D().cards.find(e => Cards.byId.get(e.id).name.includes(name));
     const open = () => $('#overlay').style.display === 'flex' && !!$('#overlay .artpick');
     const tiles = () => [...document.querySelectorAll('#apGrid .apt')];
+    const rclick = el => { const ev = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 200, clientY: 150 }); el.dispatchEvent(ev); return ev; };
+    const openArt = async el => { rclick(el); await wait(30); const it = document.querySelector('#ctx [data-a="art"]'); if (it) it.click(); await wait(100); };
     const toasts = []; const toast0 = toast; toast = (m, t) => { toasts.push(String(m)); return toast0(m, t); };
 
     // ---------- the name says it can be clicked ----------
     const nm = lineOf('Sol Ring').querySelector('.nm');
-    ok('a card name in the deck list says a click chooses another art or version', /different art or version/.test(nm.title), nm.title);
-    ok('…and looks clickable', getComputedStyle(nm).cursor === 'pointer');
-
-    // ---------- left click: every printing, newest first ----------
+    ok('a card name in the deck list says a right-click offers other art and versions', /Right-click for other art and versions/.test(nm.title), nm.title);
     nm.click(); await wait(100);
-    ok('left-clicking the name opens the art and version window', open());
+    ok('…a left click on the name does nothing', !open() && $('#ctx').style.display !== 'block' && asked.length === 0);
+    const ev0 = rclick(nm); await wait(30);
+    ok('right-clicking the card line shows a menu with the card name and Change art / version…', ev0.defaultPrevented && $('#ctx').style.display === 'block' && /Sol Ring/.test($('#ctx').textContent) && /Change art \/ version…/.test($('#ctx').textContent), $('#ctx').textContent);
+    document.body.click(); await wait(30);
+    ok('…a click anywhere else closes the menu', $('#ctx').style.display === 'none');
+    const ev1 = rclick(lineOf('Sol Ring').querySelector('.mc')); await wait(30);
+    ok('…it works anywhere on the line, not only on the name', ev1.defaultPrevented && $('#ctx').style.display === 'block');
+    document.body.click(); await wait(30);
+    ok('right-clicking something that is not a card is left alone', !rclick(document.querySelector('#deckMain h2, #deckMain input') || document.body).defaultPrevented);
+
+    // ---------- right click, Change art / version: every printing, newest first ----------
+    await openArt(nm);
+    ok('Change art / version… opens the art and version window', open());
     ok('…it asks Scryfall for every printing of that exact card, newest first', asked.some(q => /unique=prints/.test(q) && /order=released/.test(q) && /dir=desc/.test(q) && /!"Sol Ring"/.test(q)), asked.join(' | ').slice(0, 300));
     ok('…and goes on to the next page of printings', await until(() => asked.some(q => /page=2/.test(q))), asked.length + ' requests');
     ok('…every printing with a picture is listed (4 of 5: one has no picture)', await until(() => tiles().length === 4), tiles().length + ' | ' + $('#apInfo').textContent + ' | ' + asked.map(q => q.slice(-40)).join(' ; '));
@@ -77,19 +88,19 @@ window.addEventListener('load', () => setTimeout(async () => {
     ok('…the hover picture is that version\'s', PV.c && PV.c.id === U(3) && /front\/3\.jpg/.test(PV.c.img), PV.c && PV.c.img);
     ok('…a game gets that version\'s picture', deckEntries(D()).find(x => x.card.name === 'Sol Ring').card.img.endsWith('front/3.jpg'));
     ok('…it is kept in the card store for next time', (await DB.allCards()).some(c => c.id === U(3)));
-    lineOf('Sol Ring').querySelector('.nm').click(); await wait(100);
+    await openArt(lineOf('Sol Ring').querySelector('.nm'));
     ok('opening it again marks the new version, without asking Scryfall again', open() && /Commander Masters/.test(document.querySelector('#apGrid .apt.on').textContent) && prints() === before, prints() + ' vs ' + before);
     ok('…it lists the same versions', await until(() => tiles().length === 4));
     $('#apClose').click(); await wait(50);
     ok('Close closes it, changing nothing', !open() && ent.id === U(3));
-    lineOf('Sol Ring').querySelector('.nm').click(); await wait(100);
+    await openArt(lineOf('Sol Ring').querySelector('.nm'));
     document.querySelector('#apGrid .apt.on').click(); await wait(80);
     ok('clicking the one already in use just closes the window', !open() && ent.id === U(3));
-    lineOf('Sol Ring').querySelector('.nm').click(); await wait(100);
+    await openArt(lineOf('Sol Ring').querySelector('.nm'));
     $('#overlay').dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
     ok('a click on the dark background closes it too', !open());
 
-    // ---------- the other buttons in the row are not a click on the name ----------
+    // ---------- the other buttons in the row are not the menu ----------
     const f = lineOf('Forest'); f.querySelector('[data-d="1"]').click(); await wait(60);
     ok('the + button adds a copy and does not open the window', entOf('Forest').n === 36 && !open());
     f.querySelector('[data-d="-1"]'); lineOf('Forest').querySelector('[data-d="-1"]').click(); await wait(60);
@@ -100,7 +111,7 @@ window.addEventListener('load', () => setTimeout(async () => {
     ok('…and the Flip button beside a two-sided card\'s name', !open());
 
     // ---------- a two-sided card ----------
-    lineOf('Delver').querySelector('.nm').click(); await wait(100);
+    await openArt(lineOf('Delver').querySelector('.nm'));
     ok('a two-sided card is asked for by its front name', open() && asked.some(q => /!"Delver of Secrets"/.test(q)));
     ok('…both printings are listed', await until(() => tiles().length === 2));
     const e2 = entOf('Delver');
@@ -122,12 +133,28 @@ window.addEventListener('load', () => setTimeout(async () => {
 
     // ---------- a custom card, and no internet ----------
     const nAsk = prints();
-    lineOf('Test Hero').querySelector('.nm').click(); await wait(100);
+    await openArt(lineOf('Test Hero').querySelector('.nm'));
     ok('a custom card has one picture: a message, no window, no request', !open() && toasts.some(t => /Test Hero is a custom card/.test(t)) && prints() === nAsk);
-    lineOf('Forest').querySelector('.nm').click(); await wait(150);
+    await openArt(lineOf('Forest').querySelector('.nm')); await wait(60);
     ok('with no internet the window says so and still shows the one in use', open() && /Could not reach Scryfall/.test($('#apInfo').textContent) && tiles().length === 1 && tiles()[0].classList.contains('on'), $('#apInfo').textContent);
     $('#apClose').click(); await wait(50);
     ok('…and closes', !open());
+
+    // ---------- the Cards tab ----------
+    D().cards = D().cards.filter(e => Cards.byId.get(e.id).name !== 'Sol Ring'); renderDecks();
+    showTab('cards'); renderAddTo(); $('#addTo').value = D().id; browseResults = [solCard]; browseTotal = 1; browsePage = 0; renderBrowse(); await wait(60);
+    const tile0 = () => document.querySelector('#grid .tile[data-i="0"]');
+    const n0 = prints();
+    const ev2 = rclick(tile0()); await wait(30);
+    ok('right-clicking a card in the Cards tab shows the same menu', ev2.defaultPrevented && $('#ctx').style.display === 'block' && /Sol Ring/.test($('#ctx').textContent) && !!document.querySelector('#ctx [data-a="art"]'));
+    document.querySelector('#ctx [data-a="art"]').click(); await wait(100);
+    ok('…Change art / version… lists the versions (already known: no new request)', open() && await until(() => tiles().length === 4) && prints() === n0, prints() + ' vs ' + n0);
+    $('#apFilter').value = 'commander master'; $('#apFilter').dispatchEvent(new Event('input'));
+    tiles()[0].click(); await wait(100);
+    ok('choosing one puts that version in the list in place of the card', !open() && browseResults[0].id === U(3) && /front\/3\.jpg/.test(browseResults[0].img) && tile0().dataset.prev === U(3), browseResults[0].id);
+    ok('…and a toast says which', toasts.some(t => /Sol Ring: Commander Masters #410/.test(t)), toasts.slice(-2).join(' | '));
+    tile0().click(); await wait(60);
+    ok('adding the card now adds that version to the deck', D().cards.filter(e => Cards.byId.get(e.id).name === 'Sol Ring').length === 1 && entOf('Sol Ring').id === U(3), JSON.stringify(D().cards.map(e => e.id.slice(-2))));
     sf = realSf; toast = toast0;
   } catch (e) { out.push('THREW ' + (e && e.stack || e)); }
   const pre = document.createElement('pre'); pre.id = 'testout';

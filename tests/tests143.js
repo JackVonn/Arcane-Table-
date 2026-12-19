@@ -1,9 +1,10 @@
-// Art and version against the real Scryfall, through the server: Sol Ring has dozens of printings, a basic land hundreds over several pages.
+// Art and version (right-click, Change art / version…) against the real Scryfall, through the server: Sol Ring has dozens of printings, a basic land hundreds over several pages.
 //   bash run-server.sh tests143.js   (needs Scryfall)
 window.addEventListener('load', () => setTimeout(async () => {
   const out = [];
   const ok = (name, cond, extra = '') => out.push((cond ? 'PASS ' : 'FAIL ') + name + (extra !== '' ? ' :: ' + extra : ''));
   const wait = ms => new Promise(r => setTimeout(r, ms));
+  const openArt = async el => { el.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 200, clientY: 150 })); await wait(30); const it = document.querySelector('#ctx [data-a="art"]'); if (it) it.click(); };
   const until = async (fn, ms = 60000) => { for (let t = 0; t < ms; t += 100) { try { if (fn()) return true; } catch { } await wait(100); } return false; };
   try {
     if (!LOCAL) { ok('this suite needs the server: bash run-server.sh tests143.js', true); throw 0; }
@@ -22,7 +23,7 @@ window.addEventListener('load', () => setTimeout(async () => {
         let chosen = null; const realSet = deckSetArt;      // what the page did the moment a version was chosen (a late start-up read of the saved decks could replace the deck afterwards)
     deckSetArt = (dk, en, p) => { const before = en.id, r = realSet(dk, en, p); chosen = { before, id: en.id, card: Cards.byId.get(en.id), line: dk.cards.filter(e => e === en).length }; return r; };
     const was = Cards.byId.get(D().cards.find(e => /Sol Ring/.test(Cards.byId.get(e.id).name)).id);
-    lineOf('Sol Ring').querySelector('.nm').click();
+    await openArt(lineOf('Sol Ring').querySelector('.nm'));
     ok('the window lists every printing of Sol Ring', await until(done) && tiles().length >= 40, tiles().length + ' / ' + $('#apInfo').textContent);
     ok('…each with a picture that comes through the server', tiles().every(t => /^\/img\?u=/.test(t.querySelector('img').getAttribute('src'))), (tiles()[0].querySelector('img') || {}).src);
     ok('…the one in use is among them', tiles().filter(t => t.classList.contains('on')).length === 1);
@@ -37,7 +38,7 @@ window.addEventListener('load', () => setTimeout(async () => {
     ok('…and it is saved with the deck', (await DB.allCards()).some(c => c.id === pid) && JSON.stringify(await DB.get('decks')).includes(pid));
 
     // a basic land: several pages
-    lineOf('Island').querySelector('.nm').click();
+    await openArt(lineOf('Island').querySelector('.nm'));
     ok('a basic land has hundreds of printings, loaded page by page', await until(done, 90000) && tiles().length >= 300, tiles().length + ' / ' + $('#apInfo').textContent);
     $('#apFilter').value = 'unstable'; $('#apFilter').dispatchEvent(new Event('input'));
     ok('…and the filter finds a set among them', tiles().length >= 1 && tiles().every(t => /unstable/i.test(t.textContent)), String(tiles().length));

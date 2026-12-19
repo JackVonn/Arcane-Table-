@@ -151,12 +151,14 @@ BUILDING A DECK: QUICK ADD
   there. "＋ Category" makes your own (Ramp, Removal, …). The ✕ beside a
   category name removes it; its cards stay in the deck. Dropping a card on
   Commander makes it a commander. Categories are only for sorting the list.
-- Art and version: left-click a card's name in the deck list. A window
-  shows every printing of that card, newest first, with its set, number
-  and year (promo, borderless and similar versions say so). Click one and
-  the deck uses that picture, in the deck list, the hover view and in a
-  game, also for friends in your room. The box at the top filters by set,
-  year or number. Custom cards have only the one picture. The version
+- Art and version: right-click a card in the deck list (or in the Cards tab)
+  and choose "Change art / version…". A window shows every printing of
+  that card, newest first, with its set, number and year (promo, borderless
+  and similar versions say so). Click one and the deck line uses that
+  picture: in the deck list, the hover view and in a game, also for friends
+  in your room. In the Cards tab the version you pick replaces that card in
+  the list, so clicking it adds that version. The box at the top filters by
+  set, year or number. Custom cards have only the one picture. The version
   list comes from Scryfall, so it needs the internet.
 - In a Commander deck a card outside the commander's colours is refused,
   with the reason. Shift+Enter (or Shift+click) adds it anyway.
