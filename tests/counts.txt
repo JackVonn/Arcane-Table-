@@ -138,3 +138,4 @@ tests142.js 53
 tests143.js 1
 tests144.js 67
 tests145.js 1
+tests146.js 26

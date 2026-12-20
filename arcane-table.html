@@ -612,7 +612,7 @@ body.atkpick .opp,body.atkpick .opp .ci{cursor:crosshair}
     <h3>Decks</h3>
     <div id="deckList" style="display:flex;flex-direction:column;gap:5px"></div>
     <button id="newDeck">+ New deck</button>
-    <button id="reStarters" title="The game starts with no decks. This adds five Commander decks, one for each colour, to your list.">＋ Add the built-in decks</button>
+    <button id="reStarters" title="The game starts with no decks. This adds the built-in Commander decks to your list: one for each colour, three in two colours, and Hylda.">＋ Add the built-in decks</button>
   </div>
   <div id="deckMain"></div>
 </section>
@@ -1999,6 +1999,287 @@ Deck
 1 Emeria, the Sky Ruin
 1 Secluded Steppe
 24 Plains` },
+  // The two-colour decks. Each one was built from a list on Archidekt, then every card was played in the game (tests/deck-feather.js,
+  // deck-inniaz.js, deck-morcant.js): a card whose effect the game could not carry out was swapped for one that it can.
+  { key: 'rw-feather', name: "Feather: Back to Hand (red-white spells and Auras)", format: 'commander', cmdrs: ["Feather, the Redeemed"], list: `Commander
+1 Feather, the Redeemed
+
+Deck
+1 Assault Strobe
+1 Honor
+1 Launch the Fleet
+1 Light the Way
+1 Magnetic Theft
+1 Loran's Escape
+1 Monstrous Rage
+1 Mortal's Ardor
+1 Goldspan Dragon
+1 Informed Inkwright
+1 Akroan Crusader
+1 Runaway Steam-Kin
+1 Gods Willing
+1 Stirring Hopesinger
+1 HULK SMASH!
+1 Fell the Mighty
+1 Chandra's Ignition
+1 Reckless Rage
+1 Defiant Strike
+1 Waltz of Rage
+1 Fall of the Hammer
+1 Nibelheim Aflame
+1 Brute Force
+1 Raze the Effigy
+1 Regent's Authority
+1 Restoration Magic
+1 Built to Smash
+1 Righteousness
+1 Crumb and Get It
+1 Dreadmaw's Ire
+1 Dig Site Inventory
+1 Djeru's Resolve
+1 Erode
+1 Fight as One
+1 Stand Firm
+1 Fleeting Flight
+1 Guiding Voice
+1 Stave Off
+1 Titan's Strength
+1 Turn Inside Out
+1 Valor Made Real
+1 Wings of the Cosmos
+1 Temur Battle Rage
+1 Legion Leadership // Legion Stronghold
+1 Psychotic Fury
+1 Rustler Rampage
+1 Bulk Up
+1 Onward // Victory
+1 Kayla's Command
+1 Spectacular Showdown
+1 Unleash Fury
+1 Arcane Signet
+1 Sol Ring
+1 Chrome Mox
+1 Lotus Petal
+1 Brute Strength
+1 Mind Stone
+1 Banefire
+1 Ajani's Presence
+1 Brave the Elements
+1 Mighty Leap
+1 Plateau
+1 Command Tower
+1 Talisman of Conviction
+1 Sunbaked Canyon
+1 Simian Spirit Guide
+1 Boros Signet
+1 Battlefield Forge
+1 Inspiring Vantage
+1 Sacred Foundry
+1 Needleverge Pathway // Pillarverge Pathway
+1 Reliquary Tower
+1 Clifftop Retreat
+1 Rugged Prairie
+1 Shatterskull Smashing // Shatterskull, the Hammer Pass
+1 Sejiri Shelter // Sejiri Glacier
+12 Plains
+6 Mountain
+1 Fellwar Stone
+1 Thought Vessel
+1 Infuriate
+1 Impolite Entrance
+1 Might of the Meek` },
+  { key: 'wu-inniaz', name: "Inniaz: Gale Force (white-blue flyers)", format: 'commander', cmdrs: ["Inniaz, the Gale Force"], list: `Commander
+1 Inniaz, the Gale Force
+
+Deck
+1 Skycat Sovereign
+1 Warden of Evos Isle
+1 Watcher of the Spheres
+1 Sephara, Sky's Blade
+1 Empyrean Eagle
+1 Selfless Spirit
+1 Thunderclap Wyvern
+1 Kangee, Sky Warden
+1 Falcon and Redwing
+1 Mulldrifter
+1 Battle Screech
+1 Rally of Wings
+1 Magus of the Moat
+1 Benevolent Offering
+1 Fractured Identity
+1 Shifting Grift
+1 Forced Fruition
+1 Delusions of Mediocrity
+1 The Lord of the Eagles
+1 Sol Ring
+1 Arcane Signet
+1 Azorius Signet
+1 Mind Stone
+1 Fellwar Stone
+1 Serra Angel
+1 Archangel of Thune
+1 Baneslayer Angel
+1 Restoration Angel
+1 Spectral Sailor
+1 Faerie Mastermind
+1 Pestermite
+1 Windreader Sphinx
+1 Sphinx of Magosi
+1 Wingmate Roc
+1 Cloudgoat Ranger
+1 Stormfront Pegasus
+1 Cloudkin Seer
+1 Aven Fisher
+1 Aerial Responder
+1 Pegasus Courser
+1 Archon of Absolution
+1 Aethersphere Harvester
+1 Flickerwisp
+1 Faerie Vandal
+1 Gryff Vanguard
+1 Swords to Plowshares
+1 Path to Exile
+1 Counterspell
+1 Mana Leak
+1 Negate
+1 Essence Scatter
+1 Cyclonic Rift
+1 Brainstorm
+1 Ponder
+1 Preordain
+1 Fact or Fiction
+1 Rhystic Study
+1 Wrath of God
+1 Supreme Verdict
+1 Swan Song
+1 Dovin's Veto
+1 Mystic Confluence
+1 Sphinx's Revelation
+1 Windfall
+1 Command Tower
+1 Azorius Chancery
+1 Azorius Guildgate
+1 Glacial Fortress
+1 Hallowed Fountain
+1 Port Town
+1 Prairie Stream
+1 Adarkar Wastes
+1 Irrigated Farmland
+1 Seachrome Coast
+1 Tranquil Cove
+1 Skycloud Expanse
+1 Mystic Gate
+1 Celestial Colonnade
+1 Terramorphic Expanse
+1 Evolving Wilds
+1 Meandering River
+1 Flooded Strand
+1 Faerie Conclave
+8 Plains
+8 Island` },
+  { key: 'bg-morcant', name: "Morcant: Elven Blight (black-green Elves)", format: 'commander', cmdrs: ["High Perfect Morcant"], list: `Commander
+1 High Perfect Morcant
+
+Deck
+1 Tyrite Sanctum
+1 Lathril, Blade of the Elves
+1 Abomination of Llanowar
+1 Shaman of the Pack
+1 Poison-Tip Archer
+1 Tyvar, Jubilant Brawler
+1 Tyvar Kell
+1 Trystan's Command
+1 Arbor Elf
+1 Ambush Commander
+1 Elvish Warmaster
+1 Arwen, Weaver of Hope
+1 Birchlore Rangers
+1 Canopy Tactician
+1 Devoted Druid
+1 Dwynen, Gilt-Leaf Daen
+1 Elvish Archdruid
+1 Elvish Harbinger
+1 Elvish Mystic
+1 Elvish Promenade
+1 Fyndhorn Elder
+1 Ezuri, Renegade Leader
+1 Fauna Shaman
+1 Fyndhorn Elves
+1 Haldir, Lórien Lieutenant
+1 Gyre Sage
+1 Immaculate Magistrate
+1 Imperious Perfect
+1 Joraga Treespeaker
+1 Joraga Warcaller
+1 Leaf-Crowned Visionary
+1 Llanowar Elves
+1 Llanowar Mentor
+1 Lys Alana Huntmaster
+1 Nadier, Agent of the Duskenel
+1 Marwyn, the Nurturer
+1 Miara, Thorn of the Glade
+1 Morcant's Loyalist
+1 Priest of Titania
+1 Nadier's Nightblade
+1 Quirion Elves
+1 Nullmage Shepherd
+1 Rishkar, Peema Renegade
+1 Oak Street Innkeeper
+1 Quirion Ranger
+1 Prowess of the Fair
+1 Rhys the Exiled
+1 Rustvine Cultivator
+1 Selfless Safewright
+1 Seeker of Skybreak
+1 Viridian Joiner
+1 Topiary Lecturer
+1 Thornbow Archer
+1 Wirewood Herald
+1 Wellwisher
+1 Wirewood Channeler
+1 Wolverine Riders
+1 Wildborn Preserver
+1 Yeva, Nature's Herald
+1 Elderfang Venom
+1 Wirewood Pride
+1 Pride of the Perfect
+1 Elven Ambush
+1 Flourishing Defenses
+1 Galadhrim Ambush
+1 Return Upon the Tide
+1 Sprouting Renewal
+1 Wirewood Lodge
+1 Wirewood Symbiote
+1 Overgrown Tomb
+1 Twilight Mire
+1 Command Tower
+1 Three Tree City
+1 Llanowar Wastes
+1 Golgari Rot Farm
+1 Evendo, Waking Haven
+1 Woodland Cemetery
+1 Necroblossom Snarl
+1 Deathcap Glade
+1 Terramorphic Expanse
+1 Blooming Marsh
+1 Viridescent Bog
+1 Vernal Fen
+1 Family's Favor
+1 Sylvan Offering
+1 Elvish Visionary
+1 Heritage Druid
+1 Elvish Champion
+1 Sol Ring
+1 Arcane Signet
+1 Assassin's Trophy
+1 Eternal Witness
+1 Skemfar Avenger
+1 Beast Within
+1 Gilt-Leaf Palace
+1 Jungle Hollow
+1 Golgari Guildgate
+1 Swamp
+1 Forest` },
   // Mike's Hylda deck, as he wrote it down. Tapping things is the whole plan: Hylda turns each
   // creature you tap on someone else's turn into a reward, so the deck is full of tappers, freezers
   // and "all your creatures stay tapped" effects. Names put right against Scryfall (Burnished Hart,
@@ -4534,6 +4815,7 @@ function starAmount(raw, p, src, dry) {
   let t = String(raw).trim(), m, add = 0, mul = 1;
   if ((m = t.match(new RegExp(`^${NW} plus (.+)$`, 'i')))) { add = num(m[1]); t = m[2]; }
   if ((m = t.match(/^twice (.+)$/i))) { mul = 2; t = m[1]; }
+  if ((m = t.match(/^(the number of .+?) plus (the number of .+)$/i))) { const a = amountOf(m[1], p, src, null, dry), b = amountOf(m[2], p, src, null, dry); return a == null || b == null ? null : add + mul * (a + b); }      // Abomination of Llanowar
   const v = amountOf(t, p, src, null, dry);
   return v == null ? null : add + mul * v;
 }
@@ -5317,6 +5599,7 @@ function costCut(card, p, tg, quiet, from) {
     else if ((m = s.match(/^(?:this spell|~) costs \{x\} less to cast, where x is (.+)$/i))) {      // Ghalta: the total power of creatures you control
       const w = m[1].toLowerCase(); let k;
       if (/^the total power of creatures you control$/.test(w)) n = pl0.z.battlefield.reduce((a, y) => a + (isCreature(y) ? Math.max(0, pt(y, p)[0]) : 0), 0);
+      else if ((k = w.match(/^the total power of creatures you control with (flying|[a-z]+)$/))) n = pl0.z.battlefield.reduce((a, y) => a + (isCreature(y) && kws(y, p).has(k[1]) ? Math.max(0, pt(y, p)[0]) : 0), 0);      // The Lord of the Eagles
       else if (/^the greatest power among creatures you control$/.test(w)) n = pl0.z.battlefield.reduce((a, y) => Math.max(a, isCreature(y) ? pt(y, p)[0] : 0), 0);
       else if ((k = w.match(/^the number of (.+?) you control$/))) n = countControlled(p, k[1]);
       else if ((k = w.match(/^the number of (.+?) on the battlefield$/))) n = G.players.reduce((a, _, i) => a + countControlled(i, k[1]), 0);
@@ -5377,15 +5660,16 @@ function costCut(card, p, tg, quiet, from) {
             continue;
           }
         }
-        const m = line.match(/^(as long as ~ is in the command zone or on the battlefield, )?(other )?(.*?) ?spells (you cast |your opponents cast |)(during your turn )?cost \{(\d+)\} (less|more) to cast\.?$/i);
+        const m = line.match(/^(as long as ~ is in the command zone or on the battlefield, )?(other )?(.*?) ?spells(?: with ([a-z]+))? (you cast |your opponents cast |)(during your turn )?cost \{(\d+)\} (less|more) to cast\.?$/i);
         if (!m || (zone === 'command' && !m[1])) continue;
-        const who = m[4].toLowerCase();
+        const who = m[5].toLowerCase();
         if (who.startsWith('you cast') ? q !== p : who.startsWith('your opp') ? q === p : false) continue;
-        if (m[5] && G.active !== q) continue;      // "…cast during your turn": the turn of whoever controls this
+        if (m[6] && G.active !== q) continue;      // "…cast during your turn": the turn of whoever controls this
         if (m[2] && y.card.name === card.name) continue;
         if (!fitsKinds(m[3])) continue;
-        if (m[7].toLowerCase() === 'less') { cut += +m[6]; why.push(`${m[6]} (${y.card.name})`); }
-        else { more += +m[6]; whyMore.push(`${m[6]} (${y.card.name})`); }
+        if (m[4] && !printedKeywords(card).has(m[4].toLowerCase())) continue;      // "Creature spells with flying you cast cost {1} less"
+        if (m[8].toLowerCase() === 'less') { cut += +m[7]; why.push(`${m[7]} (${y.card.name})`); }
+        else { more += +m[7]; whyMore.push(`${m[7]} (${y.card.name})`); }
       }
     }
   });
@@ -5527,9 +5811,10 @@ function enterBattlefield(x) {
     delete x.clCtr;
   }
   if (f && G.rules && !x.faceDown) for (const y of G.players[f.p].z.battlefield) for (const t of staticSents(y, f.p)) {      // "Each other creature you control enters with an additional +1/+1 counter on it." (Renata, Metallic Mimic, Bard Class)
-    const m = t.match(/^(.+? you control) enters? with (an|one|two|three|\d+) additional ([a-z0-9+\/-]+) counters? on (?:it|them)$/i); if (!m) continue;
+    const m = t.match(/^(.+? you control) enters? with (an|one|two|three|\d+|a number of) additional ([a-z0-9+\/-]+) counters? on (?:it|them)(?: equal to (.+))?$/i); if (!m) continue;
     const g = groupSpec(m[1]); if (!g || !inGroupX(g, x, f.p, y, f.p, true)) continue;
-    const k = m[3].toLowerCase(), n = /^an$/i.test(m[2]) ? 1 : amt(m[2]);
+    const k = m[3].toLowerCase(), n = m[4] ? Math.max(0, amountOf(m[4], f.p, y, null) || 0) : /^an$/i.test(m[2]) ? 1 : amt(m[2]);      // "…equal to Arwen's toughness"
+    if (!n) continue;
     x.counters[k] = (x.counters[k] || 0) + n; log(`${x.card.name} enters with ${n} more ${k} counter${n === 1 ? '' : 's'} (${y.card.name})`);
   }
   if (f && G.rules && !x.faceDown && isSaga(x.card) && sagaMax(x.card)) {      // rule 714.3a: a lore counter as it enters (read ahead: as many as the chapter chosen)
@@ -5670,7 +5955,7 @@ function watchAttack(x, p) {
 // "Whenever a creature you control dies, …", "Whenever another Cat you control dies, …", "Whenever one or more other Cats you control die, …"
 function watchDies(x, p) {
   for (const d of (G.delayed || [])) {                       // "Whenever a creature dies this turn, …" set up earlier this turn (Massacre Girl)
-    if (d.k !== 'dies' || d.t !== turnKey()) continue;
+    if (d.k !== 'dies' || d.t !== turnKey() || (d.only != null && d.only !== x.uid) || (d.mine && p !== d.p)) continue;
     const sf = findInst(d.src); if (sf) pushAbility(sf.x, d.p, d.text, { ctx: {}, kind: 'trig' });
   }
   const creature = isCreature(x) || /\bCreature\b/.test((x.card.type || '').split(' // ')[0]);
@@ -6056,6 +6341,10 @@ function dealtCombat(x, p, n, to) {
 function ctrPut(x, p, kind, n, by) {
   if (G.rules && kind === '+1/+1' && n > 0) x.ctrPutT = { k: turnKey(), by: by == null ? p : by };      // who put +1/+1 counters on it this turn
   if (G.rules && kind === 'lore' && n > 0) { const now = (x.counters || {}).lore || 0; loreUp(x, p, now - n, now); return; }
+  if (G.rules && kind === '-1/-1' && n > 0) eachLine((y, q, line) => {      // Flourishing Defenses
+    const m = line.match(/^whenever (?:one or more|a) -1\/-1 counters? (?:are|is) put on (an?|another) (.+?), (.+)$/i);
+    if (m && !/^(~|this )/i.test(m[2]) && !(y.uid === x.uid && /^another$/i.test(m[1])) && fitsPhrase(m[1], m[2], x, p, y, q)) trig(y, q, m[3], { ent: x.uid });
+  });
   if (!G.rules || kind !== '+1/+1' || !(n > 0)) return;
   const sub = e => e.replace(/\bthat many\b/gi, String(n));
   for (const line of linesOf(x)) { const m = line.match(TRIG.ctrSelf); if (m) trig(x, p, sub(m[1])); }
@@ -6109,6 +6398,8 @@ function watchAttackDecl(at) {
     }
     const om = line.match(/^whenever an opponent attacks you with (one|two|three|four|five) or more creatures, (.+)$/i);      // Trouble in Pairs
     if (om) { if (ap !== q && at.filter(a => a.x.atkP === q).length >= num(om[1])) trig(y, q, om[2], { hitP: ap }); return; }
+    const gm = line.match(/^whenever (one|two|three|four|five) or more creatures you control( with [a-z ]+?)? attack, (.+)$/i);      // Inniaz, the Gale Force
+    if (gm) { if (ap === q && at.filter(a => a.p === q && fitsPhrase('a', 'creature' + (gm[2] || ''), a.x, a.p, y, q)).length >= num(gm[1])) trig(y, q, gm[3], { hitP: at[0].x.atkP }); return; }
     let m = line.match(/^whenever (you attack|a player attacks|an opponent attacks)(?: with (one|two|three|four|five) or more (.+?)| with creatures| a player)?, (.+)$/i);
     if (m) {
       if (!whoFits(m[1], q, ap)) return;
@@ -9520,6 +9811,11 @@ function condCheck(raw, p, src, last, dry) {
     return Object.values(names).some(n => n >= num(m[1]));
   }
   if ((m = t.match(/^(?:~|this creature)'s power is (\d+) or (greater|less)$/))) { if (dry) return true; const f = src ? findInst(src.uid) : null, v = f && f.zone === 'battlefield' ? pt(f.x, f.p)[0] : src && src.lkPT ? src.lkPT[0] : LK_NOW && LK_NOW.self && LK_NOW.pt ? LK_NOW.pt[0] : null; return v == null ? false : m[2] === 'less' ? v <= +m[1] : v >= +m[1]; }
+  if ((m = t.match(/^(?:it's|it is|that creature is|that permanent is) (?:an? )?((?:[a-z]+ )?(?:creature|artifact|enchantment|land|planeswalker)(?: or (?:an? )?(?:[a-z]+ )?(?:creature|artifact|enchantment|land|planeswalker))*)$/))) {      // Regent's Authority: "If it's an enchantment creature or legendary creature, …"
+    if (dry) return true;
+    const f = last && last.k === 'perm' ? findInst(last.uid) : null;
+    if (f && f.zone === 'battlefield') return m[1].split(/ or (?:an? )?/).some(ph => fitsPhrase('a', ph, f.x, f.p, src || f.x, p));
+  }
   if ((m = t.match(/^that creature has (power|toughness) (\d+) or (greater|less)$/))) { if (dry) return true; const f = last && last.k === 'perm' ? findInst(last.uid) : null, v = f && f.zone === 'battlefield' ? pt(f.x, f.p)[m[1] === 'power' ? 0 : 1] : last && last.pw ? last.pw[m[1] === 'power' ? 0 : 1] : null; return v == null ? false : m[3] === 'less' ? v <= +m[2] : v >= +m[2]; }
   if (t === 'this creature attacked this turn' || t === '~ attacked this turn') return dry ? true : !!src && src.attackedT === turnKey();
   if (t === 'that player attacked you during their last turn') return dry ? true : !!last && last.k === 'player' && attackedLastTurn(last.p, p);      // O-Kagachi
@@ -9678,6 +9974,11 @@ function parseSentence(s, T) {
     if (X_ONLY.test(s) && /^spend only /i.test(s)) return [{ op: 'noop', may: false, cond: '', text: s }];      // paid that way as the cost is paid
     if (/^(?:strive — )?(?:this spell|~) costs (?:\{[^}]+\})+ more to cast for each target beyond the first$/i.test(s)) return [{ op: 'noop', may: false, cond: '', text: s }];
     if (/^you may cast (?:this spell|~) as though it had flash if you pay (?:\{[^}]+\})+ more to cast it$/i.test(s)) return [{ op: 'noop', may: false, cond: '', text: s }];
+  }
+  // "Put a double strike counter on target creature, then goad each creature that had a double strike counter put on it this way." (Spectacular Showdown, and its overload): the same creatures
+  if ((m = s.match(/^(put an? (.+?) counter on (.+?)),? then goad each creature that had an? \2 counter put on it this way$/i))) {
+    const a = parseSentence(m[1], T);
+    if (a && a.length === 1 && a[0].op === 'ctr') { const g = { ...a[0], op: 'goad', text: s }; delete g.n; delete g.kind; return [...a, g]; }
   }
   // "Blazing Torch deals 2 damage to any target.": an ability an Equipment or Aura hands out speaks of it by name, and
   // it — not the creature that has the ability — is what deals the damage
@@ -10003,12 +10304,14 @@ function parseSentence(s, T) {
   if ((m = s.match(/^search your library for an? (.*?) ?card with mana value x or less,(?: reveal (?:it|that card),)? put (?:it|that card) (onto the battlefield( tapped)?|into your hand),? then shuffle$/i)) && (!m[1].trim() || cardFilter(m[1]))) return one({ op: 'search', max: 1, filter: m[1].trim() ? cardFilter(m[1]) : () => true, mvX: true, dest: /hand/i.test(m[2]) ? 'hand' : m[3] ? 'bf-tapped' : 'bf', what: `${m[1].trim() ? m[1].trim() + ' ' : ''}card with mana value X or less` });
   if ((m = s.match(new RegExp(`^discard up to ${NW} cards?, then draw that many cards$`, 'i')))) return one({ op: 'cycleUpTo', n: m[1] });
   if ((m = s.match(new RegExp(`^${WHO}gets? ${NW} poison counters?$`, 'i')))) return one({ op: 'poison', n: m[2], who: who(m[1]) });
+  if ((m = s.match(/^until end of turn, whenever a creature you control dies, (.+)$/i))) return one({ op: 'laterDies', mine: true, eff: m[1] });      // Waltz of Rage
   if ((m = s.match(/^whenever a creature dies this turn, (.+)$/i))) return one({ op: 'laterDies', eff: m[1].replace(/\beach creature other than (?:~|this creature)(?= )/i, 'each other creature') });
   const YOURS = /^(creatures|permanents|artifacts|enchantments|lands) you control$/i;       // "Creatures you control get…", "Permanents you control gain…"
   // "Until end of turn, target creature gains "{T}: Draw a card."" — an ability in quotes, had for the turn. Not one that
   // happens as its creature leaves: those are looked for after it is gone.
-  if ((m = s.match(/^(until end of turn, )?(.+?) (?:gets? ([+-](?:\d+|x))\/([+-](?:\d+|x)) and )?gains? "([^"]+)"( until end of turn)?$/i)) && (m[1] || m[6]) && !/\b(dies|leaves the battlefield|is put into a graveyard)\b/i.test(m[5])) {
-    const o = { op: 'pump', a: m[3] || '+0', b: m[4] || '+0', kw: [], txt: [m[5].replace(/\.?$/, '.')] };
+  if ((m = s.match(/^(until end of turn, )?(.+?) (?:gets? ([+-](?:\d+|x))\/([+-](?:\d+|x)) and )?gains? (?:([a-z][a-z ,]*?) and )?"([^"]+)"( until end of turn)?$/i)) && (m[1] || m[7]) && !/\b(dies|leaves the battlefield|is put into a graveyard)\b/i.test(m[6])
+    && (!m[5] || m[5].split(/,\s*(?:and\s+)?|\s+and\s+/).every(k => KEYWORDS.includes(k.trim().toLowerCase())))) {      // "…gets +2/+2 and gains trample and "Whenever this creature deals combat damage to a player, …"" (Dreadmaw's Ire)
+    const o = { op: 'pump', a: m[3] || '+0', b: m[4] || '+0', kw: m[5] ? m[5].split(/,\s*(?:and\s+)?|\s+and\s+/).map(k => k.trim().toLowerCase()) : [], txt: [m[6].replace(/\.?$/, '.')] };
     if (YOURS.test(m[2])) return one({ ...o, all: parseSpec(m[2]) });
     if (mass(m[2]) || refOK(m[2])) return one({ ...o, ...subj(m[2]) });
     return null;
@@ -10030,6 +10333,7 @@ function parseSentence(s, T) {
     if (cm.ok) return one({ op: 'becomeCopy', mods: cm.mods, ...ref(m[1]) });
   }
   if (/^§scion$/.test(s)) return one({ op: 'scionCopy' });
+  if (/^each player gains control of a nonland permanent of your choice controlled by the player to their right$/i.test(s)) return one({ op: 'rotCtl' });      // Inniaz, the Gale Force
   if (/^§fthr$/.test(s)) return one({ op: 'spellFthr' });
   if ((m = s.match(/^§shield:(p|g|r):(\w+)$/))) return one({ op: 'shieldSrc', kind: m[1], qual: m[2] });
   if ((m = s.match(/^when you exile a card this way, (target .+?), where x is that card's mana value$/i))) return one({ op: 'reflexMV', eff: m[1] });
@@ -10358,6 +10662,16 @@ function parseSentence(s, T) {
   if ((m = s.match(/^double (target .+?|~|this creature|that creature|enchanted creature|equipped creature)'s power( and toughness)? until end of turn$/i)) && refOK(m[1])) return one({ op: 'dblPow', both: !!m[2], ...ref(m[1]) });
   if ((m = s.match(/^double its power( and toughness)? until end of turn$/i))) return one({ op: 'dblPow', both: !!m[1], it: true });
   if ((m = s.match(/^double the power( and toughness)? of (each .+?) until end of turn$/i)) && mass(m[2])) return one({ op: 'dblPow', both: !!m[1], ...subj(m[2]) });      // Unnatural Growth
+  if ((m = s.match(/^double the power( and toughness)? of (target .+?|that creature) until end of turn$/i)) && refOK(m[2])) return one({ op: 'dblPow', both: !!m[1], ...ref(m[2]) });      // Unleash Fury
+  if ((m = s.match(/^until end of turn, (target .+? gets? .+)$/i))) return parseSentence(`${m[1]} until end of turn`, T);      // Dreadmaw's Ire
+  if ((m = s.match(/^destroy all creatures with power greater than target creature's power$/i))) { T.push({ ...parseSpec('creature'), opt: false }); return one({ op: 'destroyGt', tg: T.length - 1 }); }      // Fell the Mighty
+  if ((m = s.match(/^attach target equipment to target creature$/i))) { T.push({ ...parseSpec('Equipment'), opt: false }); T.push({ ...parseSpec('creature'), opt: false }); return one({ op: 'attachEq', tg: T.length - 2, tg2: T.length - 1 }); }      // Magnetic Theft
+  if ((m = s.match(/^each opponent blights? (\d+)$/i))) return one({ op: 'blightOpp', n: m[1] });      // High Perfect Morcant: a -1/-1 counter on a creature they choose
+  if (/^choose an opponent$/i.test(s)) return one({ op: 'chooseOpp' });      // Sylvan Offering, Benevolent Offering: "that player" from here on
+  if ((m = s.match(/^each opponent who doesn't control an? (.+?) loses? (\d+) life$/i))) { const sp = parseSpec(m[1]); if (!sp.bad && !sp.loose) return one({ op: 'life', n: m[2], sign: -1, who: { w: 'oppsNo', spec: sp } }); }      // Thornbow Archer
+  if ((m = s.match(/^prevent all combat damage that would be dealt this turn by non-([A-Za-z]+) creatures$/i))) return one({ op: 'fogF', notSub: m[1] });      // Galadhrim Ambush
+  if (/^prevent all combat damage that would be dealt this turn by creatures your opponents control$/i.test(s)) return one({ op: 'fogF', oppOf: true });
+  if ((m = s.match(/^return one or two target (.+? cards?) from your graveyard to your hand$/i))) return parseSentence(`return up to two target ${m[1]} from your graveyard to your hand`, T);      // Trystan's Command
   if ((m = s.match(/^§duress:([op]):(.*)$/))) { T.push({ ...parseSpec(m[1] === 'o' ? 'opponent' : 'player'), opt: false }); return one({ op: 'duress', tg: T.length - 1, what: decodeURIComponent(m[2]) }); }
   if ((m = s.match(/^§(look|topif):(.+)$/))) { let o = null; try { o = JSON.parse(decodeURIComponent(m[2])); } catch (e) {} return o ? one({ op: m[1] === 'look' ? 'look' : 'topIf', ...o }) : null; }
   if ((m = s.match(/^§dig:(\w+)$/))) return one({ op: 'dig', n: m[1] });
@@ -10871,6 +11185,12 @@ function effectProgram(text) {
         if (i > 0 && (m = s.match(/^(?:if|when) you do, (.+)$/i)) && prev.length && (prev[0].may || prev[0].opt) && prev[0].iff && !prev.some(x => x.op === 'manual')) {
           prev[0].gateSet = true;
           prev = parse(m[1]).map(x => ({ ...x, gated: true })); steps.push(...prev); continue;
+        }
+        if ((m = s.match(/^goad each creature that had an? (.+?) counter put on it this way$/i)) && prev.length === 1 && prev[0].op === 'ctr') {      // Spectacular Showdown: the creatures that just got the counter
+          const g = { ...prev[0], op: 'goad', text: s.replace(/\.$/, '') }; delete g.n; delete g.kind; prev = [g]; steps.push(g); continue;
+        }
+        if ((m = s.match(/^when (?:it|that creature) dies this turn, (.+)$/i)) && prev.length && prev.every(x => x.tg != null)) {      // Turn Inside Out
+          const g = { op: 'laterDiesIt', tg: prev[0].tg, eff: m[1], text: s.replace(/\.$/, ''), may: false, cond: '' }; prev = [g]; steps.push(g); continue;
         }
         if ((m = s.match(/^put (an?|one|two|three|\d+) ([a-z]+|[+-]1\/[+-]1) counters? on each of (?:them|those creatures|those permanents)\.?$/i)) && prev.length && prev.every(x => x.tg != null && x.op !== 'manual')) {
           const one1 = parse(`Put ${m[1]} ${m[2]} counter${/^(?:an?|one)$/i.test(m[1]) ? '' : 's'} on it.`);
@@ -11487,7 +11807,7 @@ async function runProgram0(prog, c) {
     }
     const m = String(ph).match(WAY_RE); return m && wayTest(m[1]) ? wayList(m[1], m[2].toLowerCase()).length : inLk(() => countPhrase(ph, c.p, c.src)); };      // "…for each creature destroyed this way"
   // "Whenever a creature dies this turn, …" is watching from the moment the ability resolves, so it sees the deaths its own first half causes
-  for (const s of prog.steps) if (s.op === 'laterDies' && c.src && !s.cond) (G.delayed = G.delayed || []).push({ k: 'dies', t: turnKey(), src: c.src.uid, p: c.p, text: s.eff });
+  for (const s of prog.steps) if (s.op === 'laterDies' && c.src && !s.cond) (G.delayed = G.delayed || []).push({ k: 'dies', t: turnKey(), src: c.src.uid, p: c.p, text: s.eff, mine: !!s.mine });
   if (c.it != null) { const f0 = findInst(c.it); if (f0 && f0.zone === 'battlefield') last = { k: 'perm', uid: c.it, p: f0.p, pw: pt(f0.x, f0.p) }; }      // "it" = the permanent that set the ability off
   const live = i => (c.tg && c.tg[i] && tgAlive(c.tg[i], prog.T[i], c.p, c.src)) ? c.tg[i] : null;
   const snap = f => ({ k: 'perm', uid: f.x.uid, p: f.p, pw: pt(f.x, f.p), mv: cmcOf(f.x) });
@@ -11508,6 +11828,7 @@ async function runProgram0(prog, c) {
     if (!w || w.w === 'you') return [c.p];
     if (w.w === 'list') return w.list.filter(i => G.players[i] && !G.players[i].lost);
     if (w.w === 'opps') return opponentsOf(c.p).filter(i => !G.players[i].lost);
+    if (w.w === 'oppsNo') return opponentsOf(c.p).filter(i => !G.players[i].lost && !G.players[i].z.battlefield.some(x => !x.faceDown && specMatch({ ...w.spec, ctrl: '' }, x, i, i, -1)));      // "each opponent who doesn't control an Elf"
     if (w.w === 'encP') { const q = c.src ? c.src.attP : null; if (q != null && G.players[q] && !G.players[q].lost) { last = { k: 'player', p: q }; return [q]; } return []; }      // the player this Aura is on
     if (w.w === 'all') return G.players.map((_, i) => i).filter(i => !G.players[i].lost);
     if (w.w === 'tg') { const t = live(w.tg); if (t && t.k === 'player') { last = t; return [t.p]; } return []; }
@@ -11545,7 +11866,7 @@ async function runProgram0(prog, c) {
       if (ti != null) { const t = live(ti); if (t) { const tf = t.k === 'perm' ? findInst(t.uid) : null; last = tf ? snap(tf) : t; } }
       continue;
     }
-    if (s.unless && inLk(() => condCheck(s.unless, c.p, c.src, spentRef(s.unless, s) || refFor(s.unless)))) {
+    if (s.unless && inLk(() => condCheck(s.unless, c.p, c.src, spentRef(s.unless, s) || ownTg(s, s.unless) || refFor(s.unless)))) {
       const ti = s.tg != null ? s.tg : s.who && s.who.w === 'tg' ? s.who.tg : null;      // skipped, but "that player" in the sentence that replaces it still means its target
       if (ti != null) { const t = live(ti); if (t) { const tf = t.k === 'perm' ? findInst(t.uid) : null; last = tf ? snap(tf) : t; } }
       continue;
@@ -12408,6 +12729,66 @@ async function runProgram0(prog, c) {
         const hit = typeIs((x.card.type || '').split(' // ')[0], s.type);
         say(`${pl.name} reveals ${x.card.name}: ${hit ? 'onto the battlefield' : 'into their hand'}`);
         moveInst(x.uid, c.p, hit ? 'battlefield' : 'hand');
+      } break;
+      case 'rotCtl': {                                         // "Each player gains control of a nonland permanent of your choice controlled by the player to their right."
+        const alive = G.players.map((q, i) => i).filter(i => !G.players[i].lost), picks = [];
+        if (alive.length < 2) break;
+        for (const i of alive) {
+          const right = alive[(alive.indexOf(i) - 1 + alive.length) % alive.length];      // the player before them in turn order
+          const pool = G.players[right].z.battlefield.filter(y => !/\bLand\b/.test(String(cardNow(y).type || '').split(' // ')[0]) && !picks.some(k => k.uid === y.uid));
+          if (!pool.length) { say(`${G.players[right].name} has no nonland permanent for ${G.players[i].name} to take`); continue; }
+          let y;
+          if (human && pool.length > 1) {
+            const got = await pickCards(`${c.name}: choose a nonland permanent ${G.players[right].name} controls; ${G.players[i].name} gains control of it`, pool.map(o => ({ uid: o.uid, card: o.card, note: G.players[right].name })), { need: 1 });
+            y = pool.find(o => got && got.includes(o.uid)) || pool[0];
+          } else y = pool.slice().sort((a, b) => (i === c.p ? value(b) - value(a) : value(a) - value(b)))[0];      // a bot takes the best for itself and gives the least
+          picks.push({ to: i, uid: y.uid, from: right });
+        }
+        for (const k of picks) {
+          const f = findInst(k.uid); if (!f || f.zone !== 'battlefield' || f.p === k.to) continue;
+          delete f.x.ctrlBack; moveInst(k.uid, k.to, 'battlefield'); say(`${G.players[k.to].name} gains control of ${f.x.card.name}`);
+        }
+      } break;
+      case 'blightOpp': {                                      // "Each opponent blights 1": they put that many -1/-1 counters on a creature they control
+        for (const i of seats({ w: 'opps' })) {
+          const q = G.players[i], opts = q.z.battlefield.filter(x => isCreature(x));
+          if (!opts.length) { say(`${q.name} has no creature to put a -1/-1 counter on`); continue; }
+          let x = opts.slice().sort((a, b) => value(a) - value(b))[0];
+          if (!q.bot && canControl(i) && opts.length > 1) { const j = await pickOption(`${c.name}: ${q.name}, blight ${n}: put the -1/-1 counter on which creature?`, opts.map(o => `<span data-prev="${esc(o.card.id)}">${esc(o.card.name)}</span>`)); if (j != null) x = opts[j]; }
+          const k = ctrBoost(x, i, n, '-1/-1', c.p); x.counters['-1/-1'] = (x.counters['-1/-1'] || 0) + k;
+          say(`${q.name} blights ${n}: ${k} -1/-1 counter${k > 1 ? 's' : ''} on ${x.card.name}`); ctrPut(x, i, '-1/-1', k, c.p);
+        }
+      } break;
+      case 'chooseOpp': {                                      // "Choose an opponent. You and that player each …"
+        const opps = opponentsOf(c.p).filter(i => !G.players[i].lost);
+        if (!opps.length) { say('there is no opponent to choose'); break; }
+        let i = opps.slice().sort((a, b) => G.players[a].life - G.players[b].life)[0];
+        if (opps.length > 1 && human) { const j = await pickOption(`${c.name}: choose an opponent`, opps.map(o => esc(G.players[o].name))); if (j != null) i = opps[j]; }
+        last = { k: 'player', p: i }; c.hitP = i; say(`${pl.name} chooses ${G.players[i].name}`);      // "that player" stays the one chosen even after a token has been made
+      } break;
+      case 'fogF': (G.fogF = G.fogF || []).push({ k: turnKey(), notSub: s.notSub || null, oppOf: s.oppOf ? c.p : null }); say(s.notSub ? `all combat damage dealt by non-${s.notSub} creatures this turn is prevented` : 'all combat damage dealt by creatures your opponents control this turn is prevented'); break;
+      case 'destroyGt': {                                      // Fell the Mighty: the power of the target is read as this resolves; all of them are destroyed at once
+        const t = live(s.tg), tf = t && t.k === 'perm' ? findInst(t.uid) : null;
+        if (!tf || tf.zone !== 'battlefield') { say('its target is gone, so nothing is destroyed'); break; }
+        const lim = pt(tf.x, tf.p)[0], doomed = [];
+        G.players.forEach((q, i) => q.z.battlefield.slice().forEach(x => {
+          if (!isCreature(x) || pt(x, i)[0] <= lim) return;
+          const f = findInst(x.uid); if (!f) return;
+          if (!x.faceDown && kws(x, i).has('indestructible')) say(`${x.card.name} is indestructible`);
+          else if (spared(x, i, false)) { }
+          else doomed.push(f);
+        }));
+        say(`destroys every creature with power greater than ${lim}`);
+        for (const f of doomed) { say(`destroys ${cname(f.x, 'battlefield')}`); toGrave(f.x); }
+      } break;
+      case 'attachEq': {                                       // Magnetic Theft: control of the Equipment does not change
+        const e = live(s.tg), h = live(s.tg2), ef = e && e.k === 'perm' ? findInst(e.uid) : null, hf = h && h.k === 'perm' ? findInst(h.uid) : null;
+        if (ef && hf && ef.zone === 'battlefield' && hf.zone === 'battlefield' && ef.x.uid !== hf.x.uid) { ef.x.att = hf.x.uid; delete ef.x.orphan; say(`${ef.x.card.name} is attached to ${hf.x.card.name}`); }
+        else say('it cannot be attached, so nothing happens');
+      } break;
+      case 'laterDiesIt': {                                    // "When it dies this turn, …" (Turn Inside Out): about that creature alone
+        const t = live(s.tg), f = t && t.k === 'perm' ? findInst(t.uid) : null;
+        if (f && f.zone === 'battlefield' && c.src) { (G.delayed = G.delayed || []).push({ k: 'dies', t: turnKey(), src: c.src.uid, p: c.p, text: s.eff, only: f.x.uid }); say(`if ${f.x.card.name} dies this turn, ${s.eff.replace(/\.$/, '')}`); }
       } break;
       case 'destroy': {                                        // all of them at once (rule 701.8): what one of them gives another (Bastion Protector's indestructible) is still there for the rest
         const doomed = [];
@@ -14615,7 +14996,7 @@ function extraCostParse(t, cost) {
   if ((m = t.match(new RegExp(`^exile ${NW} (.*?) ?cards? from your hand$`, 'i'))) && cardFilter(m[2])) return add({ k: 'handExile', n: amt(m[1]) || 1, filter: cardFilter(m[2]), what: m[2] });      // Force of Will, Solitude
   if ((m = t.match(new RegExp(`^exile ${NW} (.*?) ?cards? from your graveyard$`, 'i'))) && cardFilter(m[2])) return add({ k: 'gyExile', n: amt(m[1]) || 1, filter: cardFilter(m[2]), what: m[2] });
   if ((m = t.match(new RegExp(`^tap (?:another|${NW} other) untapped (.+?) you control$`, 'i'))) && !/^x$/i.test(m[1] || '') && costThing(m[2])) return add({ k: 'tapOther', n: m[1] ? amt(m[1]) || 1 : 1, other: true, what: m[2] });      // "Tap another untapped creature you control"
-  if ((m = t.match(new RegExp(`^tap ${NW} untapped (.+?) you control$`, 'i'))) && costThing(m[2])) return add({ k: 'tapOther', n: amt(m[1]) || 1, what: m[2] });
+  if ((m = t.match(new RegExp(`^tap ${NW} untapped (.+?) you control( with [a-z ]+)?$`, 'i'))) && costThing(m[2] + (m[3] || ''))) return add({ k: 'tapOther', n: amt(m[1]) || 1, what: m[2] + (m[3] || '') });
   if ((m = t.match(/^return another (.+?) you control to its owner's hand$/i)) && costThing(m[1])) return add({ k: 'bounce', n: 1, other: true, what: m[1] });
   if ((m = t.match(new RegExp(`^return ${NW} (.+?) you control to (?:its|their) owner'?s'? hands?$`, 'i'))) && costThing(m[2])) return add({ k: 'bounce', n: amt(m[1]) || 1, what: m[2] });
   if ((m = t.match(/^pay ((?:\{E\})+)$/i))) return add({ k: 'energy', n: m[1].length / 3 });
@@ -14626,6 +15007,7 @@ function extraCostParse(t, cost) {
   if ((m = t.match(/^remove an? (?:([+-]\d+\/[+-]\d+|[a-z]+) )?counter from (an?|another) (.+?) you control$/i)) && costThing(m[3])) return add({ k: 'ctrFrom', n: 1, kind: m[1] ? m[1].toLowerCase() : '', other: /^another$/i.test(m[2]), what: m[3] });
   if ((m = t.match(/^collect evidence (\d+)$/i))) return add({ k: 'evidence', n: +m[1] });      // exile cards with total mana value N or greater from your graveyard
   if (/^forage$/i.test(t)) return add({ k: 'forage' });                                          // exile three cards from your graveyard or sacrifice a Food
+  if ((m = t.match(/^put an? (-1\/-1|\+1\/\+1) counter on (?:~|this creature|this permanent)$/i))) return add({ k: 'ctrPutSelf', n: 1, kind: m[1] });      // Devoted Druid: the counter is the price
   if ((m = t.match(/^blight (\d+)$/i))) return add({ k: 'blight', n: 1, cnt: +m[1] });           // N -1/-1 counters on a creature you control
   if ((m = t.match(/^behold an? ([A-Z][a-z]+)(?: creature)?$/i))) return add({ k: 'behold', n: 1, sub: m[1][0].toUpperCase() + m[1].slice(1) });      // choose one you control or reveal one from your hand
   if ((m = t.match(new RegExp(`^reveal ${NW} (.+?) cards? from your hand$`, 'i'))) && !/^(?:~|this)$/i.test(m[2]) && cardFilter(m[2])) return add({ k: 'reveal', n: amt(m[1]) || 1, filter: cardFilter(m[2]), what: m[2] });
@@ -14662,6 +15044,7 @@ function extraCostPools(co, x0, q) {
     else if (part.k === 'evidence') { pool = pl.z.graveyard.filter(y => y.uid !== x0.uid); ok = pool.reduce((t, y) => t + cmcOf(y), 0) >= part.n; }
     else if (part.k === 'forage') { pool = pl.z.graveyard.filter(y => y.uid !== x0.uid); ok = pool.length >= 3 || pl.z.battlefield.some(y => !y.faceDown && isSub(y, 'Food')); }
     else if (part.k === 'blight') { pool = pl.z.battlefield.filter(y => isCreature(y)); ok = pool.length >= 1; }
+    else if (part.k === 'ctrPutSelf') ok = true;
     else if (part.k === 'behold') { pool = [...pl.z.battlefield.filter(y => !y.faceDown && isSub(y, part.sub)), ...pl.z.hand.filter(y => y.uid !== x0.uid && isSub(y, part.sub))]; ok = pool.length >= 1; }
     else if (part.k === 'reveal') { pool = pl.z.hand.filter(y => y.uid !== x0.uid && fitsCard(part.filter, y.card)); ok = pool.length >= part.n; }
     out.push({ part, pool, ok });
@@ -14753,6 +15136,7 @@ function extraCostPay(picked, x0, q) {
     else if (part.k === 'energy') { pl.energy = (pl.energy || 0) - part.n; said.push(`paid ${part.n} energy`); }
     else if (part.k === 'selfUnattach') { delete x0.att; delete x0.noCr; said.push('unattached it'); }
     else if (part.k === 'blight') { for (const y of xs) y.counters['-1/-1'] = (y.counters['-1/-1'] || 0) + part.cnt; said.push(`blighted ${part.cnt}: ${part.cnt} -1/-1 counter${part.cnt === 1 ? '' : 's'} on ${names}`); }
+    else if (part.k === 'ctrPutSelf') { x0.counters[part.kind] = (x0.counters[part.kind] || 0) + part.n; ctrPut(x0, q, part.kind, part.n, q); said.push(`put ${part.n === 1 ? 'a' : part.n} ${part.kind} counter on itself`); }
     else if (part.k === 'behold') said.push(`beheld ${names}`);
     else if (part.k === 'reveal') said.push(`revealed ${names} from hand`);
     else if (part.k === 'lifeCmdr') { const n = cmdrColors(q); pl.life -= n; said.push(`paid ${n} life`); }
@@ -14798,7 +15182,7 @@ function abilitiesOf(card) {
       else if (pw && (m = line.match(/^([+−–-]?\d+): (.+)$/))) out.push({ zone: 'battlefield', kind: 'loyalty', cost: { mana: '', other: [], loyalty: parseInt(m[1].replace(/[−–]/, '-'), 10) }, sorcery: true, effect: m[2], label: `${m[1]}: ${oneLine(m[2], 70)}` });
       else if (pw && (m = line.match(/^([−–-])X: (.+)$/))) out.push({ zone: 'battlefield', kind: 'loyalty', cost: { mana: '', other: [], loyalty: 0, loyX: true }, sorcery: true, effect: m[2], label: `${m[1]}X: ${oneLine(m[2], 70)}` });
       else if ((m = line.match(/^equip (legendary creature|commander) (\{[^\s]+\})/i))) out.push({ zone: 'battlefield', kind: 'equip', cost: { mana: m[2], other: [] }, sorcery: true, effect: `Attach ~ to target ${/commander/i.test(m[1]) ? 'commander creature' : 'legendary creature'} you control.`, label: `Equip ${m[1].toLowerCase()} ${m[2]}` });
-      else if ((m = line.match(/^([^:."]+): (.+)$/)) && /\{|^sacrifice|^pay |^discard|^remove|^exile |^tap |^return /i.test(m[1])) {
+      else if ((m = line.match(/^([^:."]+): (.+)$/)) && /\{|^sacrifice|^pay |^discard|^remove|^exile |^tap |^return |^put an? [-+]1\/[-+]1 counter on (?:~|this creature|this permanent)$/i.test(m[1])) {
         const cost = parseAbilityCost(m[1]), isMana = /^add /i.test(m[2]);
         if (isMana && (cost.tap || cost.other.length)) continue;                // "{T}: Add …" is a mana source of its own (manaAbilities)
         const parts = cost.parts || [], less = m[2].match(/\s*This ability costs \{(\d+)\} less to activate for each ([^.]+)\./i), lessT = m[2].match(/\s*This ability costs \{(\d+)\} less to activate during your turn\./i);
@@ -15379,7 +15763,7 @@ function endTurn() {
       const to = x.ctrlBack; delete x.ctrlBack;
       if (G.players[to] && !G.players[to].lost) moveInst(x.uid, to, 'battlefield');
     }
-    delete G.fog; delete G.assign; delete G.extraCombat;
+    delete G.fog; delete G.fogF; delete G.assign; delete G.extraCombat;
     // "You may play it this turn" / "…until the end of your next turn" runs out
     G.players.forEach(pl => pl.z.exile.forEach(x => { if (x.mp && !x.mp.keep && (!x.mp.next || (G.active === x.mp.p && turnKey() !== x.mp.k))) delete x.mp; }));
     unholdExiled();
@@ -15610,7 +15994,7 @@ function combatDamageStep() {
     }
     if (G.rules && ev.length && G.noPrev !== turnKey()) {     // damage that is prevented outright is not dealt at all: nothing that watches for it sees it
       const now = turnKey(), was = ev.length;
-      for (let i = ev.length - 1; i >= 0; i--) { const e = ev[i], sx = e.s.x; if ((G.prevAll === now || G.fog === now || sx.noDmg === now || sx.noDmgC === now || staticPrev(sx, e.to ? e.to.x : e.pw != null ? (findInst(e.pw) || {}).x : G.players[e.player], true)) && !unpreventable(sx, true)) ev.splice(i, 1); }
+      for (let i = ev.length - 1; i >= 0; i--) { const e = ev[i], sx = e.s.x; if ((G.prevAll === now || G.fog === now || sx.noDmg === now || sx.noDmgC === now || (G.fogF || []).some(f => f.k === now && (f.notSub ? !isSub(sx, f.notSub) : e.s.p !== f.oppOf)) || staticPrev(sx, e.to ? e.to.x : e.pw != null ? (findInst(e.pw) || {}).x : G.players[e.player], true)) && !unpreventable(sx, true)) ev.splice(i, 1); }
       if (was > ev.length) log(ev.length ? 'Part of the combat damage is prevented' : 'All of the combat damage is prevented', 't');
     }
     if (!ev.length) continue;

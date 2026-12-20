@@ -71,8 +71,8 @@ DECKS
     cards: custom cards, and cards Scryfall lists as banned or not legal in
     Commander. None of those stop you playing on this computer.
   - Decks set to another format (casual, modern...) are not checked.
-- "+ Add the built-in decks" on the Decks tab adds five Commander decks, one
-  for each colour, if you want them. Nothing is added unless you press it.
+- "+ Add the built-in decks" on the Decks tab adds the built-in Commander decks:
+  one for each colour and three in two colours, if you want them. Nothing is added unless you press it.
     Blue   Bruvac the Grandiloquent  (mill, with The Mindskinner)
     Red    Hawkeye, Young Avenger    (pings: a little damage to a lot of targets and
                                       ten Chandras; every point of it gets bigger)
@@ -80,9 +80,12 @@ DECKS
     Black  Shirei, Shizo's Caretaker (small creatures that come back, with
                                       both Massacre Girls)
     White  Myrel, Shield of Argive   (Soldiers)
+    Red-White    Feather, the Redeemed        (spells that come back to hand)
+    White-Blue   Inniaz, the Gale Force       (flyers)
+    Black-Green  High Perfect Morcant         (Elves and blight)
   If an earlier version had put Freedom Fire, The Ur-Dragon or Soverpain in
   your list, they were taken off once and set aside; the same button brings
-  those back exactly as they were, and then offers the five.
+  those back exactly as they were, and then offers the built-in decks.
 
 ILLEGAL DECKS IN A ROOM
 - A Commander deck is "illegal" when the Decks tab warns about it: cards

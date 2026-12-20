@@ -12,13 +12,18 @@ window.addEventListener('load', () => setTimeout(async () => {
     cacheCards((window.__real || []).map(c => ({ ...c, img: '', sm: '', back: '' })));
     decks = [];
     const done = await installStarters(true);
-    ok('six decks are built in: the five mono-colour ones and the Hylda deck', STARTERS.length === 6 && decks.length === 6, decks.map(d => d.name).join(' | '));
+    ok('nine decks are built in: the five mono-colour ones, the three two-colour ones and the Hylda deck', STARTERS.length === 9 && decks.length === 9, decks.map(d => d.name).join(' | '));
     ok('no card name went unfound', !done.some(l => /not found/.test(l)), done.filter(l => /not found/.test(l)).join(' / '));
     const WANT = { 'mono-u-bruvac': ['Bruvac the Grandiloquent', 'U', ['The Mindskinner']], 'mono-r-hawkeye': ['Hawkeye, Young Avenger', 'R', ['Chainsaw', "Champion's Helm", 'Swiftfoot Boots', 'Fiery Confluence', 'Chandra, Torch of Defiance', 'Chandra, Pyrogenius', "Chandra, Flame's Catalyst"]], 'mono-g-fynn': ['Fynn, the Fangbearer', 'G', []],
                    'mono-b-shirei': ["Shirei, Shizo's Caretaker", 'B', ['Massacre Girl', 'Massacre Girl, Known Killer']], 'mono-w-myrel': ['Myrel, Shield of Argive', 'W', []] };
-    const mono = decks.filter(d => WANT[d.starter]);
+    const DUAL = { 'rw-feather': ['Feather, the Redeemed', 'WR', ['Unleash Fury', "Regent's Authority", 'Fell the Mighty', 'Spectacular Showdown', 'Goldspan Dragon']],
+                   'wu-inniaz': ['Inniaz, the Gale Force', 'WU', ['Empyrean Eagle', "Sephara, Sky's Blade", 'Skycat Sovereign', 'Thunderclap Wyvern']],
+                   'bg-morcant': ['High Perfect Morcant', 'BG', ['Lathril, Blade of the Elves', 'Abomination of Llanowar', "Trystan's Command", 'Sylvan Offering']] };
+    Object.assign(WANT, DUAL);
+    const mono = decks.filter(d => WANT[d.starter] && !DUAL[d.starter]), duals = decks.filter(d => DUAL[d.starter]);
     ok('the five mono-colour decks are all there', mono.length === 5, mono.map(d => d.starter).join());
-    for (const d of mono) {
+    ok('the three two-colour decks are all there', duals.length === 3, duals.map(d => d.starter).join());
+    for (const d of [...mono, ...duals]) {
       const [cmdr, col, must] = WANT[d.starter] || [], is = deckIssues(d), ents = deckEntries(d), names = ents.map(e => e.card.name);
       const cm = ents.filter(e => e.cmdr).map(e => e.card.name);
       const lands = ents.filter(e => /\bLand\b/.test(e.card.type.split(' // ')[0])).reduce((a, e) => a + e.n, 0);
@@ -27,7 +32,7 @@ window.addEventListener('load', () => setTimeout(async () => {
       ok(`${col}: every card is in the commander's colour`, !is.off.length, is.off.map(c => c.name).join());
       ok(`${col}: one copy of everything but basic lands`, !is.dupes.length, is.dupes.map(c => c.name).join());
       ok(`${col}: nothing to complain about, and it may be played`, !is.notes.length && !deckBlock(d), is.notes.join(' / ') + deckBlock(d));
-      ok(`${col}: 33 to 37 lands`, lands >= 33 && lands <= 37, String(lands));
+      ok(`${col}: ${DUAL[d.starter] ? '20 to 37' : '33 to 37'} lands`, lands >= (DUAL[d.starter] ? 20 : 33) && lands <= 37, String(lands));
       ok(`${col}: has the cards asked for`, must.every(n => names.includes(n)), must.filter(n => !names.includes(n)).join());
     }
     // the Hylda deck is five cards short on purpose (the Decks tab says so); it only has to be whole, in its colours, and playable
@@ -40,9 +45,11 @@ window.addEventListener('load', () => setTimeout(async () => {
     // every deck in a bot's hands, two games of five players each
     pickOption = async () => 0; confirmBox = async () => true; askText = async (t, d) => d; pickMany = async (t, labels) => (labels.length ? [0] : []);
     const said = [], realLog = log; log = (m, c) => { said.push(String(m)); return realLog(m, c); };
+    const hyl = decks.find(d => d.starter === 'mike-hylda');
+    const tables = [mono, [...duals, hyl].filter(Boolean)];      // the five mono-colour decks, then the three two-colour decks and Hylda
     for (let game = 1; game <= (window.__dump ? 1 : 2); game++) {
       const before = (window.__errs || []).length, bb = botErrs.length;
-      G = buildGame(mono.map(d => ({ name: d.name.split(':')[0], bot: true, entries: deckEntries(d) })), 40, false);
+      G = buildGame(tables[game - 1].map(d => ({ name: d.name.split(':')[0], bot: true, entries: deckEntries(d) })), 40, false);
       said.length = 0; openMulligans(G); render();
       let stuck = 0, last = '', turns = 0;
       for (let i = 0; i < 2500 && !G.over && G.turn <= 12; i++) {
@@ -52,7 +59,7 @@ window.addEventListener('load', () => setTimeout(async () => {
         if (stuck > 150) break;
       }
       const cast = said.filter(m => /\bcasts?\b/i.test(m)).length;
-      ok(`game ${game}: the bots play the five decks without getting stuck`, stuck <= 150, `turn ${G.turn}, seat ${G.active}, ${G.phase}`);
+      ok(`game ${game}: the bots play the ${tables[game - 1].length} decks without getting stuck`, stuck <= 150, `turn ${G.turn}, seat ${G.active}, ${G.phase}`);
       ok(`game ${game}: it got somewhere (round ${turns}${G.over ? ', finished' : ''})`, G.over || turns >= 8, 'round ' + turns);
       ok(`game ${game}: spells were cast`, cast > 20, String(cast));
       ok(`game ${game}: no errors`, (window.__errs || []).length === before && botErrs.length === bb, botErrs.slice(bb).join(' | '));
