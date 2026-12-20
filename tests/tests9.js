@@ -41,7 +41,7 @@ window.addEventListener('load', () => setTimeout(async () => {
     const mk = (name, type, mana, text, pt) => ({ id: 'tst-' + name.toLowerCase().replace(/\W+/g, '-'), name, mana: mana || '', cmc: 0, type, text: text || '', pt: pt || '', loy: '', img: '', sm: '', back: '' });
     const forest = mk('Forest', 'Basic Land — Forest', '', '({T}: Add {G}.)');
     Cards.add([forest]);
-    if (!decks.length) { const d = newDeck('Test deck'); d.cards = [{ id: forest.id, n: 40, cmdr: false }]; decks.push(d); }
+    if (!decks.length) { const d = newDeck('Test deck', 'casual'); d.cards = [{ id: forest.id, n: 40, cmdr: false }]; decks.push(d); }
     $('#tvKind').value = 'bf'; G = null; showTab('play'); await wait(100);
     ok('Play tab leads with a Create room button', !!$('#onCreate') && /Create room/.test($('#onCreate').textContent) && $('#onCreate').classList.contains('primary'));
     ok('and a place to type a room code', !!$('#joinCode') && !!$('#joinBtn'));
@@ -60,7 +60,7 @@ window.addEventListener('load', () => setTimeout(async () => {
       ok('server: the internet link cannot be opened with a plain page visit', bad.status === 403);
       await wait(800);
       ok('a fresh browser gets no built-in decks by itself', !decks.some(d => d.starter), decks.map(d => d.name).join());
-      if (!decks.length) { const d = newDeck('Test deck'); d.cards = [{ id: forest.id, n: 40, cmdr: false }]; }      // (the page's own start-up may have reset the list after the deck above was made)
+      if (!decks.length) { const d = newDeck('Test deck', 'casual'); d.cards = [{ id: forest.id, n: 40, cmdr: false }]; }      // (the page's own start-up may have reset the list after the deck above was made)
       renderSetup();
       $('#onCreate').click();
       ok('Create room opens a room', await until(() => NET && NET.data && NET.data.lobby && /Room/.test($('#setup h2').textContent), 40000), 'toast: ' + $('#toast').textContent + ' / decks: ' + decks.length + ' / onDeck: ' + ($('#onDeck') ? $('#onDeck').value : 'none'));

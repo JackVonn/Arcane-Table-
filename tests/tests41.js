@@ -11,7 +11,7 @@ window.addEventListener('load', () => setTimeout(async () => {
     try { localStorage.removeItem('at-profiles'); sessionStorage.clear(); } catch { }
     PROF = { list: [], cur: null }; PROF_SEEN.clear(); renderProfChip();
     const DECK = `(() => { const c = { id: 'tst-forest', name: 'Forest', mana: '', cmc: 0, type: 'Basic Land — Forest', text: '({T}: Add {G}.)', pt: '', loy: '', img: '', sm: '', back: '' };
-      Cards.add([c]); if (!decks.some(d => d.name === 'Test deck')) { const d = newDeck('Test deck'); d.cards = [{ id: c.id, n: 40, cmdr: false }]; if (!decks.includes(d)) decks.push(d); } })()`;
+      Cards.add([c]); if (!decks.some(d => d.name === 'Test deck')) { const d = newDeck('Test deck', 'casual'); d.cards = [{ id: c.id, n: 40, cmdr: false }]; if (!decks.includes(d)) decks.push(d); } })()`;
     const MAKE = n => `(async () => { confirmBox = async () => true; const pr = profEdit(null); $('#peName').value = '${n}'; $('#peOk').click(); await pr; })()`;
 
     // ---- tab one: Mike makes a room ----

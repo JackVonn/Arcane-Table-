@@ -132,6 +132,14 @@ label{color:var(--dim)}
 .dline:hover{background:var(--panel2)}
 .dline .n{width:22px;text-align:right;color:var(--gold)}
 .dline .nm{flex:1}
+#fixBar{display:none;gap:10px;align-items:center;flex-wrap:wrap;background:#2a2108;border-bottom:1px solid var(--gold);padding:8px 14px}
+body.fixing #fixBar{display:flex}
+body.fixing #newDeck,body.fixing #reStarters,body.fixing #dName,body.fixing #dFormat,body.fixing #dupDeck,body.fixing #delDeck{display:none}
+.rvbox{border:1px solid var(--gold);border-radius:8px;padding:8px 12px;display:flex;flex-direction:column;gap:6px;font-size:13px}
+.rvbox ul{margin:0;padding-left:18px}
+.rvbox.rej{border-color:var(--red)}
+.rvbox.ok{border-color:var(--green)}
+.rvbox button.mine{outline:2px solid var(--gold)}
 #overlay .box:has(.artpick){max-width:96vw}
 .artpick{width:min(1000px,92vw);display:flex;flex-direction:column;gap:8px}
 .artpick .apgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:10px;max-height:min(64vh,660px);overflow:auto;padding:4px;align-content:start}
@@ -551,6 +559,7 @@ body.atkpick .opp,body.atkpick .opp .ci{cursor:crosshair}
   <div class="fine">Unofficial Fan Content permitted under the Fan Content Policy. Not approved/endorsed by Wizards. Portions of the materials used are property of Wizards of the Coast. ©Wizards of the Coast LLC. Card data &amp; images: <a href="https://scryfall.com" style="color:var(--dim)">Scryfall</a>.</div>
   <div id="profChip"></div>
 </header>
+<div id="fixBar"></div>
 
 <main>
 <!-- ================= CARDS ================= -->
@@ -773,6 +782,7 @@ function slim(c) {
     ...(pick('defense') != null ? { def: String(pick('defense')) } : {}),
     mvid: (c.multiverse_ids || [])[0] || 0,          // Gatherer's id for this card
     ci: Array.isArray(c.color_identity) ? c.color_identity.join('') : undefined,      // colour identity, for Commander deck checks
+    ...(c.legalities && c.legalities.commander ? { lg: c.legalities.commander } : {}),      // legal / not_legal / banned in Commander
   };
 }
 
@@ -991,7 +1001,7 @@ document.addEventListener('error', e => {
 }, true);
 
 /* Tabs */
-$$('nav button').forEach(b => b.onclick = () => showTab(b.dataset.tab));
+$$('nav button').forEach(b => b.onclick = () => { showTab(b.dataset.tab); if (b.dataset.tab === 'decks') lgRefresh(curDeck); });
 // While a match is being played the Cards, Decks, Play and Rules tabs are put away. They come back when the game
 // is won or lost, or when it is ended from the game menu.
 const inMatch = () => !!G && !G.over;
@@ -1026,8 +1036,8 @@ function ruleWords(c) {
 }
 
 /* ====================== Decks data ====================== */
-let decks = [], curDeck = null;
-const saveDecks = () => DB.set('decks', decks).catch(e => console.warn(e));
+let decks = [], curDeck = null, FIX = null;      // FIX: a rejected deck is being fixed on a copy that is only for the room's game: nothing is saved then
+const saveDecks = () => FIX ? Promise.resolve() : DB.set('decks', decks).catch(e => console.warn(e));
 function newDeck(name = 'New deck', format = 'commander') {
   const d = { id: uidGen(), name, format, cards: [] }; decks.push(d); saveDecks(); return d;
 }
@@ -1195,12 +1205,13 @@ function whyNotInDeck(d, card) {
 }
 // Everything wrong with a Commander deck. off = cards outside the commander's colours (these stop the deck from being played)
 function deckIssues(d) {
-  const out = { off: [], dupes: [], notes: [], count: deckCount(d) };
+  const out = { off: [], dupes: [], bad: [], notes: [], count: deckCount(d) };
   if (d.format !== 'commander') return out;
   const di = deckIdentity(d);
   if (!di) out.notes.push(d.cards.length ? 'No commander chosen yet: press ♛ next to your commander, then the deck\'s colours can be checked.' : '');
   for (const e of d.cards) {
     const c = Cards.byId.get(e.id); if (!c) continue;
+    const why = illegalWhy(c); if (why && !out.bad.some(x => x.c === c)) out.bad.push({ c, why });
     if (di && !e.cmdr && [...colorIdentity(c)].some(x => !di.id.has(x))) out.off.push(c);
     if (e.n > 1 && !/\bBasic\b/.test(c.type || '') && !/a deck can have (any number of|up to \w+) cards named/i.test(c.text || '')) out.dupes.push(c);
   }
@@ -1214,6 +1225,132 @@ function deckBlock(d) {
   if (!d) return 'No deck chosen';
   const off = deckIssues(d).off;
   return off.length ? `"${d.name}" can't be played: ${off.length} card${off.length > 1 ? 's are' : ' is'} outside its commander's colours (${off.slice(0, 3).map(c => c.name).join(', ')}${off.length > 3 ? '…' : ''}). Fix it on the Decks tab.` : '';
+}
+
+/* ====================== An illegal deck in a room ======================
+   A deck that is not a legal Commander deck (cards outside the commander's colours, extra copies, custom or banned
+   cards, not 100 cards, no commander) can still be played in a room if the others there agree. Whoever picks one puts a
+   "review" on their seat: the cards that make it illegal, and the votes. Half or more of the others saying no means the
+   player has to fix it (replace, add, remove cards) on a copy of the deck that only exists for this room's game. */
+function illegalWhy(c) {
+  if (c.custom) return 'custom card';
+  if (c.lg === 'banned') return 'banned in Commander';
+  if (c.lg && c.lg !== 'legal') return 'not legal in Commander';
+  return '';
+}
+// What makes the deck illegal, as it goes on the seat: null for a legal Commander deck (other formats have no checks)
+function deckReview(d) {
+  if (!d || d.format !== 'commander') return null;
+  const iss = deckIssues(d), by = new Map();
+  const add = (c, w) => { const k = by.get(c.id) || { n: c.name, w: [] }; k.w.push(w); by.set(c.id, k); };
+  iss.off.forEach(c => add(c, `outside the commander's colours (${ciText(colorIdentity(c))})`));
+  iss.dupes.forEach(c => add(c, 'more than one copy'));
+  iss.bad.forEach(x => add(x.c, x.why));
+  const cards = [...by.values()], notes = iss.notes.map(n => /^No commander chosen/.test(n) ? 'No commander is marked' : n);
+  if (!cards.length && !notes.length) return null;
+  return { cards: cards.slice(0, 60).map(k => ({ n: String(k.n).slice(0, 80), w: k.w.join(', ').slice(0, 120) })), more: Math.max(0, cards.length - 60), notes: notes.slice(0, 6).map(n => String(n).slice(0, 200)), votes: {} };
+}
+// Cards saved by an earlier version don't know what Scryfall says about Commander: asked once per card. Returns how many were filled in.
+const LGTRY = new Set();
+async function ensureLegality(d) {
+  if (d.format !== 'commander') return 0;                  // nothing is checked in other formats
+  const need = [...new Set(d.cards.map(e => e.id))].filter(id => { const c = Cards.byId.get(id); return c && !c.custom && c.lg === undefined && /^[0-9a-f]{8}-[0-9a-f-]{27}$/.test(id) && !LGTRY.has(id); });
+  let filled = 0;
+  for (let i = 0; i < need.length; i += 75) {
+    const part = need.slice(i, i + 75);
+    try {
+      const j = await sf(`${API}/cards/collection`, { identifiers: part.map(id => ({ id })) });
+      part.forEach(id => LGTRY.add(id));
+      const got = [];
+      for (const x of j.data || []) { const c = Cards.byId.get(x.id); if (c && x.legalities) { c.lg = x.legalities.commander || ''; got.push(c); } }
+      if (got.length) { filled += got.length; DB.putCards(got).catch(e => console.warn(e)); }
+    } catch (e) { return filled; }                          // offline: next time
+  }
+  return filled;
+}
+const legalityFor = d => Promise.race([ensureLegality(d).catch(() => 0), sleep(4000)]);      // for the room: a slow Scryfall never holds it up for long
+const lgRefresh = d => { if (d && d.format === 'commander') ensureLegality(d).then(n => { if (n && curDeck === d) renderDecks(); }).catch(() => { }); };
+// Where a seat's deck stands with the room: legal (nothing to decide), pending, approved, or rejected (half or more of the others said no).
+// Only people who are here vote (not bots, not someone who has gone quiet); alone in the room there is nobody to ask.
+function reviewTally(seat, seats) {
+  const rv = seat && seat.review;
+  if (!rv || typeof rv !== 'object') return { state: 'legal', yes: 0, no: 0, wait: 0, n: 0 };
+  const voters = seats.filter(s => s.cid !== seat.cid && !s.bot && !isAway(s.cid)), v = rv.votes && typeof rv.votes === 'object' ? rv.votes : {};
+  const yes = voters.filter(s => v[s.cid] === 'ok').length, no = voters.filter(s => v[s.cid] === 'no').length, n = voters.length;
+  return { state: !n ? 'approved' : no * 2 >= n ? 'rejected' : yes * 2 > n ? 'approved' : 'pending', yes, no, wait: n - yes - no, n };
+}
+const reviewStuck = seats => seats.filter(x => { const s = reviewTally(x, seats).state; return s === 'pending' || s === 'rejected'; });
+// The lobby: for every illegal deck the cards that make it so, the vote, and for its owner what to do
+function reviewHTML(seats) {
+  const out = seats.map(x => {
+    const t = reviewTally(x, seats); if (t.state === 'legal') return '';
+    const rv = x.review, mine = x.cid === NET.cid, my = !mine && rv.votes && typeof rv.votes === 'object' ? rv.votes[NET.cid] : '';
+    const list = (Array.isArray(rv.cards) ? rv.cards : []).slice(0, 60).map(k => `<li><b>${esc(k && k.n)}</b> <span class="dim">${esc(k && k.w)}</span></li>`).join('') +
+      ((+rv.more || 0) > 0 ? `<li class="dim">…and ${Math.floor(+rv.more)} more cards</li>` : '') +
+      (Array.isArray(rv.notes) ? rv.notes.slice(0, 6).map(n => `<li class="dim">${esc(n)}</li>`).join('') : '');
+    const tally = t.n ? `${t.yes} approve · ${t.no} reject${t.wait ? ` · ${t.wait} still to vote` : ''}` : 'nobody else is here to ask';
+    const say = t.state === 'approved' ? '<span style="color:var(--green)">✔ Approved: it can be played as it is.</span>'
+      : t.state === 'rejected' ? (mine ? `<span style="color:var(--red)">The others turned this deck down. Fix it (replace, add or remove cards) before the game can start. It only changes your deck in this game: your saved deck stays as it is.</span>` : `<span style="color:var(--red)">${esc(x.name)} has to fix this deck before the game can start.</span>`)
+      : mine ? '<span style="color:var(--gold)">Waiting for the others to say if this deck can be played…</span>' : '<span style="color:var(--gold)">Can this deck be played? The game can only start once the room has decided.</span>';
+    const buttons = mine ? (t.state === 'approved' ? '' : '<button class="primary" id="rvFix">Fix my deck…</button>')
+      : `<button data-vote="ok" data-cid="${esc(x.cid)}" class="${my === 'ok' ? 'mine' : ''}">Approve</button><button data-vote="no" data-cid="${esc(x.cid)}" class="danger ${my === 'no' ? 'mine' : ''}">Reject</button>`;
+    return `<div class="rvbox ${t.state === 'rejected' ? 'rej' : t.state === 'approved' ? 'ok' : ''}"><div><b>${esc(x.name)}</b>${mine ? ' (you)' : ''}'s deck <b>${esc(x.deckName)}</b> is not a legal Commander deck:</div>` +
+      `<ul>${list}</ul><div>${say}</div><div class="row" style="align-items:center">${buttons}<span class="dim">${tally}</span></div></div>`;
+  }).join('');
+  const stuck = reviewStuck(seats);
+  return out + (stuck.length ? `<div class="dim" id="rvWait">The game can start once ${esc(stuck.map(x => x.name).join(' and '))} ${stuck.length > 1 ? 'have' : 'has'} a deck the room accepts.</div>` : '');
+}
+// A rejected (or any illegal) deck is fixed on a copy of the deck, on the Decks tab: nothing of it is saved, and it goes to the room's game only
+async function fixStart() {
+  if (FIX || !NET) return;
+  const d0 = NET.data || {}, st = d0.lobby && !d0.game && (d0.lobby.seats || []).find(s => s.cid === NET.cid); if (!st) return;
+  const orig = decks.find(x => x.name === st.deckName) || (me() && decks.find(x => x.id === me().deck));
+  let cards = [];
+  if (orig) cards = JSON.parse(JSON.stringify(orig.cards));
+  else for (const e of (Array.isArray(st.entries) ? st.entries : [])) {            // the deck is gone from this computer: start from what the seat holds
+    if (!e || !e.card || !e.card.id) continue;
+    if (!Cards.byId.get(e.card.id)) Cards.add([e.card]);
+    cards.push({ id: e.card.id, n: Math.max(1, Math.floor(+e.n) || 1), cmdr: !!e.cmdr });
+  }
+  if (!cards.length) return toast('There is no deck to fix. Pick one in the room first.', 3500);
+  const copy = { id: uidGen(), name: st.deckName, format: orig ? orig.format : 'commander', cards, cats: orig ? [...(orig.cats || [])] : [], hide: orig ? [...(orig.hide || [])] : [], gameCopy: true };
+  FIX = { saved: decks, cur: curDeck, copy };
+  decks = [copy]; curDeck = copy;
+  document.body.classList.add('fixing');
+  showTab('decks'); renderAddTo();
+  await legalityFor(copy);
+  if (FIX && FIX.copy === copy) renderDecks();
+}
+function fixEnd() {
+  if (!FIX) return;
+  decks = FIX.saved; curDeck = FIX.cur && decks.includes(FIX.cur) ? FIX.cur : decks[0] || null; FIX = null;
+  document.body.classList.remove('fixing'); renderFixBar();
+  try { renderDecks(); renderAddTo(); } catch (e) { }
+}
+function renderFixBar() {
+  const b = $('#fixBar'); if (!b) return;
+  if (!FIX) { b.innerHTML = ''; return; }
+  const rv = deckReview(FIX.copy);
+  b.innerHTML = `<b>Fixing your deck for room ${esc(NET ? NET.room : '')}</b><span class="dim" style="flex:1;min-width:240px">Replace, add or remove cards until it is legal. This only changes the deck you play in this room's game. Your saved deck stays as it is.</span>` +
+    (rv ? `<span style="color:var(--red)">Still not legal: ${esc(rv.cards.slice(0, 4).map(k => k.n).join(', '))}${rv.cards.length > 4 || rv.more ? '…' : ''}${rv.notes.length ? (rv.cards.length ? ' · ' : '') + esc(rv.notes[0]) : ''}</span>` : '<span style="color:var(--green)">✔ Legal now</span>') +
+    `<button class="primary" id="fixUse" ${rv ? 'disabled' : ''}>Use this deck in the room</button><button id="fixCancel">Cancel</button>`;
+  $('#fixUse').onclick = fixDone; $('#fixCancel').onclick = () => { fixEnd(); showTab('play'); };
+}
+async function fixDone() {
+  if (!FIX || !NET) return;
+  const copy = FIX.copy; await legalityFor(copy);
+  if (!FIX || FIX.copy !== copy) return;
+  if (deckReview(copy)) { renderFixBar(); return toast('Still not legal: see the bar at the top.', 4000); }
+  const done = await netModify(d => { const st = d.lobby && !d.game && (d.lobby.seats || []).find(s => s.cid === NET.cid); if (!st) return false; Object.assign(st, seatFrom(st.name, copy)); });
+  if (!FIX) return;
+  if (done) { fixEnd(); showTab('play'); toast('Your fixed deck is in the room. Your saved deck is unchanged.', 4000); }
+  else toast('Could not put the deck in the room: is the game already running?', 4000);
+}
+// The room went away, or the game began, while a deck was being fixed: the copy is dropped
+function fixGuard() {
+  if (!FIX) return;
+  const d = (NET && NET.data) || {}, here = NET && d.lobby && Array.isArray(d.lobby.seats) && d.lobby.seats.some(s => s.cid === NET.cid);
+  if (!NET || d.game || !here) { fixEnd(); toast(d.game ? 'The game has started: you play the deck you had in the room.' : 'You are not in the room any more, so the copy of the deck is gone.', 4000); }
 }
 
 /* ====================== Browse ====================== */
@@ -1331,12 +1468,13 @@ function renderDecks() {
   const custom = d.cats || [], order = [CAT_CMD, ...custom, ...CAT_DEFAULTS.filter(g => g !== 'Lands'), 'Lands', CAT_NONE];
   const iss = deckIssues(d), di = deckIdentity(d), offIds = new Set(iss.off.map(c => c.id)), dupIds = new Set(iss.dupes.map(c => c.id));
   const legal = d.format !== 'commander' ? '' :
-    `<div style="margin:6px 0;padding:7px 10px;border-radius:8px;border:1px solid ${iss.off.length ? 'var(--red)' : iss.dupes.length || iss.notes.length ? 'var(--gold)' : 'var(--green)'};font-size:13px">` +
+    `<div style="margin:6px 0;padding:7px 10px;border-radius:8px;border:1px solid ${iss.off.length ? 'var(--red)' : iss.dupes.length || iss.bad.length || iss.notes.length ? 'var(--gold)' : 'var(--green)'};font-size:13px">` +
     (di ? `<b>Colours:</b> ${esc(ciText(di.id))} <span class="dim">(from ${esc(di.cmd.map(c => c.name).join(' + '))})</span><br>` : '') +
     (iss.off.length ? `<span style="color:var(--red)"><b>Not playable:</b> ${iss.off.length} card${iss.off.length > 1 ? 's are' : ' is'} outside your commander's colours:</span> ${esc(iss.off.map(c => `${c.name} (${ciText(colorIdentity(c))})`).join(', '))} <button id="dropOff" style="font-size:11px;padding:1px 7px">Remove ${iss.off.length > 1 ? 'them' : 'it'}</button><br>` : '') +
     (iss.dupes.length ? `<span style="color:var(--gold)">More than one copy (only basic lands may repeat):</span> ${esc(iss.dupes.map(c => c.name).join(', '))}<br>` : '') +
+    (iss.bad.length ? `<span style="color:var(--gold)">Not legal in Commander:</span> ${esc(iss.bad.map(x => `${x.c.name} (${x.why})`).join(', '))}<br>` : '') +
     iss.notes.map(n => `<span class="dim">${esc(n)}</span><br>`).join('') +
-    (!iss.off.length && !iss.dupes.length && !iss.notes.length ? '<span style="color:var(--green)">✔ Legal Commander deck</span>' : '') + '</div>';
+    (!iss.off.length && !iss.dupes.length && !iss.bad.length && !iss.notes.length ? '<span style="color:var(--green)">✔ Legal Commander deck</span>' : '') + '</div>';
   const list = order.filter(g => groups[g] || custom.includes(g)).map(g => {
     const xs = (groups[g] || []).sort((a, b) => a.c.cmc - b.c.cmc || a.c.name.localeCompare(b.c.name));
     return `<div class="group" data-cat="${esc(g)}"><h4><span>${esc(g)} (${xs.reduce((a, x) => a + x.e.n, 0)})</span>${g === CAT_CMD || g === CAT_NONE ? '' : `<button class="catx" data-catx title="Remove the category &quot;${esc(g)}&quot;">✕</button>`}</h4>` + (xs.length ? '' : '<div class="catempty">Drag cards here</div>') + xs.map(({ e, c }) =>
@@ -1360,6 +1498,7 @@ function renderDecks() {
       <button id="newCat" title="Make your own category (Ramp, Removal, …), then drag cards onto it">＋ Category</button>
     </div>
     <div class="dlist">${list || '<p class="dim">Empty deck. Type a card name in Quick add above, press <b>Import</b> to paste a decklist, or click cards on the Cards tab.</p>'}</div>`;
+  renderFixBar();
 }
 // The Import window: paste a decklist, then add it to the open deck or replace the deck with it
 function openImport(text = '') {
@@ -1960,7 +2099,7 @@ async function installStarters(force) {
   if (done.length) { toast('Built-in decks loaded', 2500); setStatus(done.join('\n')); }
   return done;
 }
-$('#deckList').onclick = e => { const it = e.target.closest('.ditem'); if (!it) return; curDeck = decks.find(d => d.id === it.dataset.id); renderDecks(); renderAddTo(); $('#addTo').value = curDeck.id; };
+$('#deckList').onclick = e => { const it = e.target.closest('.ditem'); if (!it) return; curDeck = decks.find(d => d.id === it.dataset.id); lgRefresh(curDeck); renderDecks(); renderAddTo(); $('#addTo').value = curDeck.id; };
 // "Add the built-in decks": nothing is added unless this is pressed. Copies set aside from an earlier version come
 // back as they were; the built-in lists are fetched fresh from Scryfall.
 // One press does everything that is missing, and never touches a deck already in the list:
@@ -8476,6 +8615,7 @@ function applyRemoteGame() {
 
 function onRoomData(fromMe) {
   const d = NET.data || {};
+  try { fixGuard(); } catch (e) { }
   try { presenceWatch(); } catch (e) { }
   try { voiceWatch(); } catch (e) { }
   if (d.game) {
@@ -8560,12 +8700,13 @@ function lobbyRefill() {
   if (!NET || d.game || NET.refill || !d.lobby || !Array.isArray(d.lobby.seats)) return;
   const st = d.lobby.seats.find(s => s.cid === NET.cid); if (!st || Array.isArray(st.entries)) return;
   const p = me(), deck = decks.find(x => x.name === st.deckName) || (p && decks.find(x => x.id === p.deck));
-  if (!deck || deckBlock(deck)) return;
+  if (!deck) return;
   NET.refill = true;
-  netModify(dd => { const s2 = dd.lobby && dd.lobby.seats.find(s => s.cid === NET.cid); if (dd.game || !s2 || Array.isArray(s2.entries)) return false; Object.assign(s2, seatFrom(s2.name, deck)); })
+  legalityFor(deck).then(() => NET && netModify(dd => { const s2 = dd.lobby && dd.lobby.seats.find(s => s.cid === NET.cid); if (dd.game || !s2 || Array.isArray(s2.entries)) return false; Object.assign(s2, seatFrom(s2.name, deck)); }))
     .catch(() => { }).finally(() => { if (NET) NET.refill = false; });
 }
 function netLeave() {
+  fixEnd();
   if (NET) clearInterval(NET.timer);
   NET = null; G = null; closeViewer();
   history.replaceState(null, '', location.pathname);
@@ -16023,15 +16164,15 @@ function renderSetup() {
 /* ---------- Rooms: create, invite link, join ---------- */
 function seatFrom(name, deck) {
   const p = me();
-  return { cid: clientId(), name, av: p ? p.av : '', deckName: deck.name, count: deckCount(deck), entries: deckEntries(deck), build: (serverInfo && serverInfo.build) || '' };
+  return { cid: clientId(), name, av: p ? p.av : '', deckName: deck.name, count: deckCount(deck), entries: deckEntries(deck), build: (serverInfo && serverInfo.build) || '', review: deckReview(deck) };
 }
 async function netCreate() {
   if (!LOCAL) return toast('Rooms need the game to be started with "Start Arcane Table.bat"', 4500);
   const deck = decks.find(d => d.id === $('#onDeck').value);
   if (!deck) return toast('Make a deck first (Decks tab)');
-  const blocked = deckBlock(deck); if (blocked) return toast(blocked, 6000);
   const p = await requireProfile(); if (!p) return;
   p.deck = deck.id; profSave();
+  await legalityFor(deck);
   await getInfo();
   try {
     const { id } = await (await fetch('/room/new', { method: 'POST' })).json();
@@ -16123,6 +16264,7 @@ async function renderLobby() {
     ${!rb && !info.public && info.isHost && !(Array.isArray(info.lan) && info.lan.length) ? '<small class="dim">Friends on your own Wi-Fi can also join without the internet link: run <b>Allow friends on my Wi-Fi.bat</b> once, then restart the game.</small>' : ''}
     <h3 style="margin-bottom:0">Players (${seats.length}/${MAX_SEATS})</h3>
     <div style="display:flex;flex-direction:column;gap:4px">${seats.map((x, i) => `<div class="ditem"><span>${i + 1}. ${x.av ? avHTML(x.av, 26) + ' ' : ''}${presenceDot(x.cid)}${esc(x.name)}${buildOff(x, seats, lob) ? ' <span class="tag" style="background:var(--red);color:#fff" title="This player\'s Arcane Table is a different version from the host\'s. Things can go wrong in the game: everyone should have the newest version.">different version</span>' : ''}${x.cid === lob.host ? ' <span class="tag">HOST</span>' : ''}${x.cid === NET.cid ? ' (you)' : ''}</span><small>${esc(x.deckName)} · ${Math.max(0, Math.floor(+x.count) || 0)} cards</small></div>`).join('') || '<span class="dim">Nobody yet.</span>'}</div>
+    ${reviewHTML(seats)}
     ${mine < 0 ? (seats.length < MAX_SEATS
       ? (p ? `<div class="row"><span>Joining as ${avHTML(p.av, 20)} <b>${esc(p.name)}</b></span><label>Your deck <select id="jDeck">${opts}</select></label><button class="primary" id="jJoin">Join</button></div>`
            : `<div class="row"><button class="primary" id="jProfile">Make your profile to join</button><span class="dim">just a name and a picture</span></div>`) +
@@ -16132,7 +16274,7 @@ async function renderLobby() {
     ${host ? `<div class="row"><label>Table size <select id="jSize"><option value="0" ${!size ? 'selected' : ''}>Only the people here</option>${[2, 3, 4, 5, 6, 7, 8].map(k => `<option value="${k}" ${k === size ? 'selected' : ''}>${k} seats, bots take the empty ones</option>`).join('')}</select></label>
         <label>Bots play <select id="jBotDeck"><option value="">a random deck of mine</option>${opts}</select></label></div>
         <div class="row"><label>Starting life <input id="jLife" type="number" value="${lob.life || 40}" style="width:70px"></label>
-        <button class="primary" id="jStart" ${seats.length ? '' : 'disabled'}>Start game (${seats.length} player${seats.length === 1 ? '' : 's'}${nBots ? ` + ${nBots} bot${nBots === 1 ? '' : 's'}` : ''})</button><button id="jLeave" class="danger">Leave room</button></div>`
+        <button class="primary" id="jStart" ${seats.length && !reviewStuck(seats).length ? '' : 'disabled'}>Start game (${seats.length} player${seats.length === 1 ? '' : 's'}${nBots ? ` + ${nBots} bot${nBots === 1 ? '' : 's'}` : ''})</button><button id="jLeave" class="danger">Leave room</button></div>`
       : `<p class="dim" style="margin:0">Waiting for the host to start the game…${nBots ? ` Bots will take the ${nBots} empty seat${nBots === 1 ? '' : 's'}.` : ''}</p>`}
     <div class="row"><span class="dim" style="font-size:12px;flex:1">${netStatus()}</span>${mine < 0 ? '<button id="jBack" class="danger">Leave room</button>' : !host ? '<button id="jLeave" class="danger">Leave room</button>' : ''}</div>`;
   $$('[data-copy]', s).forEach(b => b.onclick = async () => { try { await navigator.clipboard.writeText(b.dataset.copy); toast('Invite link copied. Paste it to your friends.'); } catch { toast('Select the link and press Ctrl+C'); } });
@@ -16149,17 +16291,19 @@ async function renderLobby() {
   if ($('#jBack')) $('#jBack').onclick = () => netLeave();
   if ($('#jProfile')) $('#jProfile').onclick = async () => { if (await requireProfile()) { if (NET) { NET.cid = clientId(); renderLobby(); } } };
   if ($('#jDeck')) { const cur = mine >= 0 ? decks.find(x => x.name === seats[mine].deckName) : p && decks.find(x => x.id === p.deck); if (cur) $('#jDeck').value = cur.id; }
-  if ($('#jJoin')) $('#jJoin').onclick = () => {
+  if ($('#jJoin')) $('#jJoin').onclick = async () => {
     const me1 = me(), deck = decks.find(x => x.id === $('#jDeck').value);
     if (!me1) return renderLobby();
     if (!deck) return toast('Make a deck first (Decks tab)');
-    if (deckBlock(deck)) return toast(deckBlock(deck), 6000);
     me1.deck = deck.id; profSave();
+    await legalityFor(deck); if (!NET) return;
+    if (deckReview(deck)) toast(`"${deck.name}" is not a legal Commander deck: the others in the room will be asked if it can be played.`, 5000);
     netModify(d => { if (d.game) return false; const ss = d.lobby.seats; if (ss.some(x => x.cid === NET.cid) || ss.length >= MAX_SEATS) return false; ss.push(seatFrom(me1.name, deck)); });
   };
-  if ($('#jSwap')) $('#jSwap').onclick = () => {
+  if ($('#jSwap')) $('#jSwap').onclick = async () => {
     const deck = decks.find(x => x.id === $('#jDeck').value); if (!deck) return;
-    if (deckBlock(deck)) return toast(deckBlock(deck), 6000);
+    await legalityFor(deck); if (!NET) return;
+    if (deckReview(deck)) toast(`"${deck.name}" is not a legal Commander deck: the others in the room will be asked if it can be played.`, 5000);
     netModify(d => { const st = d.lobby.seats.find(x => x.cid === NET.cid); if (!st) return false; Object.assign(st, seatFrom(st.name, deck)); });
   };
   if ($('#jLeave')) $('#jLeave').onclick = async () => {
@@ -16169,6 +16313,11 @@ async function renderLobby() {
     await netModify(d => { d.lobby.seats = d.lobby.seats.filter(x => x.cid !== NET.cid); if (d.lobby.host === NET.cid && d.lobby.seats.length) d.lobby.host = d.lobby.seats[0].cid; });      // someone else hosts from now on
     netLeave();
   };
+  $$('[data-vote]', s).forEach(b => b.onclick = () => {
+    const cid = b.dataset.cid, val = b.dataset.vote === 'no' ? 'no' : 'ok';
+    netModify(d => { const st = d.lobby && !d.game && (d.lobby.seats || []).find(z => z.cid === cid); if (!st || !st.review || typeof st.review !== 'object' || st.cid === NET.cid) return false; if (!st.review.votes || typeof st.review.votes !== 'object') st.review.votes = {}; st.review.votes[NET.cid] = val; });
+  });
+  if ($('#rvFix')) $('#rvFix').onclick = () => fixStart();
   if ($('#jLife')) $('#jLife').onchange = e => netModify(d => { d.lobby.life = +e.target.value || 40; });
   if ($('#jSize')) $('#jSize').onchange = e => netModify(d => { d.lobby.size = +e.target.value || 0; });
   if ($('#jBotDeck')) { if (decks.some(x => x.id === botDeckChoice)) $('#jBotDeck').value = botDeckChoice; $('#jBotDeck').onchange = e => { botDeckChoice = e.target.value; }; }
@@ -16177,6 +16326,8 @@ async function renderLobby() {
     netModify(d => {
       if (d.game || !d.lobby.seats.length) return false;
       d.lobby.seats = d.lobby.seats.filter(s => s.bot || Array.isArray(s.entries) || !isAway(s.cid));
+      const stuck = reviewStuck(d.lobby.seats);
+      if (stuck.length) { toast(`Waiting for the room to accept ${stuck.map(s => s.name).join(' and ')}'s deck`, 4500); return false; }
       const noDeck = d.lobby.seats.filter(s => !s.bot && !Array.isArray(s.entries));
       if (noDeck.length) { toast(`Waiting for ${noDeck.map(s => s.name).join(' and ')} to have a deck again: their game puts it back, or they pick one`, 4500); return false; }
       const all = d.lobby.seats.slice(), want = Math.min(d.lobby.size == null ? 4 : d.lobby.size, MAX_SEATS);

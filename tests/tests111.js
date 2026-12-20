@@ -59,7 +59,7 @@ window.addEventListener('load', () => setTimeout(async () => {
     roomPut = async (room, v, d) => { if (v !== ROOM.v) return { conflict: true, v: ROOM.v, data: JSON.parse(JSON.stringify(ROOM.data)) }; ROOM = { v: v + 1, data: JSON.parse(JSON.stringify(d)) }; puts++; return { ok: true, v: ROOM.v }; };
     roomGet = async (room, v) => (ROOM.v > v ? { v: ROOM.v, data: JSON.parse(JSON.stringify(ROOM.data)) } : { v: ROOM.v });
     getInfo = async () => (serverInfo = { lan: [], isHost: true, build: 'b1' });
-    const dk = newDeck('Ann Deck'); dk.cards = [{ id: land.id, n: 60, cmdr: false }];
+    const dk = newDeck('Ann Deck', 'casual'); dk.cards = [{ id: land.id, n: 60, cmdr: false }];      // casual: a 60-card Commander deck would need the room's approval first
     const seats0 = [{ cid: 'c-ann', name: 'Ann', deckName: 'Ann Deck', count: 60, entries: [{ card: land, n: 60, cmdr: false }] }, { cid: 'c-bob', name: 'Bob', deckName: 'Bob Deck', count: 60, entries: [{ card: land, n: 60, cmdr: false }] }, { bot: true, cid: 'bot-1', name: 'Botty', deckName: 'X', count: 60, entries: [{ card: land, n: 60, cmdr: false }] }];
     const g0 = buildGame(seats0, 40, false); g0.online = true; g0.over = true; g0.players[1].lost = true; g0.players[2].lost = true; g0.rules = true;
     ROOM = { v: 5, data: { lobby: { host: 'c-ann', life: 40, seats: seats0.map(({ entries, ...r }) => r) }, game: packGame(g0), gv: 3 } };

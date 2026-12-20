@@ -63,11 +63,13 @@ DECKS
   - On the Cards tab, a card outside those colours is refused.
   - A pasted decklist can still bring wrong colours in. The Decks tab then
     lists them in red, with a "Remove them" button.
-  - A deck with cards outside its colours can't be used to create or join a
-    room or to start a game, and bots are never given one.
+  - A deck with cards outside its colours can't be used to start a game on
+    this computer, and bots are never given one. In a room it can be used
+    if the others agree (see ILLEGAL DECKS IN A ROOM, below).
   - The Decks tab also warns about extra copies (only basic lands may
-    repeat) and a card count that isn't 100, but those don't stop you
-    playing.
+    repeat), a card count that isn't 100, no commander marked, and illegal
+    cards: custom cards, and cards Scryfall lists as banned or not legal in
+    Commander. None of those stop you playing on this computer.
   - Decks set to another format (casual, modern...) are not checked.
 - "+ Add the built-in decks" on the Decks tab adds five Commander decks, one
   for each colour, if you want them. Nothing is added unless you press it.
@@ -81,6 +83,30 @@ DECKS
   If an earlier version had put Freedom Fire, The Ur-Dragon or Soverpain in
   your list, they were taken off once and set aside; the same button brings
   those back exactly as they were, and then offers the five.
+
+ILLEGAL DECKS IN A ROOM
+- A Commander deck is "illegal" when the Decks tab warns about it: cards
+  outside the commander's colours, extra copies, custom cards, cards that are
+  banned or not legal in Commander, no commander marked, or not 100 cards.
+- You can still pick such a deck in a room (create, join, "Use this deck"),
+  but the others have to agree. The lobby shows everyone the cards that make
+  it illegal and why, with Approve and Reject buttons for each of the other
+  people there. Bots don't vote, and nor does someone who has gone quiet.
+- Half or more of the others rejecting means the player has to fix the deck.
+  More than half approving settles it the other way. Nobody else in the room
+  means nobody to ask. Votes can be changed until the deck is replaced.
+- The host can't start the game while a deck is waiting for votes or was
+  rejected; the lobby says whose.
+- "Fix my deck…" opens a screen like the Decks tab on a COPY of the deck:
+  replace, add or remove cards (Quick add, Import, the Cards tab, the + and −
+  buttons all work on the copy). A bar at the top says what is still wrong;
+  "Use this deck in the room" works once it is legal. Cancel drops the copy.
+- The copy is only for that room's game. Your saved deck is not changed, and
+  nothing of the copy is saved. Back in the lobby after a game, your saved
+  deck is put back, so an illegal one is voted on again.
+- Scryfall's word on banned cards is asked once for cards an earlier version
+  saved without it (when you open the Decks tab, pick a deck, or join), so it
+  needs the internet that one time.
 
 PROFILES, SIGN IN AND SIGN OUT
 - Your profile is at the top right of the page: a name, a picture, an
