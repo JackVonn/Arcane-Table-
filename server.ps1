@@ -400,11 +400,13 @@ function Test-PublicReady {
 # dropped): from then on the tunnel program only hears "Tunnel not found" and the link is gone for good. Seen in its log,
 # the link is dropped here too, so the room says so and offers a new one instead of showing a dead link.
 $script:LinkDied = $false; $script:DeadAt = [DateTime]::MinValue
+# Only the log of the tunnel started by THIS run is read: a leftover tunnel program from an earlier run keeps writing "Tunnel not found" into
+# the file it was given, and that must never make a working new link look dead.
 function Test-TunnelDead {
-  if (-not $script:PublicUrl -or -not $script:tunnel) { return }
+  if (-not $script:PublicUrl -or -not $script:tunnel -or -not $script:TunnelLog) { return }
   if (([DateTime]::UtcNow - $script:DeadAt).TotalSeconds -lt 4) { return }
   $script:DeadAt = [DateTime]::UtcNow
-  $t = ''; try { $t = ((Get-Content (Join-Path $CacheDir 'tunnel.log') -Tail 60 -ErrorAction Stop) -join "`n") -replace "`0", '' } catch { return }
+  $t = ''; try { $t = ((Get-Content $script:TunnelLog -Tail 60 -ErrorAction Stop) -join "`n") -replace "`0", '' } catch { return }
   if ($t.LastIndexOf('Tunnel not found') -gt $t.LastIndexOf('Registered tunnel connection')) {
     try { if (-not $script:tunnel.HasExited) { Stop-Process -Id $script:tunnel.Id -Force -ErrorAction SilentlyContinue } } catch {}
     $script:PublicUrl = $null; $script:PublicReady = $false; $script:LinkDied = $true
@@ -428,7 +430,7 @@ function Invoke-Info($req, $res) {
 # It gives this computer a random https://....trycloudflare.com address that forwards to the game.
 # Anyone who has that address can reach the game pages and rooms while this window is open.
 $script:PublicUrl = $null
-$script:tunnel = $null
+$script:tunnel = $null; $script:TunnelLog = $null
 function Get-Cloudflared {
   @((Join-Path $Root 'cloudflared.exe'), (Get-Command cloudflared -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source)) |
     Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
@@ -448,13 +450,26 @@ function Get-CloudflaredDownload {
     Move-Item $tmp $dest -Force
   } finally { $dl.Dispose() }
 }
+# A tunnel program left over from an earlier run of this server (its window was closed, or the script was started again) is still running:
+# it serves nothing, keeps retrying and keeps writing into the log it was given. Stopped before a new tunnel starts (never the current one).
+function Stop-StaleTunnels {
+  try {
+    $mine = if ($script:tunnel) { $script:tunnel.Id } else { -1 }
+    $mark = [regex]::Escape("--url http://localhost:$Port") + '(\s|$)'
+    Get-CimInstance Win32_Process -Filter "Name='cloudflared.exe'" -ErrorAction Stop |
+      Where-Object { $_.ProcessId -ne $mine -and $_.CommandLine -match $mark } |
+      ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue; Write-Host "  Internet    : stopped a leftover tunnel program from an earlier run (process $($_.ProcessId))" -ForegroundColor DarkGray }
+  } catch {}
+}
 function Start-Tunnel {
   if ($script:PublicUrl -and $script:tunnel -and -not $script:tunnel.HasExited) { return $script:PublicUrl }
   $script:PublicUrl = $null; $script:PublicReady = $false; $script:LinkDied = $false
   if ($script:tunnel -and -not $script:tunnel.HasExited) { Stop-Process -Id $script:tunnel.Id -Force -ErrorAction SilentlyContinue }
   $cf = Get-Cloudflared
   if (-not $cf) { return $null }
-  $log = Join-Path $CacheDir 'tunnel.log'; Remove-Item $log -ErrorAction SilentlyContinue
+  Stop-StaleTunnels
+  Get-ChildItem -LiteralPath $CacheDir -Filter 'tunnel*.log' -ErrorAction SilentlyContinue | Remove-Item -ErrorAction SilentlyContinue      # earlier logs (one a leftover program still holds stays, and is never read)
+  $log = Join-Path $CacheDir ('tunnel-' + [DateTime]::UtcNow.ToString('yyyyMMddHHmmssfff') + '.log'); $script:TunnelLog = $log
   $script:tunnel = Start-Process $cf -ArgumentList @('tunnel', '--no-autoupdate', '--url', "http://localhost:$Port", '--http-host-header', "localhost:$Port") -RedirectStandardError $log -WindowStyle Hidden -PassThru
   for ($i = 0; $i -lt 50 -and -not $script:PublicUrl; $i++) {
     Start-Sleep -Milliseconds 500

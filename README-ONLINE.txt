@@ -43,6 +43,12 @@ THE INVITE LINK
 - Only the host computer can open the link; friends can't do it from their
   side. "Play online (internet link).bat" opens it straight away at start-up
   once the tunnel program is there.
+- If the link says it was dropped: Cloudflare throws a quick link away after
+  the computer slept or the network cut out. Press "Open to online players"
+  again for a new one. The game also stops any tunnel program left over from
+  an earlier run before it starts a new one (a leftover one used to write its
+  "Tunnel not found" retries into the shared log and make a working new link
+  look dead). Each tunnel now has a log of its own, cache/tunnel-<time>.log.
 
 
 FRIENDS ON THE SAME WI-FI (no internet link needed)
