@@ -31,7 +31,7 @@ window.addEventListener('load', () => setTimeout(async () => {
     ok('the old table size and "Bots play" controls are gone', !$('#jSize') && !/Table size|Only the people here|Bots play|bots take the empty/.test($('#setup').textContent), $('#setup').textContent.slice(0, 80));
     ok('there is an Add bot button and a dropdown for the bot\'s deck', !!$('#jAddBot') && $('#jAddBot').textContent === 'Add bot' && !!$('#jBotDeck'));
     const optNames = [...$('#jBotDeck').options].map(o => o.textContent);
-    ok('the dropdown offers a random deck and each of the host\'s decks', optNames.length === 3 && /random/.test(optNames[0]) && optNames.some(n => /^Test deck \(40\)$/.test(n)) && optNames.some(n => /^Second deck \(40\)$/.test(n)), optNames.join(' | '));
+    ok('the dropdown offers a random deck and each of the host\'s decks', optNames.length === 3 && /random/.test(optNames[0]) && optNames.some(n => /^Test deck \(40\) · G$/.test(n)) && optNames.some(n => /^Second deck \(40\) · G$/.test(n)), optNames.join(' | '));
     ok('a new room has no bots: just the host', seatsNow().length === 1 && /Start game \(1 player\)/.test($('#jStart').textContent), $('#jStart').textContent);
     const idOf = nm => decks.find(d => d.name === nm).id;
     const addBot = async val => { const n = seatsNow().length; $('#jBotDeck').value = val; $('#jBotDeck').dispatchEvent(new Event('change')); $('#jAddBot').click(); return await until(() => seatsNow().length === n + 1); };
@@ -104,7 +104,7 @@ window.addEventListener('load', () => setTimeout(async () => {
     ok('Mike leaves the room', await until(() => !NET), String(!!NET));
     ok('Helda is the host now (never a bot) and the bots are still there', await until(() => W(`NET.data.lobby.host === clientId() && NET.data.lobby.seats.filter(s => s.bot).length === 2 && NET.data.lobby.seats.length === 3`)), W(`JSON.stringify(NET.data.lobby.seats.map(s => [s.name, !!s.bot])) + ' host ' + NET.data.lobby.host`));
     ok('Helda gets the Add bot button and the Remove buttons', await until(() => W(`!!$('#jAddBot') && !!$('#jBotDeck') && document.querySelectorAll('[data-rmbot]').length === 2`)));
-    ok('her dropdown lists only her own decks', W(`[...$('#jBotDeck').options].map(o => o.textContent).join('|')`) === 'a random deck of mine|Test deck (40)', W(`[...$('#jBotDeck').options].map(o => o.textContent).join('|')`));
+    ok('her dropdown lists only her own decks', W(`[...$('#jBotDeck').options].map(o => o.textContent).join('|')`) === 'a random deck of mine|Test deck (40) · G', W(`[...$('#jBotDeck').options].map(o => o.textContent).join('|')`));
     await wait(1200);
     ok('Helda\'s deck is in her seat again', await until(() => W(`NET.data.lobby.seats.filter(s => !s.bot).every(s => Array.isArray(s.entries))`)));
     // the bots were picked with Mike's decks; the new host starts: a bot whose deck she doesn't have plays one of hers

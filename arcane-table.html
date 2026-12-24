@@ -100,6 +100,9 @@ label{color:var(--dim)}
 .ditem{padding:7px 10px;border:1px solid var(--line);border-radius:6px;cursor:pointer;background:var(--panel);display:flex;justify-content:space-between;gap:6px}
 .ditem.on{border-color:var(--gold);background:#2a2416}
 .ditem small{color:var(--dim)}
+.pips{display:inline-flex;gap:2px;vertical-align:middle;margin-right:6px}
+.pip{width:14px;height:14px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:9px;font-weight:700;line-height:1;border:1px solid #ffffff55;color:#14161c}
+.pip.W{background:#f8f2cf}.pip.U{background:#6fb4ea}.pip.B{background:#4b3d55;color:#fff}.pip.R{background:#e8664a}.pip.G{background:#52a96b}.pip.C{background:#b8bcc4}
 #deckMain{flex:1;min-width:0;overflow:auto}
 .dhead{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
 .dhead input{font-size:16px;width:320px}
@@ -1215,6 +1218,17 @@ function deckIdentity(d) {
   const id = new Set(); cmd.forEach(c => colorIdentity(c).forEach(x => id.add(x)));
   return { cmd, id };
 }
+// The colours of the cards in a deck (their colour identity), in the usual order W U B R G. A deck that has cards but none with a colour is colourless: ['C'].
+function deckColors(d) {
+  const set = new Set(); let any = false;
+  for (const e of d.cards || []) { const c = Cards.byId.get(e.id); if (!c) continue; any = true; colorIdentity(c).forEach(x => set.add(x)); }
+  const cs = ['W', 'U', 'B', 'R', 'G'].filter(x => set.has(x));
+  return cs.length ? cs : any ? ['C'] : [];
+}
+// Round markers for those colours (only the five letters and C can get in: nothing from a card or a deck name)
+const pipsHTML = cs => cs.length ? `<span class="pips" title="${cs[0] === 'C' ? 'colourless' : cs.map(c => COLOR_NAME[c]).join(', ')}">${cs.map(c => `<span class="pip ${c}">${c}</span>`).join('')}</span>` : '';
+// "· WUG" after a deck's name in a list to pick from
+const colorTag = d => { const cs = deckColors(d); return cs.length ? ' · ' + cs.join('') : ''; };
 // Why this card can't go in this deck ('' = it can)
 function whyNotInDeck(d, card) {
   const di = deckIdentity(d); if (!di) return '';
@@ -1544,7 +1558,7 @@ function groupOf(c) {
 function renderDecks() {
   if (!curDeck && decks.length) curDeck = decks[0];
   $('#deckList').innerHTML = decks.map(d =>
-    `<div class="ditem ${curDeck && d.id === curDeck.id ? 'on' : ''}" data-id="${d.id}"><span>${esc(d.name)}</span><small>${deckCount(d)} · ${esc(d.format)}</small></div>`).join('');
+    `<div class="ditem ${curDeck && d.id === curDeck.id ? 'on' : ''}" data-id="${d.id}"><span>${pipsHTML(deckColors(d))}${esc(d.name)}</span><small>${deckCount(d)} · ${esc(d.format)}</small></div>`).join('');
   renderCustoms();
   const m = $('#deckMain');
   if (!decks.length) $('#deckList').innerHTML = '<div class="dim">No decks yet.</div>';
@@ -1575,7 +1589,7 @@ function renderDecks() {
     <div class="dhead">
       <input id="dName" value="${esc(d.name)}">
       <select id="dFormat">${['commander', 'casual', 'standard', 'pioneer', 'modern', 'legacy', 'vintage', 'pauper'].map(f => `<option ${f === d.format ? 'selected' : ''}>${f}</option>`).join('')}</select>
-      <span class="dim">${deckCount(d)} cards${d.cards.some(e => e.comp && !e.cmdr) ? ' + companion' : ''}${missing ? ` · ${missing} not cached` : ''}</span>
+      ${pipsHTML(deckColors(d))}<span class="dim">${deckCount(d)} cards${d.cards.some(e => e.comp && !e.cmdr) ? ' + companion' : ''}${missing ? ` · ${missing} not cached` : ''}</span>
       <button id="dupDeck">Duplicate</button>
       <button id="delDeck" class="danger">Delete</button>
     </div>
@@ -17407,10 +17421,11 @@ function profRecord() {
 
 /* ---------- The Play tab before a game: rooms first, then playing on this computer ---------- */
 function renderSetup() {
+  if (INVITE && !NET && !G) return renderInvite();      // an invitation nobody has answered yet stays on the screen: the saved decks finishing to load, or a new profile, must not draw this page over it
   $('#table').style.display = 'none'; const s = $('#setup'); s.style.display = 'flex';
   const n = +(s.dataset.n || 3), p = me();
   const prev = $$('.seat', s).map(x => ({ name: $('input', x).value, deck: $('select.deck', x).value, kind: $('select.kind', x).value }));
-  const opts = decks.map(d => `<option value="${d.id}">${esc(d.name)} (${deckCount(d)})</option>`).join('');
+  const opts = decks.map(d => `<option value="${d.id}">${esc(d.name)} (${deckCount(d)})${colorTag(d)}</option>`).join('');
   s.innerHTML = `${decks.length ? '' : '<p style="margin:0;padding:8px 12px;border:1px solid var(--gold);border-radius:8px">You have no decks yet. Open the <b>Decks</b> tab and make one first, then come back here to play.</p>'}<h2>Play online with friends</h2>
     <p class="dim" style="margin:0">Create a room, send the invite link, and each friend plays from their own computer with their own deck. Everyone only sees their own hand.</p>
     <div class="row"><label>Your deck <select id="onDeck">${opts}</select></label><button class="primary" id="onCreate" style="font-size:16px;padding:9px 22px">＋ Create room</button></div>
@@ -17548,9 +17563,9 @@ async function renderLobby() {
     if (here && here !== info.public) links.push(['This link', `${here}/${page}#room=${NET.room}`]);
     (Array.isArray(info.lan) ? info.lan : []).forEach(o => links.push(['Same Wi-Fi', `${o}/${page}#room=${NET.room}`]));
   }
-  const opts = decks.map(x => `<option value="${x.id}">${esc(x.name)} (${deckCount(x)})</option>`).join('');
+  const opts = decks.map(x => `<option value="${x.id}">${esc(x.name)} (${deckCount(x)})${colorTag(x)}</option>`).join('');
   const usableDecks = decks.filter(x => deckCount(x) > 0 && !deckBlock(x));          // bots only get decks that are allowed
-  const botOpts = `<option value="">a random deck of mine</option>` + usableDecks.map(x => `<option value="${x.id}">${esc(x.name)} (${deckCount(x)})</option>`).join('');
+  const botOpts = `<option value="">a random deck of mine</option>` + usableDecks.map(x => `<option value="${x.id}">${esc(x.name)} (${deckCount(x)})${colorTag(x)}</option>`).join('');
   const getLink = !rb && info.isHost && !info.public
     ? `<div class="row"><button class="primary" id="jTunnel" ${tunnelBusy ? 'disabled' : ''} style="font-size:15px;padding:8px 18px">${tunnelBusy ? 'Opening to online players… (up to a minute the first time)' : '🌐 Open to online players'}</button></div>
        <small class="dim">This opens a free Cloudflare link (https://…trycloudflare.com) to this computer so friends anywhere can join. ${info.hasTunnelProgram ? '' : "The first time, it downloads Cloudflare's small tunnel program into the game folder. "}Anyone who has the link can reach this game while the black server window is open. It closes when you close that window, and is different each time.</small>`
