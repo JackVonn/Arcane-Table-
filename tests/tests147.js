@@ -66,6 +66,17 @@ window.addEventListener('load', () => setTimeout(async () => {
     }
     $('#tvKind').value = 'split'; render(); await wait(60);
 
+    // --- blocks are secret from the other players until every defender is done: a blocker must not give itself away by leaving its pile ---
+    {
+      game(2, false); const mineA = put(bear, 0), t1 = put(bear, 1), t2 = put(bear, 1);
+      G.phase = 'block'; mineA.atkP = 1; mineA.atk = 'Ana'; t1.blk = mineA.uid;
+      const keepNet = NET, keepOnline = G.online; NET = { me: 0 }; G.online = true; render(); await wait(60);
+      ok('while blocks are secret, a blocking creature is not set apart from its identical ones', blkSecret(1) && !!el(t1.uid).closest('.lstack') && el(t1.uid).closest('.lstack') === el(t2.uid).closest('.lstack'), `${blkSecret(1)} ${piles().join(' | ')}`);
+      G.blkDone = true; render(); await wait(60);
+      ok('…once the step is over it shows (it stands apart)', !blkSecret(1) && !el(t1.uid).closest('.lstack'), piles().join(' | '));
+      delete G.blkDone; G.online = keepOnline; NET = keepNet; G.phase = 'main1'; render(); await wait(40);
+    }
+
     // --- the attack step: glow, All attack, and a click on one card of a pile ---
     game(2); const ready = [0, 1, 2].map(() => put(bear, 0)), slept = put(wolf, 0, { sick: true }), twin = put(wolf, 0);
     G.phase = 'attack'; render(); hintPlayable(); await wait(100);

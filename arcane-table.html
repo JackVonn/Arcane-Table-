@@ -3254,9 +3254,9 @@ function stackSigOf(x, bp, am) {
       ks = [...kws(x, bp)].sort().join();
       if (canControl(bp) && abilitiesOf(cardNow(x)).some(a => a.zone === 'battlefield')) act = usableNow(x, bp) ? 1 : 2;      // one that can use its ability does not hide among those that cannot
     }
-    const ctr = Object.keys(x.counters || {}).filter(k => x.counters[k]).sort().map(k => k + ':' + x.counters[k]).join();
+    const ctr = Object.keys(x.counters || {}).filter(k => x.counters[k]).sort().map(k => k + ':' + x.counters[k]).join(), hid = x.blk != null && blkSecret(bp);      // a block that is still secret does not show
     return JSON.stringify([c.name, x.token ? [c.type, c.pt, c.text, c.mana] : 0, !!x.copy, !!x.tapped, sick, pts, ks, act, ctr, x.dmg || 0,
-      x.atkP, x.atk, x.atkPW, !!x.atkPend, !!x.atkTapped, x.blk, x.blkX, !!x.flipped, !!x.solved, x.pair, !!x.suspected, !!x.detain, x.level, !!(x.enc && x.enc.length), !!x.prep, !!c.ovT, x.saddledT === turnKey()]);
+      x.atkP, x.atk, x.atkPW, !!x.atkPend, !!x.atkTapped, hid ? null : x.blk, hid ? null : x.blkX, !!x.flipped, !!x.solved, x.pair, !!x.suspected, !!x.detain, x.level, !!(x.enc && x.enc.length), !!x.prep, !!c.ovT, x.saddledT === turnKey()]);
   } catch (e) { return null; }
 }
 // The permanents in the order they stand, with identical ones together: [[a, a, a], [b], …]
