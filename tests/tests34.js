@@ -21,7 +21,7 @@ window.addEventListener('load', () => setTimeout(async () => {
 
     // --- attacking: the creature first, then who ---
     game(3); const b1 = put(bear, 0), b2 = put(bear, 0), b3 = put(bear, 0); const pw = put(walker, 2); G.phase = 'attack'; render(); await wait(100);
-    ok('there is no "Attack…" button to press first any more', !$('#atkBox [data-act="atkmenu"]') && /Click a creature, then who it attacks/.test($('#atkBox').textContent), $('#atkBox').textContent);
+    ok('there is no "Attack…" button to press first any more, and no helper text', !$('#atkBox [data-act="atkmenu"]') && !/Click a creature, then who it attacks/.test($('#atkBox').textContent), $('#atkBox').textContent);
     await click(el(b1.uid));
     ok('clicking my creature picks it up: it is marked and nothing is attacked yet', atkSel === b1.uid && b1.atkP == null && el(b1.uid).classList.contains('atksel') && document.body.classList.contains('atkpick') && /Bear attacks… click the player or planeswalker/.test($('#atkBox').textContent));
     await click(opp(1).querySelector('.oppLife .lv'));

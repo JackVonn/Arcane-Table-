@@ -388,6 +388,21 @@ THE TABLE
   player or planeswalker it attacks (anywhere on that player's side
   counts). With only one thing to attack, the creature goes straight in.
   Click an attacking creature again to take it back; Esc lets go.
+- All attack (like Arena): in the attack step an "All attack" button sends
+  in every creature that can attack at once, at the player you pick when
+  there is more than one. The creatures that can attack glow orange; a
+  creature that is summoning sick shows "Zzz" and does not glow. A limit
+  like "no more than one creature can attack you" is kept.
+- Identical permanents pile up in every table style: tokens, basic lands,
+  two of the same card, in the same state (tapped, counters, summoning sick,
+  attacking...) and with nothing attached. A pile shows a count (x5) and
+  every card in it can still be clicked, dragged or right-clicked on its
+  own; a card that attacks or taps leaves the pile.
+- Clicking a permanent that has a mana ability and another ability asks
+  which one to use (a manland: tap for mana, or turn it into a creature).
+- Clicking never untaps anything, as in Arena. A tapped land stays tapped
+  until your untap step. If you tapped the wrong one, press Z or the "Undo
+  mana" button: it takes back the last tap whose mana is not spent yet.
 - Combat looks more like Arena. A creature you choose to attack leans and
   steps forward but is not tapped yet; it taps when you press "Attack with
   N" (a creature with vigilance only steps forward). Blockers step forward

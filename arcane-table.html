@@ -625,7 +625,7 @@ body.atkpick .opp,body.atkpick .opp .ci{cursor:crosshair}
       <div id="boards"></div>
       <div id="stackBox"></div>
       <div id="handbar"></div>
-      <div id="goBox"><div id="goCap"></div><div id="atkBox" style="display:flex;flex-direction:column;gap:4px"></div><button class="primary" data-act="nextphase" id="nextBtn">Next step ▶</button><button data-act="resall" id="resAllBtn" style="display:none" title="Passes priority for you until the whole stack has resolved. Questions are still asked. It stops if another player adds something to the stack.">Resolve all ⏩</button><button id="sideBtn" title="Game menu: turn and phases, settings, dice and tokens, the log, end the game">☰</button></div>
+      <div id="goBox"><div id="goCap"></div><div id="atkBox" style="display:flex;flex-direction:column;gap:4px"></div><button class="primary" data-act="nextphase" id="nextBtn">Next step ▶</button><button data-act="undomana" id="undoBtn" style="display:none" title="Take back the mana you just tapped, as long as it is not spent (the Z key does the same)">↶ Undo mana</button><button data-act="resall" id="resAllBtn" style="display:none" title="Passes priority for you until the whole stack has resolved. Questions are still asked. It stops if another player adds something to the stack.">Resolve all ⏩</button><button id="sideBtn" title="Game menu: turn and phases, settings, dice and tokens, the log, end the game">☰</button></div>
     </div>
     <aside id="tside">
       <div class="row" style="justify-content:space-between;align-items:center"><b style="font-family:Georgia,serif">Game menu</b><button id="sideX" title="Close">✕</button></div>
@@ -3227,6 +3227,44 @@ function bfCardHTML(x, i, am, depth = 0) {
 }
 // how much room a row of permanents takes, counting the tucked cards that peek out
 const attRoom = (cards, am) => cards.reduce((t, x) => t + (am.get(x.uid) || []).length * .2, 0);
+/* Identical permanents pile up the way Arena stacks them: the same card or token, in the same state, with nothing attached to
+   it. A pile is drawn overlapped with a count; every card in it can still be clicked, dragged or right-clicked on its own.
+   stackSig is what has to be the same (null = never piled: face down, enchanted or equipped, picked as a blocker). */
+const SIGC = new Map();      // one redraw looks at each permanent once (it is redone for every table style row)
+function stackSig(x, bp, am) {
+  const ck = x.uid + '|' + bp; if (SIGC.has(ck)) return SIGC.get(ck);
+  const r = stackSigOf(x, bp, am); SIGC.set(ck, r); return r;
+}
+function stackSigOf(x, bp, am) {
+  if (x.faceDown || am.has(x.uid) || x.att != null || x.attP != null || x.uid === selBlk || x.uid === atkSel) return null;
+  const c = x.card;
+  let pts = '', ks = '', sick = 0, act = 0;
+  try {
+    if (G.rules && bp >= 0) {
+      if (isCreature(x)) { pts = pt(x, bp).join('/'); sick = x.sick && !kws(x, bp).has('haste') ? 1 : 0; }
+      ks = [...kws(x, bp)].sort().join();
+      if (canControl(bp) && abilitiesOf(cardNow(x)).some(a => a.zone === 'battlefield')) act = usableNow(x, bp) ? 1 : 2;      // one that can use its ability does not hide among those that cannot
+    }
+    const ctr = Object.keys(x.counters || {}).filter(k => x.counters[k]).sort().map(k => k + ':' + x.counters[k]).join();
+    return JSON.stringify([c.name, x.token ? [c.type, c.pt, c.text, c.mana] : 0, !!x.copy, !!x.tapped, sick, pts, ks, act, ctr, x.dmg || 0,
+      x.atkP, x.atk, x.atkPW, !!x.atkPend, !!x.atkTapped, x.blk, x.blkX, !!x.flipped, !!x.solved, x.pair, !!x.suspected, !!x.detain, x.level, !!(x.enc && x.enc.length), !!x.prep, !!c.ovT, x.saddledT === turnKey()]);
+  } catch (e) { return null; }
+}
+// The permanents in the order they stand, with identical ones together: [[a, a, a], [b], …]
+function stackGroups(cards, bp, am) {
+  const seen = new Map(), out = [];
+  for (const x of cards) {
+    const sg = stackSig(x, bp, am);
+    if (sg == null) { out.push([x]); continue; }
+    let g = seen.get(sg); if (!g) { g = []; seen.set(sg, g); out.push(g); }
+    g.push(x);
+  }
+  return out;
+}
+const stackRoom = (cards, bp, am) => stackGroups(cards, bp, am).reduce((t, g) => t + 1 + (g.length - 1) * .22, 0);      // a pile takes the room of one card and a little more
+const stackHTML = (cards, bp, am) => stackGroups(cards, bp, am).map(g => g.length > 1
+  ? `<div class="lstack" title="${g.length} × ${esc(g[0].card.name)}${g[0].tapped ? ' (tapped)' : ''}">${g.map(x => ciHTML(x, false, bp)).join('')}<span class="lcount">×${g.length}</span></div>`
+  : bfCardHTML(g[0], bp, am)).join('');
 function ciHTML(x, hidden = false, bp = -1) {
   const c = x.card, back = x.faceDown || hidden;
   let cls = '', badges = '';
@@ -3234,7 +3272,7 @@ function ciHTML(x, hidden = false, bp = -1) {
     if (isCreature(x)) {
       const [a, b] = pt(x, bp), k = kws(x, bp), base = String(c.pt || '').split('/').map(v => parseInt(v, 10) || 0);
       badges += `<div class="ptb ${x.dmg ? 'hurt' : (a !== base[0] || b !== (base[1] || 0)) ? 'up' : ''}" title="${esc([...k].join(', ') || 'no keywords')}">${a}/${b}${x.dmg ? ' −' + x.dmg : ''}</div>`;
-      if (x.sick && !k.has('haste')) cls += ' sick';
+      if (x.sick && !k.has('haste')) { cls += ' sick'; badges += '<div class="zzz" title="Summoning sick: it came under its controller\'s control this turn, so it can\'t attack or use {T} abilities until their next turn begins">Zzz</div>'; }
     }
     if (x.atkP != null) cls += ' atking' + (x.atkPend ? ' atkpend' : '');
     const hid = x.blk != null && blkSecret(bp);
@@ -3314,6 +3352,7 @@ function render() {
   if (G.online) { const me = NET ? NET.me : -1; G.viewHand = me >= 0 ? me : 0; G.revealed = me >= 0; }
   for (const pl of G.players) if (!pl.z.stack) pl.z.stack = [];      // games saved before the stack existed
   if (G.rules) checkState();
+  SIGC.clear();
   if (G.over) profRecord();                  // a finished game goes on the signed-in profile's record
   $('#setup').style.display = 'none'; $('#table').style.display = 'flex';
   const AM = attachMap();
@@ -3322,8 +3361,7 @@ function render() {
     // lands, and mana rocks (artifacts that are not creatures and make mana), go in the back row, piled up by name
     const isBack = x => { if (x.faceDown) return false; const t = x.card.type.split(' // ')[0]; return (/\bLand\b/.test(t) && !/Creature/.test(x.card.type)) || (/\bArtifact\b/.test(t) && !isCreature(x) && x.att == null && manaAbilities(x.card).length > 0); };
     const lands = bf.filter(isBack);
-    const alone = x => !AM.has(x.uid);                        // a land with an Aura on it is not piled with the others
-    const piled = (() => { const gs = new Map(); for (const x of lands) { const k = alone(x) ? x.card.name + (x.tapped ? '|t' : '|u') : 'u' + x.uid; if (!gs.has(k)) gs.set(k, []); gs.get(k).push(x); } return [...gs.values()].map(g => g.length > 1 ? `<div class="lstack" title="${g.length} × ${esc(g[0].card.name)}${g[0].tapped ? ' (tapped)' : ''}">${g.map(x => ciHTML(x, false, i)).join('')}<span class="lcount">×${g.length}</span></div>` : bfCardHTML(g[0], i, AM)).join(''); })();
+    const piled = stackHTML(lands, i, AM);
     const other = bf.filter(x => !lands.includes(x));
     return `<div class="pboard ${i === G.active ? 'active' : ''}" data-p="${i}">
       <div class="phead">${avOf(pl) ? avHTML(avOf(pl), 24) + ' ' : ''}${presenceDot(pl.cid)}<b>${esc(pl.name)}</b>${i === G.active ? '<span class="tag">TURN</span>' : ''}${pl.bot ? '<span class="tag" style="background:var(--accent)">BOT</span>' : ''}${pl.lost ? `<span class="tag" style="background:var(--red);color:#fff">${pl.forfeit ? 'FORFEIT' : 'OUT'}</span>` : ''}
@@ -3338,7 +3376,7 @@ function render() {
         ${cmdDmgHTML(pl)}
       </div>
       <div class="pbody">
-        <div class="bf drop" data-zone="battlefield"><div class="bfrow">${other.map(x => bfCardHTML(x, i, AM)).join('')}</div><div class="bfrow land">${piled}</div></div>
+        <div class="bf drop" data-zone="battlefield"><div class="bfrow">${stackHTML(other, i, AM)}</div><div class="bfrow land">${piled}</div></div>
         <div class="piles">${pileHTML(pl, 'library')}${pileHTML(pl, 'graveyard')}${pileHTML(pl, 'exile')}${pileHTML(pl, 'command')}</div>
       </div></div>`;
   };
@@ -3468,7 +3506,7 @@ function stageHTML(focus) {
   const sw = a.lr * .95, sh = a.lr * 1.3, sx = a.lr * 2.1, sy = a.ld + a.lr * .17;
   const AM = attachMap();
   const box = (cards, i, x, W, y0, H) =>
-    `<div class="wband drop" data-zone="battlefield" style="left:${UU(x)};top:${UU(y0)};width:${UU(W)};height:${UU(H)};--cw:${UU(fitCw((cards.length || 1) + attRoom(cards, AM), W, H))}">${cards.map(c => bfCardHTML(c, i, AM)).join('')}</div>`;
+    `<div class="wband drop" data-zone="battlefield" style="left:${UU(x)};top:${UU(y0)};width:${UU(W)};height:${UU(H)};--cw:${UU(fitCw((stackRoom(cards, i, AM) || 1) + attRoom(cards, AM), W, H))}">${stackHTML(cards, i, AM)}</div>`;
   const band = (cards, i, y0, y1) => { const W = 2 * hw(y0) * .96; return box(cards, i, -W / 2, W, y0, y1 - y0); };
   // Wide tables (3 and 4 players) have room either side of the life circle: lands go there, everything else gets the middle
   const pockX = sx + sw / 2 + 10, pockW = hw(dOut) * .97 - pockX, pockH = a.d2 - dOut, pockets = pockW >= 120 && pockH >= 60;
@@ -3476,13 +3514,13 @@ function stageHTML(focus) {
     const rot = ((i - base + N) % N) * 360 / N;                             // you sit at the bottom; turn order goes clockwise
     const bf = pl.z.battlefield.filter(x => !AM.tucked.has(x.uid)), gy = pl.z.graveyard;
     const lands = bf.filter(x => !x.faceDown && /\bLand\b/.test(x.card.type.split(' // ')[0]) && !/Creature/.test(x.card.type));
-    const other = bf.filter(x => !lands.includes(x));
+    const other = bf.filter(x => !lands.includes(x)), lg = stackGroups(lands, i, AM), lh = Math.ceil(lg.length / 2);      // the two pockets share the piles, not the cards
     const slot = (zone, side, inner, n, tip) =>
       `<div class="wslot drop" data-zone="${zone}" data-act="view" title="${tip}" style="left:${UU(side * sx - sw / 2)};top:${UU(sy - sh / 2)};width:${UU(sw)};height:${UU(sh)};--cw:${UU(sw)}">${inner}<span class="wcount">${n}</span></div>`;
     return `<div class="wedge ${i === G.active ? 'active' : ''} ${pl.lost ? 'lost' : ''}" data-p="${i}" style="left:${UU(a.cx - 330)};top:${UU(a.cy)};transform:rotate(${rot.toFixed(2)}deg)">
       <div class="wzone drop" data-zone="battlefield" style="left:${UU(-a.B / 2)};top:0;width:${UU(a.B)};height:${UU(a.A)}"></div>
       ${pockets
-        ? band(other, i, dIn, dOut) + box(lands.slice(0, Math.ceil(lands.length / 2)), i, -pockX - pockW, pockW, dOut, pockH) + box(lands.slice(Math.ceil(lands.length / 2)), i, pockX, pockW, dOut, pockH)
+        ? band(other, i, dIn, dOut) + box(lg.slice(0, lh).flat(), i, -pockX - pockW, pockW, dOut, pockH) + box(lg.slice(lh).flat(), i, pockX, pockW, dOut, pockH)
         : band(other, i, dIn, dMid) + band(lands, i, dMid, dOut)}
       ${slot('library', -1, pl.z.library.length ? '<div class="ci" style="cursor:pointer"><div class="cback"></div></div>' : '', pl.z.library.length, `${esc(pl.name)}: library. Click to draw.`)}
       ${slot('graveyard', 1, gy.length ? ciHTML(gy[gy.length - 1]) : '', gy.length, `${esc(pl.name)}: graveyard. Click to look.`)}
@@ -3625,16 +3663,16 @@ function bfSeatsHTML(focus) {
     const bf = pl.z.battlefield.filter(x => !AM.tucked.has(x.uid)), gy = pl.z.graveyard, ex = pl.z.exile;
     const lands = bf.filter(x => !x.faceDown && /\bLand\b/.test(x.card.type.split(' // ')[0]) && !/Creature/.test(x.card.type));
     const other = bf.filter(x => !lands.includes(x)), front = other.filter(x => x.faceDown || isCreature(x)), back = other.filter(x => !front.includes(x));
-    const box = (cards, x, W, yTop, H, maxCw) => `<div class="wband drop" data-zone="battlefield" style="left:${x.toFixed(1)}px;top:${yTop}px;width:${W.toFixed(1)}px;height:${H}px;--cw:${Math.min(maxCw, fitCw((cards.length || 1) + .4 * cards.filter(c => c.tapped).length + attRoom(cards, AM), W, H)).toFixed(1)}px">${cards.map(c => bfCardHTML(c, i, AM)).join('')}</div>`;      // tapped cards lie sideways and need more room
+    const box = (cards, x, W, yTop, H, maxCw) => `<div class="wband drop" data-zone="battlefield" style="left:${x.toFixed(1)}px;top:${yTop}px;width:${W.toFixed(1)}px;height:${H}px;--cw:${Math.min(maxCw, fitCw((stackRoom(cards, i, AM) || 1) + .4 * cards.filter(c => c.tapped).length + attRoom(cards, AM), W, H)).toFixed(1)}px">${stackHTML(cards, i, AM)}</div>`;      // tapped cards lie sideways and need more room
     const band = (cards, dNear, dFar, maxCw) => { const W = 2 * s.halfAt(dFar) * M * .96; return box(cards, -W / 2, W, -dFar, dFar - dNear, maxCw); };
     const slot = (zone, inner, n, tip, act) => `<div class="wslot drop ${zone === 'command' ? 'bfcmd' : ''}" data-zone="${zone}" ${act ? 'data-act="view"' : ''} title="${tip}" style="left:${(sl[zone] - 55).toFixed(1)}px;top:-185px;width:110px;height:150px;--cw:100px">${inner}${n != null ? `<span class="wcount">${n}</span>` : ''}</div>`;
-    const landW = Math.max(120, sl.hw - 290 - 100), half = Math.ceil(lands.length / 2), r0 = s.halfAt(DEPTH) / s.halfAt(0);
+    const landW = Math.max(120, sl.hw - 290 - 100), lg = stackGroups(lands, i, AM), half = Math.ceil(lg.length / 2), r0 = s.halfAt(DEPTH) / s.halfAt(0);
     // creatures stand in front (nearest the middle); artifacts, enchantments and planeswalkers behind them; lands nearest the player
     const rows = back.length ? band(front, 335, DEPTH - 8, 104) + band(back, 180, 325, 96) : band(front, 180, DEPTH - 8, 110);
     return `<div class="wedge bfseat ${i === G.active ? 'active' : ''} ${pl.lost ? 'lost' : ''}" data-p="${i}" data-k="${k}" style="left:${o[0].toFixed(1)}px;top:${o[1].toFixed(1)}px;transform:rotate(${s.rot.toFixed(2)}deg)">
       <div class="bfzone drop" data-zone="battlefield" style="left:${(-s.halfAt(0)).toFixed(1)}px;top:${-DEPTH}px;width:${(2 * s.halfAt(0)).toFixed(1)}px;height:${DEPTH}px;clip-path:polygon(${((1 - r0) * 50).toFixed(1)}% 0,${((1 + r0) * 50).toFixed(1)}% 0,100% 100%,0 100%)"></div>
       ${rows}
-      ${box(lands.slice(0, half), -100 - landW, landW, -168, 136, 92)}${box(lands.slice(half), 100, landW, -168, 136, 92)}
+      ${box(lg.slice(0, half).flat(), -100 - landW, landW, -168, 136, 92)}${box(lg.slice(half).flat(), 100, landW, -168, 136, 92)}
       ${slot('library', pl.z.library.length ? '<div class="ci" style="cursor:pointer"><div class="cback"></div></div>' : '', pl.z.library.length, `${esc(pl.name)}: library. Click to draw.`, true)}
       ${slot('graveyard', gy.length ? ciHTML(gy[gy.length - 1]) : '', gy.length, `${esc(pl.name)}: graveyard. Click to look.`, true)}
       ${slot('exile', ex.length ? ciHTML(ex[ex.length - 1]) : '', ex.length, `${esc(pl.name)}: exile. Click to look.`, true)}
@@ -3856,6 +3894,8 @@ async function doAct(act, p, el, ev) {
     }
     case 'atkmenu': atkPick = true; break;
     case 'atkcancel': atkPick = false; atkSel = null; break;
+    case 'atkall': await attackAll(G.active); break;
+    case 'undomana': { const s = mySeat(); undoMana(s >= 0 ? s : p); break; }
     case 'atkpick': {
       atkPick = false; atkTarget = /^pw:/.test(el.dataset.i) ? el.dataset.i : +el.dataset.i;      // a player's seat, or "pw:<uid>" for a planeswalker
       const able = G.players[G.active].z.battlefield.filter(x => canAttackNow(x, G.active));
@@ -4325,21 +4365,19 @@ $('#play').addEventListener('click', async e => {
           if (x.atkP != null && (selBlk != null || !(usableNow(x, f.p) || manaNow(x).length))) return clickBlock(f);
           if (f.p !== G.active && isCreature(x) && blocksOpen(f.p)) return clickBlock(f);
         }
-        if (!x.tapped && manaNow(x).length) return tapForMana(x, f.p);
-        // a tapped permanent stays tapped until its controller's untap step: no clicking lands back up for more mana
-        if (x.tapped && x.mt && canControl(f.p)) {              // tapped for mana that is still floating: take it back
-          const po = poolOf(G.players[f.p]), need = {}; for (const ch of x.mt.o) need[ch] = (need[ch] || 0) + 1;
-          if (Object.keys(need).every(ch => po[ch] >= need[ch])) {
-            for (const ch in need) po[ch] -= need[ch];
-            if (x.mt.pain) G.players[f.p].life += x.mt.pain;
-            x.tapped = false; x.tapSeen = false; delete x.mt; log(`${G.players[f.p].name} untaps ${x.card.name} again (the mana was not spent)`); return render();
-          }
+        if (!x.tapped && manaNow(x).length) {
+          const more = canUseTap(x, f.p) ? usableAbilities(x, f.p) : [];                // it also has something else to use (Mutavault: tap for mana, or turn it into a creature)
+          if (!more.length) return tapForMana(x, f.p);
+          const i = await pickOption(`${x.card.name}: which ability?`, ['Tap for mana', ...more.map(ab => nameIt(ab.label, x.card))]);
+          const still = findInst(x.uid); if (i == null || !still || still.zone !== 'battlefield') return;
+          return i === 0 ? tapForMana(still.x, still.p) : activate(still, more[i - 1]);
         }
+        // a tapped permanent stays tapped until its controller's untap step: a click never lands it back up (Arena has Undo, the Z key, for mana tapped by mistake)
         // Arena-like: a click on your own permanent uses its ability. After mana, so clicking a land
         // still taps it, and before the dead ends below, so a tapped permanent whose ability needs no
         // {T} (sacrifice it, pay mana, remove a counter) can still be used by clicking it.
         if (usableNow(x, f.p)) return useAbility(f);
-        if (x.tapped) return toast(`${x.card.name} untaps at the start of your turn.`, 3000);
+        if (x.tapped) return toast(`${x.card.name} untaps at the start of your turn.${x.mt && undoableMana(f.p) ? ' Tapped it by mistake? Press Z or "Undo mana".' : ''}`, 3000);
       }
       // With the rules on, a click never just taps something: permanents tap by attacking, for mana, or to pay for an ability
       if (G.rules && phase() === 'block' && isCreature(x) && f.p !== G.active) return toast(x.blk != null ? `${x.card.name} is blocking. ${BLOCKS_SET}.` : BLOCKS_SET, 3200);
@@ -5178,6 +5216,36 @@ function manaExtraCost(a, x) {
   if (co.other.length || co.untap || co.tap || co.loyalty != null || (co.ctr && co.ctr.x) || (co.mana && parseCost(co.mana).xs)) return null;
   return co.mana || co.ctr || co.sac || co.life || co.discard || (co.parts && co.parts.length) ? co : null;
 }
+let MTN = 0;      // counts the taps for mana, so "undo" takes back the last one
+// The last permanent p tapped for mana whose mana is still floating (not spent yet), or null
+function undoableMana(p) {
+  const pl = G && G.players[p]; if (!pl || !G.rules || G.over) return null;
+  const po = poolOf(pl); let best = null;
+  for (const x of pl.z.battlefield) {
+    if (!x.tapped || !x.mt) continue;
+    const need = {}; for (const ch of x.mt.o) need[ch] = (need[ch] || 0) + 1;
+    if (!Object.keys(need).every(ch => po[ch] >= need[ch])) continue;
+    if (!best || (x.mt.n || 0) > (best.x.mt.n || 0)) best = { x, need };
+  }
+  return best;
+}
+// Arena's Undo for mana: untaps it and takes its mana out of the pool again
+function undoMana(p) {
+  const b = undoableMana(p); if (!b) return toast('Nothing to take back: that mana is already spent', 2600);
+  const { x, need } = b, pl = G.players[p], po = poolOf(pl);
+  for (const ch in need) po[ch] -= need[ch];
+  if (x.mt.pain) pl.life += x.mt.pain;
+  x.tapped = false; x.tapSeen = false; delete x.mt;
+  log(`${pl.name} takes back the mana from ${x.card.name} (it was not spent)`);
+  render();
+}
+document.addEventListener('keydown', e => {
+  if ((e.key !== 'z' && e.key !== 'Z') || e.ctrlKey || e.metaKey || e.altKey) return;
+  const t = e.target; if (t && (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable)) return;
+  if (!G || !G.rules || G.over || $('#table').style.display === 'none' || $('#overlay').style.display === 'flex') return;
+  const s = mySeat(); if (s < 0 || !undoableMana(s)) return;
+  e.preventDefault(); undoMana(s);
+});
 async function tapForMana(x, p) {
   { const off = abilitiesOff(x, p, true); if (off || x.detain) return toast(off ? `${off}: activated abilities of ${x.card.name} can't be activated` : `${x.card.name} is detained: it can't be tapped for mana`, 3200); }
   if (!canUseTap(x, p)) return toast(`${x.card.name} is summoning sick and can't tap for mana yet`);
@@ -5212,7 +5280,7 @@ async function tapForMana(x, p) {
   }
   const times = a.vary ? Math.max(0, amountOf(a.vary, cur.p, cur.x, null) || 0) : 1, o = o0.repeat(times) + more;      // Gaea's Cradle: one {G} for each creature
   cur.x.tapped = true;
-  cur.x.mt = { o, pain: a.pain || 0 };                       // remembered so the tap can be taken back while the mana is unspent
+  cur.x.mt = { o, pain: a.pain || 0, n: ++MTN };                       // remembered so the tap can be taken back while the mana is unspent
   { const po2 = poolOf(pl); for (const ch of o) po2[ch]++; }
   if (a.pain) pl.life -= a.pain;
   if (co) delete cur.x.mt;                                     // paid with more than a tap: there is no taking it back
@@ -16038,6 +16106,7 @@ function renderRulesUI() {
   $('#phases').innerHTML = on ? PHASES.map(([k, l]) => `<span class="${k === ph ? 'on' : ''}">${l}</span>`).join('') + (G.day === 'day' ? '<span title="It is day. If the player whose turn it is casts no spells, it becomes night next turn.">☀ day</span>' : G.day === 'night' ? '<span title="It is night. If the player whose turn it is casts two or more spells, it becomes day next turn.">🌙 night</span>' : '') : '';
   const nb = $('#nextBtn'); nb.style.display = on ? '' : 'none';
   $('#atkBox').innerHTML = on ? attackBoxHTML() : '';
+  { const ub = $('#undoBtn'), s = mySeat(); if (ub) ub.style.display = on && s >= 0 && !G.over && undoableMana(s) ? '' : 'none'; }
   if (!on) { $('#phaseHint').textContent = ''; $('#stackBox').innerHTML = ''; $('#stackBox').classList.remove('on'); return; }
   const nAtk = attackers().length;
   nb.textContent = { upkeep: 'Draw step ▶', draw: 'Main phase ▶', main1: 'Go to combat ▶', attack: nAtk ? `Attack with ${nAtk} ▶` : 'No attack ▶', block: 'Deal combat damage ▶', damage: 'Second main ▶', main2: 'End step ▶', end: 'Pass the turn ▶' }[ph];
@@ -16072,7 +16141,7 @@ function renderRulesUI() {
   $('#phaseHint').textContent = {
     upkeep: 'Upkeep. Instants and abilities can be used here.', draw: 'Draw step.',
     main1: 'Double-click a card in hand to play it. Right-click a permanent for its abilities. Click lands for mana, or let casting tap them for you.',
-    attack: 'Press Attack and pick a player or planeswalker, then click your creatures to send them in. Click one again to take it back.',
+    attack: 'Click your creatures to send them in (or press All attack). The ones that glow can attack; Zzz means summoning sick. Click one again to take it back.',
     block: 'Defenders: click your creature, then the attacker it blocks.',
     damage: 'Damage is done. Check the log.',
     main2: 'Second main phase.', end: 'End step.',
@@ -16104,7 +16173,25 @@ function attackBoxHTML() {
   const f = atkSel != null ? findInst(atkSel) : null;
   if (!f || f.zone !== 'battlefield' || f.x.atkP != null) atkSel = null;
   if (atkSel != null) return `<span style="font-size:12px;color:var(--gold)">${esc(f.x.card.name)} attacks… click the player or planeswalker.</span><button data-act="atkcancel">Cancel</button>`;
-  return pl.z.battlefield.some(x => canAttackNow(x, p)) || attackers().length ? '<span class="dim" style="font-size:12px">Click a creature, then who it attacks.</span>' : '';
+  const able = pl.z.battlefield.filter(x => canAttackNow(x, p));
+  return (able.length ? `<button class="primary" data-act="atkall" title="Send in every creature that can attack (not the ones that are summoning sick, tapped or can't attack)">⚔ All attack${able.length > 1 ? ` (${able.length})` : ''}</button>` : '');
+}
+// Arena's "All Attack": every creature that can attack goes in at the same player. With more than one opponent it asks who.
+async function attackAll(p) {
+  if (!G || !G.rules || G.over || phase() !== 'attack' || p !== G.active || G.players[p].bot) return;
+  const able = G.players[p].z.battlefield.filter(x => canAttackNow(x, p));
+  if (!able.length) return toast('None of your creatures can attack right now', 2600);
+  const opp = attackTargets(p); if (!opp.length) return toast('No opponents to attack');
+  const ch = attackChoices(p);
+  const def = atkTarget != null && ch.includes(atkTarget) ? atkTarget : opp.length === 1 ? opp[0] : await pickPlayer('All attack: who do they attack?', opp, opp.includes(G.lastDef) ? G.lastDef : opp[0]);
+  if (def == null || !G || G.over || phase() !== 'attack') return;
+  atkSel = null;
+  for (const x of able) {
+    const cur = findInst(x.uid); if (!cur || cur.zone !== 'battlefield' || !canAttackNow(cur.x, p)) continue;
+    const al = attackLimit(); if (al && attackers().length >= al.n) break;                 // "no more than one creature can attack each combat"
+    await toggleAttack(cur.x, p, def);
+  }
+  render();
 }
 // The attack step: click your creature, then the player or planeswalker it attacks. With only one thing to attack, the creature goes straight in.
 let atkSel = null;
@@ -16884,9 +16971,11 @@ function hintPlayable() {
     try { const tc = topCard(seat); if (tc && tc.play && playableNow(tc.x, seat, 'library')) HINT.play.add(tc.x.uid); } catch (e) { }
     for (const x of pl.z.battlefield) { try { if (usableNow(x, seat)) HINT.act.add(x.uid); } catch (e) { } }
   }
+  const atkNow = new Set();
+  if (phase() === 'attack' && G.active === seat && !pl.bot && canControl(seat)) for (const x of pl.z.battlefield) { try { if (canAttackNow(x, seat) && !attachedSays(x, /(?:enchanted|equipped) creature can't attack\b/i)) atkNow.add(x.uid); } catch (e) { } }
   for (const el of document.querySelectorAll('#table .ci[data-uid]')) {
     const uid = +el.dataset.uid;
-    el.classList.toggle('playable', HINT.play.has(uid)); el.classList.toggle('canact', HINT.act.has(uid));
+    el.classList.toggle('playable', HINT.play.has(uid)); el.classList.toggle('canact', HINT.act.has(uid)); el.classList.toggle('canatk', atkNow.has(uid));
   }
 }
 const HINT = { sig: '', play: new Set(), act: new Set() };
@@ -16894,6 +16983,10 @@ const HINT = { sig: '', play: new Set(), act: new Set() };
   .ci.playable{box-shadow:0 0 0 2px #35d6ff,0 0 13px 4px #35d6ffb0;border-radius:6%}
   .ci.cmdr.playable{box-shadow:0 0 0 3px #35d6ff,0 0 18px 7px #7f9bffee}
   .ci.canact{box-shadow:0 0 0 2px #ffd166cc,0 0 11px 3px #ffd16688;border-radius:6%}
+  .ci.canatk{box-shadow:0 0 0 2px #ff9f43f0,0 0 13px 4px #ff9f43aa;border-radius:6%}
+  .zzz{position:absolute;left:3px;bottom:3px;background:#1b2a4acc;border:1px solid #7f9bff99;color:#bcd0ff;font-size:10px;font-weight:700;font-style:italic;padding:0 4px;border-radius:6px;pointer-events:none;letter-spacing:.5px}
+  .wedge .zzz{font-size:max(7px,calc(var(--cw)*.2));padding:0 2px;border-width:1px;left:1px;bottom:1px}
+  .wedge .lcount{font-size:max(8px,calc(var(--cw)*.2));padding:0 3px}
   #arrowLayer{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:850}
   #tmrPill{position:fixed;left:50%;top:8px;transform:translateX(-50%);z-index:950;background:#3a1d1d;border:1px solid #e5484d;color:#ffd7d7;border-radius:16px;padding:4px 14px;font-size:13px;font-weight:600;display:none}
   .mullhand{--cw:150px;width:min(900px,88vw);padding:6px 4px 10px;box-sizing:border-box}`; document.head.appendChild(st); })();

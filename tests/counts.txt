@@ -20,7 +20,7 @@ tests19.js 12
 tests2.js 43
 tests20.js 15
 tests21.js 34
-tests22.js 31
+tests22.js 35
 tests23.js 48
 tests24.js 5
 tests25.js 12
@@ -139,3 +139,4 @@ tests143.js 1
 tests144.js 67
 tests145.js 1
 tests146.js 26
+tests147.js 37

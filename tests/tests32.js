@@ -7,7 +7,7 @@ window.addEventListener('load', () => setTimeout(async () => {
   try {
     document.head.insertAdjacentHTML('beforeend', '<style>.ci,.opp,.opp>*{transition:none!important}</style>');
     const mk = (name, type, pt) => ({ id: 'tst-' + name.toLowerCase(), name, mana: '{1}', cmc: 1, type, text: '', pt: pt || '', loy: '', img: '', sm: '', back: '' });
-    const forest = mk('Forest', 'Basic Land — Forest'), bear = mk('Bear', 'Creature — Bear', '2/2');
+    const forest = mk('Forest', 'Basic Land — Forest'), bear = mk('Bear', 'Creature — Bear', '2/2'), wolf = mk('Wolf', 'Creature — Wolf', '2/2');
     Cards.add([forest, bear]);
     const entries = [{ card: forest, n: 30, cmdr: false }, { card: bear, n: 30, cmdr: false }];
     const game = n => { G = buildGame(['Mike', 'Ana', 'Bo', 'Cy', 'Di'].slice(0, n).map((name, i) => ({ name, bot: i > 0, entries })), 40, false); G.players.forEach((pl, p) => { const x = inst(bear, p); delete x.sick; pl.z.battlefield.push(x); }); SPLIT.hover = null; showTab('play'); render(); };
@@ -102,7 +102,7 @@ window.addEventListener('load', () => setTimeout(async () => {
 
     // --- an opponent's board is yours turned around (cards still upright) ---
     game(3); await wait(100);
-    for (let k = 0; k < 2; k++) for (const p of [0, 1]) { const x = inst(k ? forest : bear, p); G.players[p].z.battlefield.push(x); }
+    for (let k = 0; k < 2; k++) for (const p of [0, 1]) { const x = inst(k ? forest : wolf, p); G.players[p].z.battlefield.push(x); }
     render(); await wait(50);
     const top1 = sel => opp(1).querySelector(sel).getBoundingClientRect(), mine1 = sel => $('#boards .splitBot ' + sel).getBoundingClientRect();
     ok('my lands are at the back (below my creatures); an opponent\'s lands are at their back (above their creatures)', mine1('.bfrow.land').top > mine1('.bfrow:not(.land)').top && top1('.bfrow.land').top < top1('.bfrow:not(.land)').top, `${top1('.bfrow.land').top} ${top1('.bfrow:not(.land)').top}`);
@@ -161,7 +161,7 @@ window.addEventListener('load', () => setTimeout(async () => {
     ok('…with the turn and step in small print above it', /Turn 1 · Mike · Main 1/.test($('#goCap').textContent), $('#goCap').textContent);
     nb.click(); await wait(200);
     ok('pressing it goes to the next step, and its words change', phase() === 'attack' && /No attack|Attack/.test(nb.textContent), `${phase()} ${nb.textContent}`);
-    ok('choosing who to attack appears by the button when it is needed', go.contains($('#atkBox')) && /Click a creature, then who it attacks/.test($('#atkBox').textContent));
+    ok('the attack box sits by the button, with All attack and no "click a creature, then who" helper text', go.contains($('#atkBox')) && !!$('#atkBox [data-act="atkall"]') && !/Click a creature, then who it attacks/.test($('#atkBox').textContent), $('#atkBox').textContent);
     G.phase = 'main1'; render();
     $('#sideBtn').click(); await wait(50);
     ok('the ☰ button opens the game menu with everything else', side.classList.contains('open') && offX() === 0 && ['#rulesOn', '#byHand', '#tvKind', '#log', '[data-act="quit"]', '[data-act="endturn"]', '#phases'].every(s => side.querySelector(s)));

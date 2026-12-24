@@ -60,11 +60,18 @@ window.addEventListener('load', () => setTimeout(async () => {
     await tapForMana(land, 0);
     ok('tapping a land adds mana', land.tapped && poolOf(G.players[0]).G === 1);
     el(land.uid).click(); await wait(150);
-    ok('clicking it again takes the mana back and untaps it', !land.tapped && poolOf(G.players[0]).G === 0, `${land.tapped} ${poolOf(G.players[0]).G}`);
+    ok('clicking it again does not untap it (Arena has Undo for that)', land.tapped && poolOf(G.players[0]).G === 1, `${land.tapped} ${poolOf(G.players[0]).G}`);
+    ok('…an "Undo mana" button is there while the mana is unspent', !!$('#undoBtn') && $('#undoBtn').style.display !== 'none');
+    $('#undoBtn').click(); await wait(150);
+    ok('Undo mana takes the mana back and untaps the land', !land.tapped && poolOf(G.players[0]).G === 0 && $('#undoBtn').style.display === 'none', `${land.tapped} ${poolOf(G.players[0]).G}`);
+    await tapForMana(land, 0);
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', bubbles: true })); await wait(150);
+    ok('the Z key does the same', !land.tapped && poolOf(G.players[0]).G === 0);
     await tapForMana(land, 0);
     await playCard(findInst(give(mk('One Drop', 'Creature — Elf', '{G}', '', '1/1')).uid)); await wait(600); await settle();
     el(land.uid).click(); await wait(150);
     ok('once the mana is spent the land stays tapped', land.tapped === true);
+    ok('…and there is nothing left to undo', !undoableMana(0) && $('#undoBtn').style.display === 'none');
 
     // ---- mulligan screen
     $('#overlay').style.display = 'none';
