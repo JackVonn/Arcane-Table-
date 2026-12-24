@@ -70,7 +70,7 @@ window.addEventListener('load', () => setTimeout(async () => {
     $('#endLobby').click(); await wait(400);
     ok('pressing it takes the room back to the lobby', !G && !ROOM.data.game && !!$('#setup h2') && $('#table').style.display === 'none', `${!!G} ${!!ROOM.data.game}`);
     ok('…the end card is gone', !$('#endCard') || $('#endCard').style.display === 'none');
-    ok('…the seats are kept, without the bots', ROOM.data.lobby.seats.map(s => s.name).join(',') === 'Ann,Bob', ROOM.data.lobby.seats.map(s => s.name).join(','));
+    ok('…the seats are kept, the host\'s bots too (they get their cards again when the next game starts)', ROOM.data.lobby.seats.map(s => s.name).join(',') === 'Ann,Bob,Botty' && ROOM.data.lobby.seats[2].bot === true, ROOM.data.lobby.seats.map(s => s.name).join(','));
     await wait(300);
     ok('…and my game puts my deck back on my seat', Array.isArray(ROOM.data.lobby.seats[0].entries) && ROOM.data.lobby.seats[0].entries.length > 0 && !ROOM.data.lobby.seats[1].entries, JSON.stringify(ROOM.data.lobby.seats.map(s => !!s.entries)));
     // the host can't start until Bob's deck is back

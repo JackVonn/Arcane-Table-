@@ -86,7 +86,7 @@ window.addEventListener('load', () => setTimeout(async () => {
       texts = ['1234']; const prh = profScreen(); await wait(50); $$('#ovBox [data-i]')[1].click(); await prh;
       $('#joinCode').value = code; $('#joinBtn').click();
       ok('the host gets their seat back from the code', await until(() => NET && !!$('#jStart')));
-      $('#jSize').value = '0'; $('#jSize').dispatchEvent(new Event('change')); await wait(600);
+      await wait(600);
       $('#jStart').click();
       ok('Start game deals the game to both players', await until(() => G && G.online && G.players.length === 2 && NET.me === 0), G ? G.players.length : 'no game');
       ok('profile pictures show on the table', /Ana/.test($('#bfSeats').textContent) && G.players[0].av === me().av);

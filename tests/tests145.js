@@ -80,7 +80,7 @@ window.addEventListener('load', () => setTimeout(async () => {
     ok('Helda goes back to her own deck: the vote is gone', await until(() => NET.data.lobby.seats[1].review === null && !document.querySelector('#setup .rvbox') && !$('#jStart').disabled));
 
     // ---- the game uses the fixed deck ----
-    $('#jSize').value = '0'; $('#jSize').dispatchEvent(new Event('change')); await wait(700);
+    await wait(700);
     $('#jStart').click();
     ok('the game starts in both tabs', await until(() => G && G.online && G.players.length === 2 && W('!!G && G.online && G.players.length === 2')), 'tab1 ' + !!G + ' tab2 ' + W('!!G'));
     const cardsOf = g => g.players[0].z && Object.values(g.players[0].z).flat().map(x => x.card.name);

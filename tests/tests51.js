@@ -63,7 +63,7 @@ window.addEventListener('load', () => setTimeout(async () => {
     confirmBox = async (msg) => typeof yes === 'function' ? yes(String(msg)) : yes;
     pickOption = async (t, opts) => typeof optPick === 'function' ? optPick(t, opts) : optPick;
     pickMany = async (t, items, o) => items.slice(0, (o && o.need) || 1).map(i => i.uid);
-    pickCards = async (t, items, o) => items.slice(0, (o && o.need) || 1).map(i => i.uid);
+    pickCards = async (t, items, o) => items.slice(0, (o && (o.need || o.max)) || 1).map(i => i.uid);
     pickPlayer = async (t, opts, d) => d != null ? d : opts[0];
     const cast = async (c, p = 0, pool = 'WWWWUUUUBBBBRRRRGGGGCCCCCCCC') => { const x = give(c, p); mana(p, pool); await playCard(findInst(x.uid)); await wait(80); await settle(); P(p).pool = null; return x; };
     const act = async (x, i = 0, zone = 'battlefield') => { const f = findInst(x.uid); mana(f.p, 'WWUUBBRRRRRRGGGGCCCC'); await activate(f, abilitiesOf(x.card).filter(a => a.zone === zone)[i]); await wait(80); await settle(); P(f.p).pool = null; };

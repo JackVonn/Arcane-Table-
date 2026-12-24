@@ -26,7 +26,7 @@ window.addEventListener('load', () => setTimeout(async () => {
     const code = NET.room;
 
     // ---- Mike starts a game against one bot ----
-    $('#jSize').value = '2'; $('#jSize').dispatchEvent(new Event('change')); await wait(700);
+    $('#jAddBot').click(); await until(() => NET.data.lobby.seats.length === 2); await wait(700);
     $('#jStart').click();
     ok('the game starts with Mike and a bot', await until(() => G && G.online && G.players.length === 2 && G.players[1].bot), 'players ' + (G && G.players.length));
     ok('this page drives the bot (it is the host)', botDriver() && isHost());

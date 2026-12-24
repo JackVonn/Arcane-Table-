@@ -55,7 +55,7 @@ window.addEventListener('load', () => setTimeout(async () => {
     ok('only the host can start', !!$('#jStart') && !W(`!!$('#jStart')`));
 
     // ---- the game ----
-    $('#jSize').value = '0'; $('#jSize').dispatchEvent(new Event('change')); await wait(700);
+    await wait(700);
     $('#jStart').click();
     ok('the game starts in both tabs', await until(() => G && G.online && G.players.length === 2 && W('!!G && G.online && G.players.length === 2')), 'tab1 ' + !!G + ' tab2 ' + W('!!G'));
     ok('Mike is seat 0 and Helda is seat 1', NET.me === 0 && W('NET.me') === 1, NET.me + '/' + W('NET.me'));

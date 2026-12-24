@@ -19,7 +19,7 @@ window.addEventListener('load', () => setTimeout(async () => {
     const P = i => G.players[i];
     const start = (n = 2) => {
       ACT = null;
-      const seat = (name) => ({ name, bot: false, entries: [{ card: land, n: 60, cmdr: false }] });
+      const seat = (name) => ({ name, bot: false, entries: [...(C['High Perfect Morcant'] ? [{ card: C['High Perfect Morcant'], n: 1, cmdr: true }] : []), { card: land, n: 60, cmdr: false }] });   // the deck's own commander (black-green): Command Tower and Arcane Signet need one
       G = buildGame(['Ann', 'Bob', 'Cid'].slice(0, n).map(seat), 40, false);
       G.mull = {}; mullBusy = false; gateFor = 0; G.revealed = true; G.rules = true; G.active = 0; G.phase = 'main1'; G.draws = null;
       G.players.forEach(pl => { pl.z.hand.length = 0; });

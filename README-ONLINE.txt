@@ -135,9 +135,11 @@ PROFILES, SIGN IN AND SIGN OUT
 
 
 BOTS
-- In the room, the host picks a "Table size". Seats nobody has taken when the
-  game starts are played by bots, using the host's decks ("Bots play" picks
-  which one). Choose "Only the people here" for no bots.
+- In the room, the host adds a bot with "Add bot" and picks which of the host's
+  decks it plays in the "Bot's deck" list ("a random deck of mine" is one of
+  the choices). Each bot takes a seat (the room holds 8) and has a Remove
+  button until the game starts. No bot, no empty seats: only the people there
+  and the bots you added play. Bots stay in the room when the game ends.
 - The host's browser moves the bots, so they stop if the host closes the page.
 - When a bot attacks you, pick your blockers and press "Deal combat damage".
 - Bots play lands and permanents, attack and block, and cast the instants,
