@@ -2939,8 +2939,17 @@ function regenerate(x, p) {
   x.tapped = true; delete x.dmg; delete x.dt; delete x.atk; delete x.atkP; delete x.atkTapped; delete x.atkPend; delete x.blk; delete x.blkX;
   log(`${x.card.name} regenerates: instead of being destroyed it is tapped and out of combat`, 't');
 }
-// Something would destroy x: a regeneration shield (unless it "can't be regenerated") or an Aura with umbra armor takes the blow.
+// Shield counters (rule 122.1c): "If a permanent with a shield counter on it would be dealt damage or destroyed, remove a shield counter from it
+// instead." It is a replacement, not prevention, so damage that can't be prevented is still replaced. True when a counter was taken off.
+function shieldTake(x, what) {
+  const c = x && x.counters; if (!G || !G.rules || !c || !(c.shield > 0)) return false;
+  if (--c.shield <= 0) delete c.shield;
+  log(`${x.card.name}: instead of ${what}, a shield counter is removed from it${c.shield ? ` (${c.shield} left)` : ''}`, 't');
+  return true;
+}
+// Something would destroy x: a shield counter, a regeneration shield (unless it "can't be regenerated") or an Aura with umbra armor takes the blow.
 function spared(x, p, noRegen) {
+  if (shieldTake(x, 'being destroyed')) return true;
   if (!noRegen && x.regen > 0 && x.noRegenT !== turnKey()) { regenerate(x, p); return true; }
   for (let i = 0; i < G.players.length; i++) for (const y of G.players[i].z.battlefield) if (y.att === x.uid && !y.faceDown && (kws(y, i).has('umbra armor') || kws(y, i).has('totem armor'))) {
     delete x.dmg; delete x.dt;
@@ -4220,6 +4229,7 @@ function unpreventable(src, combat) {
 }
 function prevLeft(t, n, name, src, combat) {
   if (!G.rules || !(n > 0) || !t) return n;
+  if (t.card && shieldTake(t, `being dealt ${n} damage`)) return 0;      // (before anything that stops prevention: it is not a prevention effect)
   const now = turnKey();
   if (G.noPrev === now || unpreventable(src, combat)) return n;
   if (!t.card && t.protE) { log(`The damage to ${name} is prevented (protection from everything)`, 't'); return 0; }
@@ -11191,6 +11201,15 @@ function effectProgram(text) {
           }
           T.length = 0; T.push(...keep);
         }
+        if (/^remove (?:an?|one|two|three|\d+) [^.]*counters? from /i.test(s) && /^if you do, /i.test(nx)) {      // Family's Favor: "remove a shield counter from it. If you do, draw a card."
+          const keep = T.slice(), first = parse(s);
+          if (first.length === 1 && first[0].op === 'ctrOff') {
+            const then = parse(nx.replace(/^if you do, /i, ''));
+            steps.push({ ...first[0], gateSet: true }, ...then.map(x => ({ ...x, gated: true })));
+            prev = then; i++; continue;
+          }
+          T.length = 0; T.push(...keep);
+        }
         if (/^sacrifice (?:~|this [a-z]+)\.?$/i.test(s) && /^if you do, /i.test(nx)) {
           const keep = T.slice(), first = parse(s);
           if (first.length === 1 && first[0].op !== 'manual') {
@@ -13715,7 +13734,7 @@ async function runProgram0(prog, c) {
           if (k > 0) { cs[kind] -= k; took += k; say(`${k} ${kind} counter${k === 1 ? '' : 's'} removed from ${f.x.card.name}`); }
           offLeft = { uid: f.x.uid, left: kind ? cs[kind] || 0 : 0 };
         }
-        lastCond = took > 0;                                  // "If you can't, …" follows
+        lastCond = took > 0; if (s.gateSet) gateOK = took > 0;      // "If you can't, …" / "If you do, …" follows
       } break;
       case 'lastGone': { const f = offLeft ? findInst(offLeft.uid) : null; if (f && f.zone === 'battlefield' && offLeft.left === 0 && lastCond) { say(`the last counter is gone: ${G.players[f.p].name} sacrifices ${f.x.card.name}`); watchSac(f.x, f.p); toGrave(f.x); } } break;
       case 'regen': for (const f of perms(s)) { f.x.regen = (f.x.regen || 0) + 1; say(`${f.x.card.name} will regenerate the next time it would be destroyed this turn`); } break;
@@ -16059,6 +16078,14 @@ function combatDamageStep() {
         }
       }
       for (const b of bl) if (deals(b) && hitsWhom(b) === a.x.uid) { const n = strikeOf(b.x, b.p); if (n) ev.push({ s: b, to: a, n }); }
+    }
+    if (G.rules && ev.length) {                               // shield counters: the damage is replaced, not dealt; creatures hitting the same one together use up just one counter
+      const held = new Set();
+      for (let i = ev.length - 1; i >= 0; i--) {
+        const e = ev[i], tx = e.to ? e.to.x : e.pw != null ? (findInst(e.pw) || {}).x : null; if (!tx || !tx.card) continue;
+        if (held.has(tx.uid)) { ev.splice(i, 1); continue; }
+        if (shieldTake(tx, 'being dealt combat damage')) { held.add(tx.uid); ev.splice(i, 1); }
+      }
     }
     if (G.rules && ev.length && G.noPrev !== turnKey()) {     // damage that is prevented outright is not dealt at all: nothing that watches for it sees it
       const now = turnKey(), was = ev.length;

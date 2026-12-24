@@ -140,3 +140,4 @@ tests144.js 67
 tests145.js 1
 tests146.js 26
 tests147.js 37
+tests148.js 17

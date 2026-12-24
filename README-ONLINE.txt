@@ -400,6 +400,12 @@ THE TABLE
   own; a card that attacks or taps leaves the pile.
 - Clicking a permanent that has a mana ability and another ability asks
   which one to use (a manland: tap for mana, or turn it into a creature).
+- Shield counters work (Family's Favor and the like): a permanent with one
+  that would be dealt damage, by a spell, a fight or combat, or would be
+  destroyed, loses a shield counter instead and nothing else happens (no
+  damage, no lifelink, no deathtouch). Blockers hitting it together use up
+  just one counter. "Remove a shield counter from it. If you do, draw a
+  card." is done by the game: no counter, no card.
 - Clicking never untaps anything, as in Arena. A tapped land stays tapped
   until your untap step. If you tapped the wrong one, press Z or the "Undo
   mana" button: it takes back the last tap whose mana is not spent yet.
