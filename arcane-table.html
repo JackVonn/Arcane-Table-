@@ -206,6 +206,7 @@ body.fixing #newDeck,body.fixing #reStarters,body.fixing #dName,body.fixing #dFo
 .ci.cheaper[data-cost]::before,.ci.dearer[data-cost]::before{content:attr(data-cost);position:absolute;top:-9px;left:50%;transform:translateX(-50%);background:#1d7a44;color:#fff;font-size:10px;font-weight:600;padding:0 6px;border-radius:8px;white-space:nowrap;z-index:2;box-shadow:0 0 0 1px #0006}
 .ci.cmdr[data-tax]::before{content:"tax " attr(data-tax);position:absolute;top:-9px;left:50%;transform:translateX(-50%);background:#5b4bd6;color:#fff;font-size:10px;padding:0 6px;border-radius:8px;white-space:nowrap;z-index:2}
 @keyframes cmdrGlow{50%{box-shadow:0 0 0 2px #b3a6ff,0 0 22px 9px #7f9bffee}}
+.ci.cmdr.comp{box-shadow:0 0 0 2px #36c7b4,0 0 12px 4px #36c7b4aa;animation:none}
 .ci.atking{box-shadow:0 0 0 2px var(--red);border-radius:5%}
 /* Combat, like Arena: a creature chosen to attack steps forward and leans (it is only tapped when the attack
    is declared); once declared it stays forward, tapped. Blockers step forward to meet it. */
@@ -312,9 +313,10 @@ body.fixing #newDeck,body.fixing #reStarters,body.fixing #dName,body.fixing #dFo
 #boards.split .splitBot .bfrow.land{padding-left:calc((var(--cwQ) + 12px)*3 + 10px)}
 #boards.split .opp .bfrow.land{padding-right:calc((var(--cwP) + 11px)*3 + 10px)}
 /* The command zone is not a pile on the table: your commander waits at the right end of your hand, an opponent's at the end of theirs */
-#boards.split .piles .pile[data-zone="command"]{display:none}
+#boards.split .piles .pile[data-zone="command"],#boards.split .piles .pile[data-zone="companion"]{display:none}
 .oppHand .ci.cmdr{pointer-events:auto;margin-right:10px;box-shadow:0 0 0 2px #8f7dff,0 0 10px 3px #6f8cffaa;animation:none}
 .oppHand .ci.cmdr+.ci:not(.cmdr){margin-left:0}
+.oppHand .ci.cmdr.comp{box-shadow:0 0 0 2px #36c7b4,0 0 8px 2px #36c7b4aa}
 #goBox #nextBtn:disabled,#goBox #nextBtn.waiting{background:#2b303b;color:#aeb4c2;border-color:#4a5162;cursor:default;box-shadow:none;font-size:14px}
 #boards.tv{overflow:hidden;flex-direction:row}
 #boards.tv .pboard{flex:1 1 0;min-width:0;min-height:0}
@@ -355,6 +357,7 @@ body.fixing #newDeck,body.fixing #reStarters,body.fixing #dName,body.fixing #dFo
 .bfseat.flip .ci,.bfseat.flip .wlife>div,.bfseat.flip .wcount,.bfseat.flip .bfname{rotate:180deg}
 .bfseat .bfcmd{display:flex;align-items:center;justify-content:center}
 .bfseat .bfcmd .ci+.ci{margin-left:calc(var(--cw)*-.7)}
+.bfseat .bfcmd .ci.comp{box-shadow:0 0 0 2px #36c7b4,0 0 8px 2px #36c7b4aa}
 #bfHub{white-space:nowrap}
 .bfedge{position:absolute;z-index:4;pointer-events:none;opacity:0;transition:opacity .2s}
 .bfedge.on{opacity:1}
@@ -612,7 +615,7 @@ body.atkpick .opp,body.atkpick .opp .ci{cursor:crosshair}
     <h3>Decks</h3>
     <div id="deckList" style="display:flex;flex-direction:column;gap:5px"></div>
     <button id="newDeck">+ New deck</button>
-    <button id="reStarters" title="The game starts with no decks. This adds the built-in Commander decks to your list: one for each colour, three in two colours, and Hylda.">＋ Add the built-in decks</button>
+    <button id="reStarters" title="The game starts with no decks. This adds the built-in Commander decks to your list: one for each colour, four in two colours, and Hylda.">＋ Add the built-in decks</button>
   </div>
   <div id="deckMain"></div>
 </section>
@@ -1041,12 +1044,27 @@ const saveDecks = () => FIX ? Promise.resolve() : DB.set('decks', decks).catch(e
 function newDeck(name = 'New deck', format = 'commander') {
   const d = { id: uidGen(), name, format, cards: [] }; decks.push(d); saveDecks(); return d;
 }
-function deckCount(d) { return d.cards.reduce((a, x) => a + x.n, 0); }
-function deckAdd(d, card, n = 1, cmdr = false) {
+function deckCount(d) { return d.cards.reduce((a, x) => a + (x.comp && !x.cmdr ? Math.max(0, x.n - 1) : x.n), 0); }      // a companion waits outside the game: it is not one of the 100
+// Decks made before the companion had a mark of its own marked it with the commander's crown. A card that says "Companion —" and wears the crown
+// beside at least one other commander moves to the companion mark (when exactly one crowned card says that); nothing else in the deck is touched.
+// Returns how many decks changed.
+function splitCompanions(list) {
+  let n = 0;
+  for (const d of Array.isArray(list) ? list : []) {
+    if (!d || d.format !== 'commander' || !Array.isArray(d.cards) || d.cards.some(e => e && e.comp)) continue;
+    const crowned = d.cards.filter(e => e && e.cmdr), text = e => { const c = Cards.byId.get(e.id); return c ? String(c.text || '') : ''; };
+    if (crowned.length < 2) continue;                                              // a lone crowned card is the commander, whatever it says
+    const comps = crowned.filter(e => /(?:^|\n)companion\s*[—-]/i.test(text(e)) && !/(?:^|\n)partner\b/i.test(text(e)));
+    if (comps.length !== 1) continue;                                              // none, or no telling which one is meant
+    comps[0].cmdr = false; comps[0].comp = true; n++;
+  }
+  return n;
+}
+function deckAdd(d, card, n = 1, cmdr = false, comp = false) {
   // one line for each card: another printing of a card that is in the deck (its art was chosen) adds to that line
   let e = d.cards.find(x => x.id === card.id) || (card.custom ? null : d.cards.find(x => { const k = Cards.byId.get(x.id); return k && !k.custom && k.name === card.name; }));
   if (!e) { e = { id: card.id, n: 0, cmdr: false }; d.cards.push(e); }
-  e.n += n; if (cmdr) e.cmdr = true;
+  e.n += n; if (cmdr) { e.cmdr = true; delete e.comp; } else if (comp) e.comp = true;
   if (e.n <= 0) d.cards = d.cards.filter(x => x !== e);
   cacheCards([card]); saveDecks();
 }
@@ -1092,7 +1110,7 @@ function deckSetArt(d, ent, p) {
   if (!ent || p.id === ent.id) return;
   rememberPrint(p);
   const same = d.cards.find(x => x !== ent && x.id === p.id);          // the deck already has this very printing on another line
-  if (same) { same.n += ent.n; if (ent.cmdr) same.cmdr = true; d.cards = d.cards.filter(x => x !== ent); }
+  if (same) { same.n += ent.n; if (ent.cmdr) same.cmdr = true; if (ent.comp) same.comp = true; d.cards = d.cards.filter(x => x !== ent); }
   else ent.id = p.id;
   saveDecks(); renderDecks(); renderAddTo();
 }
@@ -1215,7 +1233,8 @@ function deckIssues(d) {
     if (di && !e.cmdr && [...colorIdentity(c)].some(x => !di.id.has(x))) out.off.push(c);
     if (e.n > 1 && !/\bBasic\b/.test(c.type || '') && !/a deck can have (any number of|up to \w+) cards named/i.test(c.text || '')) out.dupes.push(c);
   }
-  if (di && di.cmd.length > 2) out.notes.push(`${di.cmd.length} cards are marked ♛. A deck has one commander, or two with partner (a companion can be marked too).`);
+  if (di && di.cmd.length > 2) out.notes.push(`${di.cmd.length} cards are marked ♛. A deck has one commander, or two with partner (a companion has its own mark, ♞).`);
+  { const cp = d.cards.filter(e => e.comp && !e.cmdr); if (cp.length > 1 || cp.some(e => e.n > 1)) out.notes.push('A deck has one companion, and one copy of it (♞).'); }
   if (out.count !== 100) out.notes.push(`${out.count} cards: a Commander deck is exactly 100, commander included.`);
   out.notes = out.notes.filter(Boolean);
   return out;
@@ -1310,7 +1329,7 @@ async function fixStart() {
   else for (const e of (Array.isArray(st.entries) ? st.entries : [])) {            // the deck is gone from this computer: start from what the seat holds
     if (!e || !e.card || !e.card.id) continue;
     if (!Cards.byId.get(e.card.id)) Cards.add([e.card]);
-    cards.push({ id: e.card.id, n: Math.max(1, Math.floor(+e.n) || 1), cmdr: !!e.cmdr });
+    cards.push({ id: e.card.id, n: Math.max(1, Math.floor(+e.n) || 1), cmdr: !!e.cmdr, ...(e.comp && !e.cmdr ? { comp: true } : {}) });
   }
   if (!cards.length) return toast('There is no deck to fix. Pick one in the room first.', 3500);
   const copy = { id: uidGen(), name: st.deckName, format: orig ? orig.format : 'commander', cards, cats: orig ? [...(orig.cats || [])] : [], hide: orig ? [...(orig.hide || [])] : [], gameCopy: true };
@@ -1465,7 +1484,7 @@ function renderDecks() {
   const missing = d.cards.length - entries.length;
   const groups = {};
   for (const x of entries) { const g = deckCat(d, x.e, x.c); (groups[g] = groups[g] || []).push(x); }
-  const custom = d.cats || [], order = [CAT_CMD, ...custom, ...CAT_DEFAULTS.filter(g => g !== 'Lands'), 'Lands', CAT_NONE];
+  const custom = d.cats || [], order = [CAT_CMD, CAT_COMP, ...custom, ...CAT_DEFAULTS.filter(g => g !== 'Lands'), 'Lands', CAT_NONE];
   const iss = deckIssues(d), di = deckIdentity(d), offIds = new Set(iss.off.map(c => c.id)), dupIds = new Set(iss.dupes.map(c => c.id));
   const legal = d.format !== 'commander' ? '' :
     `<div style="margin:6px 0;padding:7px 10px;border-radius:8px;border:1px solid ${iss.off.length ? 'var(--red)' : iss.dupes.length || iss.bad.length || iss.notes.length ? 'var(--gold)' : 'var(--green)'};font-size:13px">` +
@@ -1477,16 +1496,16 @@ function renderDecks() {
     (!iss.off.length && !iss.dupes.length && !iss.bad.length && !iss.notes.length ? '<span style="color:var(--green)">✔ Legal Commander deck</span>' : '') + '</div>';
   const list = order.filter(g => groups[g] || custom.includes(g)).map(g => {
     const xs = (groups[g] || []).sort((a, b) => a.c.cmc - b.c.cmc || a.c.name.localeCompare(b.c.name));
-    return `<div class="group" data-cat="${esc(g)}"><h4><span>${esc(g)} (${xs.reduce((a, x) => a + x.e.n, 0)})</span>${g === CAT_CMD || g === CAT_NONE ? '' : `<button class="catx" data-catx title="Remove the category &quot;${esc(g)}&quot;">✕</button>`}</h4>` + (xs.length ? '' : '<div class="catempty">Drag cards here</div>') + xs.map(({ e, c }) =>
+    return `<div class="group" data-cat="${esc(g)}"><h4><span>${esc(g)} (${xs.reduce((a, x) => a + x.e.n, 0)})</span>${g === CAT_CMD || g === CAT_COMP || g === CAT_NONE ? '' : `<button class="catx" data-catx title="Remove the category &quot;${esc(g)}&quot;">✕</button>`}</h4>` + (xs.length ? '' : '<div class="catempty">Drag cards here</div>') + xs.map(({ e, c }) =>
       `<div class="dline" draggable="true" title="Drag onto another category to move it there" data-id="${c.id}"><span class="n">${e.n}</span><button data-d="-1">−</button><button data-d="1">+</button>` +
       `<span class="nm" data-prev="${c.id}" ${offIds.has(c.id) ? 'style="color:var(--red)" title="Outside your commander\'s colours. Right-click for other art and versions"' : dupIds.has(c.id) ? 'style="color:var(--gold)" title="More than one copy. Right-click for other art and versions"' : 'title="Right-click for other art and versions"'}>${offIds.has(c.id) ? '✖ ' : ''}${esc(c.name)}${c.custom ? ' <span class="dim">(custom)</span>' : ''}${flipBtn(c, 'flipn')}</span><span class="mc">${esc(c.mana)}</span>` +
-      `<button class="crown ${e.cmdr ? 'on' : ''}" data-cm title="Commander / companion (starts in the command zone)">♛</button></div>`).join('') + `</div>`;
+      `<button class="crown ${e.cmdr ? 'on' : ''}" data-cm title="Commander (starts in the command zone)">♛</button><button class="crown ${e.comp && !e.cmdr ? 'on' : ''}" data-cp title="Companion: it waits outside the game, and once per game you may pay {3} to put it into your hand">♞</button></div>`).join('') + `</div>`;
   }).join('');
   m.innerHTML = `
     <div class="dhead">
       <input id="dName" value="${esc(d.name)}">
       <select id="dFormat">${['commander', 'casual', 'standard', 'pioneer', 'modern', 'legacy', 'vintage', 'pauper'].map(f => `<option ${f === d.format ? 'selected' : ''}>${f}</option>`).join('')}</select>
-      <span class="dim">${deckCount(d)} cards${missing ? ` · ${missing} not cached` : ''}</span>
+      <span class="dim">${deckCount(d)} cards${d.cards.some(e => e.comp && !e.cmdr) ? ' + companion' : ''}${missing ? ` · ${missing} not cached` : ''}</span>
       <button id="dupDeck">Duplicate</button>
       <button id="delDeck" class="danger">Delete</button>
     </div>
@@ -1530,8 +1549,9 @@ function openExport() {
 function exportDeck(d) {
   const line = e => { const c = Cards.byId.get(e.id); return c ? `${e.n} ${c.name}` : null; };
   const cm = d.cards.filter(e => e.cmdr).map(line).filter(Boolean);
-  const main = d.cards.filter(e => !e.cmdr).map(line).filter(Boolean);
-  return (cm.length ? 'Commander\n' + cm.join('\n') + '\n\nDeck\n' : '') + main.join('\n');
+  const cp = d.cards.filter(e => e.comp && !e.cmdr).map(line).filter(Boolean);
+  const main = d.cards.filter(e => !e.cmdr && !e.comp).map(line).filter(Boolean);
+  return (cm.length ? 'Commander\n' + cm.join('\n') + '\n\n' : '') + (cp.length ? 'Companion\n' + cp.join('\n') + '\n\n' : '') + (cm.length || cp.length ? 'Deck\n' : '') + main.join('\n');
 }
 function parseList(txt) {
   const out = []; let sec = 'main';
@@ -1540,11 +1560,12 @@ function parseList(txt) {
     let line = raw.trim();
     if (!line || line.startsWith('//') || line.startsWith('#')) continue;
     const h = line.toLowerCase().replace(/[:\s]+$/, '');
-    if (['commander', 'commanders', 'companion'].includes(h)) { sec = 'cmdr'; continue; }
+    if (['commander', 'commanders'].includes(h)) { sec = 'cmdr'; continue; }
+    if (['companion', 'companions'].includes(h)) { sec = 'comp'; continue; }
     if (['deck', 'main', 'mainboard', 'main deck'].includes(h)) { sec = 'main'; continue; }
     if (['sideboard', 'maybeboard', 'considering', 'tokens'].includes(h)) { sec = 'skip'; continue; }
     if (sec === 'skip') continue;
-    let cmdr = sec === 'cmdr';
+    let cmdr = sec === 'cmdr', comp = sec === 'comp';
     if (/\*cmdr\*|\[commander\]/i.test(line)) { cmdr = true; line = line.replace(/\*cmdr\*|\[commander\]/ig, '').trim(); }
     line = line.replace(/\s\*[A-Z]+\*$/, '').replace(/\s+\^[^^]*\^$/, '').replace(/\s+#\S.*$/, '');
     const m = line.match(/^(\d+)\s*x?\s+(.+)$/i);
@@ -1552,7 +1573,7 @@ function parseList(txt) {
     if (m) { n = +m[1]; name = m[2]; }
     name = name.replace(/\s+\([A-Za-z0-9]{2,6}\)(\s+[\w★-]+)?$/, '').replace(/\s+\[[A-Za-z0-9]{2,6}\]$/, '').trim();
     name = name.replace(/\s+\/\s+/, ' // ');
-    if (name) out.push({ n, name, cmdr });
+    if (name) out.push({ n, name, cmdr, comp: comp && !cmdr });
   }
   return out;
 }
@@ -1594,7 +1615,7 @@ async function importInto(d, replace, text) {
   for (const it of items) {
     const c = lookup(it.name);
     if (!c) { missing.add(it.name.toLowerCase()); continue; }
-    deckAdd(d, c, it.n, it.cmdr); added += it.n;
+    deckAdd(d, c, it.n, it.cmdr, it.comp); added += it.n;
   }
   d.missing = [...missing];
   saveDecks(); renderDecks(); renderAddTo();
@@ -2280,6 +2301,92 @@ Deck
 1 Golgari Guildgate
 1 Swamp
 1 Forest` },
+  // Soverpain, the green-white cats deck that was built in before the five mono-colour decks. Sovereign Okinec Ahau is the commander and
+  // Kaheera, the Orphanguard its companion (it has its own mark: it waits outside the game and comes into the hand once, for {3}). The list is the old one, card for
+  // card, except one: Ajani, Nacatl Pariah has Ajani, Nacatl Avenger (red and white) on its back, so its colours are red-white and the game
+  // would not play the deck; Pridemalkin, a green Cat that puts a +1/+1 counter on a creature, is in its place. It is 97 cards and the
+  // companion (the Decks tab counts 97 and says it is short), so the last cards are still to be chosen. It keeps its old key, 'soverpain', so a
+  // copy that the game set aside earlier comes back as this deck and is not added a second time.
+  { key: 'soverpain', name: "Soverpain: Okinec and Kaheera (green-white cats)", format: 'commander', cmdrs: ["Sovereign Okinec Ahau"], comps: ["Kaheera, the Orphanguard"], list: `Commander
+1 Sovereign Okinec Ahau
+
+Companion
+1 Kaheera, the Orphanguard
+
+Deck
+1 Path to Exile
+1 Adorned Pouncer
+1 Cubwarden
+1 Blossoming Sands
+1 Back to Nature
+1 Condemn
+1 Feline Sovereign
+1 King Harald's Revenge
+1 Curse of Bounty
+1 Loam Lion
+1 Enlarge
+1 Wild Nacatl
+1 Pridemalkin
+1 Qasali Pridemage
+1 Duelist's Heritage
+1 Behemoth Sledge
+1 Metallic Mimic
+1 Sacred Cat
+1 King of the Pride
+1 Banner of Kinship
+1 Mirri, Weatherlight Duelist
+1 Steppe Lynx
+1 You Cannot Pass!
+1 Glittering Lynx
+1 Kodama's Reach
+1 Authority of the Consuls
+1 Raksha Golden Cub
+1 Prideful Parent
+1 Cultivate
+1 Jazal Goldmane
+1 Shelter
+1 Gods Willing
+1 Leonin Warleader
+1 Taj-Nar Swordsmith
+1 Kemba, Kha Enduring
+1 Hydra's Growth
+1 Trained Caracal
+1 Gold Pan
+1 Coordinated Clobbering
+1 Ajani, Valiant Protector
+1 White Sun's Zenith
+1 Commander's Sphere
+1 Brace for Impact
+1 Baseball Bat
+1 Ajani, Caller of the Pride
+1 Kemba, Kha Regent
+1 Garruk's Uprising
+1 Phantom Nishoba
+1 Seized from Slumber
+1 Skyknight Squire
+1 Kutzil, Malamet Exemplar
+1 Bronzehide Lion
+1 Hungry Lynx
+1 Pride Sovereign
+1 Arahbo, the First Fang
+1 Setessan Training
+1 Requisition Raid
+1 Arahbo, Roar of the World
+1 Alpha Status
+1 Cobbled Wings
+1 Key to the City
+1 Short Sword
+1 Gaelicat
+1 Fractal Harness
+1 Oran-Rief, the Vastwood
+1 Regal Caracal
+1 Solidarity of Heroes
+1 Oreskos Explorer
+1 Traverse the Outlands
+1 Primal Might
+1 Selesnya Sanctuary
+10 Forest
+15 Plains` },
   // Mike's Hylda deck, as he wrote it down. Tapping things is the whole plan: Hylda turns each
   // creature you tap on someone else's turn into a reward, so the deck is full of tappers, freezers
   // and "all your creatures stay tapped" effects. Names put right against Scryfall (Burnished Hart,
@@ -2393,7 +2500,7 @@ $('#reStarters').onclick = async () => {
   let arch = []; try { arch = (await DB.get('decksArchived')) || []; } catch { }
   const back = arch.filter(a => !decks.some(d => d.starter === a.starter));
   if (back.length) {
-    decks.push(...back); saveDecks();
+    splitCompanions(back); decks.push(...back); saveDecks();
     try { await DB.set('decksArchived', arch.filter(a => !back.includes(a))); } catch { }
     toast(`${back.map(d => d.name).join(', ')} added back`, 3500);
   }
@@ -2427,7 +2534,8 @@ $('#deckMain').addEventListener('click', async e => {
   const line = t.closest('.dline'); if (!line) return;
   const ent = d.cards.find(x => x.id === line.dataset.id); if (!ent) return;
   if (t.dataset.d) { ent.n += +t.dataset.d; if (ent.n <= 0) d.cards = d.cards.filter(x => x !== ent); }
-  else if ('cm' in t.dataset) ent.cmdr = !ent.cmdr;
+  else if ('cm' in t.dataset) { ent.cmdr = !ent.cmdr; if (ent.cmdr) delete ent.comp; }
+  else if ('cp' in t.dataset) { if (ent.comp && !ent.cmdr) delete ent.comp; else { for (const o of d.cards) delete o.comp; ent.comp = true; ent.cmdr = false; } }      // one companion, and it is not a commander
   else return;
   saveDecks(); renderDecks(); renderAddTo();
 });
@@ -2592,11 +2700,12 @@ function openAdvanced() {
   $('#avName').focus();
 }
 /* ---------- Deck categories: cards can be dragged between them; categories can be made and removed ---------- */
-const CAT_CMD = 'Commander / Companion', CAT_NONE = 'Uncategorised', CAT_DEFAULTS = [...GROUPS.map(g => g[1]), 'Other'];
+const CAT_CMD = 'Commander', CAT_COMP = 'Companion', CAT_NONE = 'Uncategorised', CAT_DEFAULTS = [...GROUPS.map(g => g[1]), 'Other'];
 const catKnown = (d, name) => (d.cats || []).includes(name) || (CAT_DEFAULTS.includes(name) && !(d.hide || []).includes(name));
 // Which category a deck entry is shown under: where it was dragged to, else the one for its card type
 function deckCat(d, e, c) {
   if (e.cmdr) return CAT_CMD;
+  if (e.comp) return CAT_COMP;
   if (e.cat && catKnown(d, e.cat)) return e.cat;
   const own = groupOf(c);
   return (d.hide || []).includes(own) ? CAT_NONE : own;
@@ -2604,22 +2713,23 @@ function deckCat(d, e, c) {
 function deckMoveToCat(d, id, cat) {
   const e = d.cards.find(x => x.id === id), c = Cards.byId.get(id); if (!e || !c) return false;
   if (deckCat(d, e, c) === cat) return false;
-  if (cat === CAT_CMD) { e.cmdr = true; delete e.cat; }
-  else { e.cmdr = false; if (cat === CAT_NONE || (cat === groupOf(c) && catKnown(d, cat))) delete e.cat; else e.cat = cat; }
+  if (cat === CAT_CMD) { e.cmdr = true; delete e.comp; delete e.cat; }
+  else if (cat === CAT_COMP) { for (const o of d.cards) delete o.comp; e.comp = true; e.cmdr = false; delete e.cat; }
+  else { e.cmdr = false; delete e.comp; if (cat === CAT_NONE || (cat === groupOf(c) && catKnown(d, cat))) delete e.cat; else e.cat = cat; }
   saveDecks(); return true;
 }
 async function deckNewCat(d) {
   const name = String(await askText('Name the new category', '', 'e.g. Ramp, Removal, Card draw') || '').trim().replace(/\s+/g, ' ').slice(0, 40);
   if (!name) return;
   const same = n => n.toLowerCase() === name.toLowerCase();
-  if (same(CAT_CMD) || same(CAT_NONE)) return toast(`"${name}" is already there`, 3000);
+  if (same(CAT_CMD) || same(CAT_COMP) || same(CAT_NONE)) return toast(`"${name}" is already there`, 3000);
   const def = CAT_DEFAULTS.find(same);
   if (def) { if (!(d.hide || []).includes(def)) return toast(`"${def}" is already a category`, 3000); d.hide = d.hide.filter(n => n !== def); }
   else { if ((d.cats || []).some(same)) return toast(`"${name}" is already a category`, 3000); d.cats = [...(d.cats || []), name]; }
   saveDecks(); renderDecks(); toast(`Category "${def || name}" added. Drag cards onto it.`, 3200);
 }
 async function deckRemoveCat(d, cat) {
-  if (cat === CAT_CMD || cat === CAT_NONE) return;
+  if (cat === CAT_CMD || cat === CAT_COMP || cat === CAT_NONE) return;
   const isDef = CAT_DEFAULTS.includes(cat), n = d.cards.filter(e => { const c = Cards.byId.get(e.id); return c && deckCat(d, e, c) === cat; }).length;
   if (n && !(await confirmBox(`Remove the category "${cat}"? Its ${n} card${n === 1 ? ' stays' : 's stay'} in the deck and ${n === 1 ? 'moves' : 'move'} to ${isDef ? `"${CAT_NONE}"` : 'the category for their card type'}.`))) return;
   for (const e of d.cards) if (e.cat === cat) delete e.cat;
@@ -2824,8 +2934,8 @@ let G = null, savedGame = null, U = 1;
 function gameKey(g) { return g ? String(g.gid || 'game') : ''; }
 // Is this "busy" flag (false, or the id of the game that set it) about the game on the table now?
 function busyHere(f) { return !!f && f === gameKey(G); }
-const ZLABEL = { library: 'Library', hand: 'Hand', battlefield: 'Battlefield', graveyard: 'Graveyard', exile: 'Exile', command: 'Command', stack: 'Stack' };
-const PUBLIC = new Set(['battlefield', 'graveyard', 'exile', 'command', 'stack']);
+const ZLABEL = { library: 'Library', hand: 'Hand', battlefield: 'Battlefield', graveyard: 'Graveyard', exile: 'Exile', command: 'Command', companion: 'Companion', stack: 'Stack' };
+const PUBLIC = new Set(['battlefield', 'graveyard', 'exile', 'command', 'companion', 'stack']);
 let saveT = null;
 function saveGame() { clearTimeout(saveT); saveT = setTimeout(() => DB.set('game', G).catch(e => console.warn(e)), 400); }
 function log(msg, cls = '') { if (!G) return; G.seq = (G.seq || 0) + 1; G.log.push({ msg, cls }); if (G.log.length > 400) G.log.shift(); if (WATCH_RE.test(msg)) watchReport('log', msg); }
@@ -3174,7 +3284,7 @@ function passGate(seat, why) {
 
 /* ---------- Setup ---------- */
 // A deck as card objects + counts (what an online seat sends to the room)
-const deckEntries = d => d.cards.map(e => ({ card: Cards.byId.get(e.id), n: e.n, cmdr: !!e.cmdr })).filter(x => x.card);
+const deckEntries = d => d.cards.map(e => ({ card: Cards.byId.get(e.id), n: e.n, cmdr: !!e.cmdr, comp: !!e.comp && !e.cmdr })).filter(x => x.card);
 function startGame() {
   if (!decks.length) { toast('Build a deck first (Decks tab)'); return; }
   for (const x of $$('#seats .seat')) { const why = deckBlock(decks.find(d => d.id === $('select.deck', x).value)); if (why) return toast(why, 6000); }
@@ -3189,12 +3299,16 @@ function buildGame(seats, life, hideHands) {
   const g = { players: [], active: 0, turn: 1, log: [], viewHand: 0, revealed: true, hideHands, rules: true, phase: 'main1', stk: [], gid: uidGen() };
   G = g;
   seats.forEach((st, p) => {
-    const pl = { name: st.name, life, poison: 0, z: { library: [], hand: [], battlefield: [], graveyard: [], exile: [], command: [], stack: [] } };
+    const pl = { name: st.name, life, poison: 0, z: { library: [], hand: [], battlefield: [], graveyard: [], exile: [], command: [], companion: [], stack: [] } };
     if (st.cid) pl.cid = st.cid;
     if (st.bot) pl.bot = true;
     if (st.av && !isImgAv(st.av)) pl.av = st.av;      // a symbol travels with the game; a photo is looked up (avOf) so it isn't resent with every move
     for (const e of st.entries) {
-      for (let k = 0; k < e.n; k++) { const x = inst(e.card, p); if (e.cmdr) x.cmdr = true; (e.cmdr ? pl.z.command : pl.z.library).push(x); }
+      for (let k = 0; k < e.n; k++) {
+        const x = inst(e.card, p); if (e.cmdr) x.cmdr = true;
+        if (e.comp && !e.cmdr && !pl.z.companion.length) pl.z.companion.push(x);      // the companion waits outside the game: not in the library, not in the command zone
+        else (e.cmdr ? pl.z.command : pl.z.library).push(x);
+      }
     }
     shuffle(pl.z.library);
     g.players.push(pl);
@@ -3346,7 +3460,9 @@ function handHTML(pl, p) {
     const cs = costShown(x.card, p);
     return cs ? ciHTML(x).replace('<div class="ci ', `<div data-cost="${esc(cs.now)}" title="${esc(x.card.name)} costs ${cs.now} to cast instead of ${cs.was} — ${cs.more ? cs.more + ' more' : cs.cut + ' less'}." class="ci ${cs.more ? 'dearer' : 'cheaper'} `) : ciHTML(x);
   }).join('');
-  return hand + ex + gy + top + cmd;      // the commander waits at the right end of the hand
+  // the companion stands after it, teal: outside the game until its owner pays {3} (once per game) to put it into their hand
+  const comp = (pl.z.companion || []).map(x => ciHTML(x).replace('<div class="ci ', `<div title="Your companion: it waits outside the game, not in the command zone. Double-click it to pay {3} and put it into your hand, once per game, in your main phase while the stack is empty. It is not part of your hand." class="ci cmdr comp `)).join('');
+  return hand + ex + gy + top + cmd + comp;      // the commander waits at the right end of the hand
 }
 function pileHTML(pl, zone) {
   const z = pl.z[zone];
@@ -3359,7 +3475,7 @@ function pileHTML(pl, zone) {
 function render() {
   if (!G) return NET ? renderLobby() : INVITE ? renderInvite() : renderSetup();
   if (G.online) { const me = NET ? NET.me : -1; G.viewHand = me >= 0 ? me : 0; G.revealed = me >= 0; }
-  for (const pl of G.players) if (!pl.z.stack) pl.z.stack = [];      // games saved before the stack existed
+  for (const pl of G.players) { if (!pl.z.stack) pl.z.stack = []; if (!pl.z.companion) pl.z.companion = []; }      // games saved before the stack and the companion zone existed
   if (G.rules) checkState();
   SIGC.clear();
   if (G.over) profRecord();                  // a finished game goes on the signed-in profile's record
@@ -3386,7 +3502,7 @@ function render() {
       </div>
       <div class="pbody">
         <div class="bf drop" data-zone="battlefield"><div class="bfrow">${stackHTML(other, i, AM)}</div><div class="bfrow land">${piled}</div></div>
-        <div class="piles">${pileHTML(pl, 'library')}${pileHTML(pl, 'graveyard')}${pileHTML(pl, 'exile')}${pileHTML(pl, 'command')}</div>
+        <div class="piles">${pileHTML(pl, 'library')}${pileHTML(pl, 'graveyard')}${pileHTML(pl, 'exile')}${pileHTML(pl, 'command')}${(pl.z.companion || []).length ? pileHTML(pl, 'companion') : ''}</div>
       </div></div>`;
   };
   const tv = $('#tableView').checked && G.players.length >= 2;
@@ -3685,7 +3801,7 @@ function bfSeatsHTML(focus) {
       ${slot('library', pl.z.library.length ? '<div class="ci" style="cursor:pointer"><div class="cback"></div></div>' : '', pl.z.library.length, `${esc(pl.name)}: library. Click to draw.`, true)}
       ${slot('graveyard', gy.length ? ciHTML(gy[gy.length - 1]) : '', gy.length, `${esc(pl.name)}: graveyard. Click to look.`, true)}
       ${slot('exile', ex.length ? ciHTML(ex[ex.length - 1]) : '', ex.length, `${esc(pl.name)}: exile. Click to look.`, true)}
-      ${slot('command', pl.z.command.map(x => ciHTML(x)).join(''), null, `${esc(pl.name)}: command zone. Double-click a commander to cast it.`, false)}
+      ${slot('command', pl.z.command.map(x => ciHTML(x)).join('') + (pl.z.companion || []).map(x => ciHTML(x).replace('<div class="ci ', '<div class="ci comp ')).join(''), null, `${esc(pl.name)}: command zone${(pl.z.companion || []).length ? ' and, in teal, the companion waiting outside the game (its owner pays {3}, once per game, to put it into their hand)' : ''}. Double-click a commander to cast it.`, false)}
       <div class="wlife ${i === focus ? 'focus' : ''}" data-life="${i}" data-act="focus" title="${esc(pl.name)}: click to show or hide the full board, with the life, draw and mulligan buttons" style="left:-72px;top:-167px;width:144px;height:144px;font-size:58px"><div>${pl.life}${pl.poison ? `<small>☠${pl.poison}</small>` : ''}</div></div>
       <div class="bfname" style="left:0;top:40px">${avOf(pl) ? avHTML(avOf(pl), 24) + " " : ""}${presenceDot(pl.cid)}${esc(pl.name)}${pl.bot ? ' 🤖' : ''}${pl.lost ? (pl.forfeit ? ' · FORFEIT' : ' · OUT') : ''} · ✋${pl.z.hand.length}${G.rules ? ' · ⛰' + manaReady(i).join('/') : ''}</div>
     </div>`;
@@ -3775,7 +3891,8 @@ function oppTopHTML(i) {
   const spread = Math.min(28, 3.4 * shown), dip = Math.min(16, 1.6 * shown), step = shown > 1 ? Math.min(34, 190 / (shown - 1)) : 34;
   const backs = Array.from({ length: shown }, (_, k) => { const t = shown > 1 ? (k / (shown - 1)) * 2 - 1 : 0; return `<div class="ci" style="transform:translateY(${(-t * t * dip).toFixed(1)}px) rotate(${(-t * spread / 2).toFixed(2)}deg)"><div class="cback"></div></div>`; }).join('');
   const cmds = pl.z.command.map(x => `<div class="ci cmdr" data-prev="${esc(x.card.id)}" title="${esc(pl.name)}'s commander, waiting in the command zone">${faceHTML(x.card, false)}</div>`).join('');
-  return `<div class="oppHand" style="--ostep:${step.toFixed(1)}px" title="${esc(pl.name)} has ${n} card${n === 1 ? '' : 's'} in hand">${cmds}${backs}</div>` +
+  const comps = (pl.z.companion || []).map(x => `<div class="ci cmdr comp" data-prev="${esc(x.card.id)}" title="${esc(pl.name)}'s companion, waiting outside the game">${faceHTML(x.card, false)}</div>`).join('');
+  return `<div class="oppHand" style="--ostep:${step.toFixed(1)}px" title="${esc(pl.name)} has ${n} card${n === 1 ? '' : 's'} in hand">${cmds}${comps}${backs}</div>` +
     `<div class="oppLife ${i === G.active ? 'turn' : ''} ${pl.life <= 5 ? 'low' : ''}" data-p="${i}"><span class="on">${esc(pl.name)}${pl.bot ? ' 🤖' : ''}</span><span class="lv" data-life="${i}" title="${esc(pl.name)}'s life total${i === G.active ? ' · their turn' : ''}">${pl.lost ? (pl.forfeit ? 'FORFEIT' : 'OUT') : pl.life}</span>` +
     (pl.poison ? `<span class="mp" title="Poison counters">☠ ${pl.poison}</span>` : '') + extrasHTML(pl, i) + cmdDmgHTML(pl) + `</div>`;
 }
@@ -4404,6 +4521,7 @@ document.addEventListener('dblclick', e => {
   const ci = e.target.closest && e.target.closest('.ci[data-uid]'); if (!ci) return;
   const f = findInst(+ci.dataset.uid); if (!f) return;
   if (!canControl(f.p)) return notYours(f.p);
+  if (f.zone === 'companion') return G.rules ? takeCompanion(f) : moveInst(f.x.uid, f.p, 'hand');      // with the rules off it is just a card on the table: into the hand
   if (G.rules && (f.zone === 'hand' || f.zone === 'command' || (f.zone === 'exile' && mayPlay(f.x, f.p)) || (f.zone === 'library' && topPlay(f.x, f.p)))) return playAny(f);
   if (G.rules && f.zone === 'graveyard' && gyCasts(f.x, f.p).length) return castFromGy(f);
   if (G.rules && f.zone !== 'battlefield' && f.zone !== 'stack') return toast('Cards only come back from there through a card effect: right-click it to move it', 3200);
@@ -7697,7 +7815,8 @@ function trigLines(card) {
     // the Saga gets that many lore counters (rule 714.2). They are written as triggers so the rest of the game reads them as such.
     const saga = isSaga(card);
     const chap = l0 => { const l = l0.trim(), m = saga && l.match(/^([IVX]+(?:, [IVX]+)*) — (.+)$/); return m ? `When chapter ${m[1].replace(/, /g, '/')} of ~ begins, ${m[2].replace(/^[A-Z][A-Za-z0-9'’!?,:& -]{0,40}? — (?=\S)/, '').replace(/\bthis Saga\b/g, '~')}` : l0; };
-    let lines = faceText(card, false).replace(/\([^)]*\)/g, '').replace(/[ \t]+([.,;:])/g, '$1').replace(/[ \t]{2,}/g, ' ').replace(/[\[\]]/g, '').split('\n').map(chap).map(l => l.replace(/^(.+?[,:] )choose up to (one|two|three)\b/i, '$1you may choose $2')).map(l => nick(gate(l.trim()).split(n).join('~').split(short).join('~')).replace(/^[A-Z][A-Za-z']+(?: [A-Za-z']+){0,3} — (?=\S)/, '')).filter(Boolean);
+    // "Companion — Each creature card in your starting deck…" is a rule about building the deck, not something the card does in a game: it is left out here
+    let lines = faceText(card, false).replace(/\([^)]*\)/g, '').replace(/[ \t]+([.,;:])/g, '$1').replace(/[ \t]{2,}/g, ' ').replace(/[\[\]]/g, '').split('\n').filter(l => !/^Companion — /.test(l.trim())).map(chap).map(l => l.replace(/^(.+?[,:] )choose up to (one|two|three)\b/i, '$1you may choose $2')).map(l => nick(gate(l.trim()).split(n).join('~').split(short).join('~')).replace(/^[A-Z][A-Za-z']+(?: [A-Za-z']+){0,3} — (?=\S)/, '')).filter(Boolean);
     lines = lines.map(l => l.replace(/^(When|Whenever) ~ (enter|attack|die|deal|become|block|leave)(?= |,)/, '$1 ~ $2s'));      // "When David and Carol Marcus enter, …"
     lines = lines.map(l => { const e = l.match(/^You may exert (?:~|this creature) as it attacks\.(?: When you do, (.+))?$/i); return e ? `Whenever ~ attacks, you may exert ~.${e[1] ? ' If you do, ' + e[1] : ''}` : l; });
     lines = lines.map(l => { const b = l.match(/^Backup (\d+)$/i); return b ? `When ~ enters, §backup:${b[1]}.` : l; });      // the abilities printed below it are handed on: see the 'backup' step
@@ -8738,7 +8857,7 @@ document.addEventListener('drop', e => {
     // dragging a card into play is the same as playing it: it has to be paid for
     if ((moving.zone === 'hand' || moving.zone === 'command' || (moving.zone === 'exile' && mayPlay(moving.x, moving.p)) || (moving.zone === 'library' && topPlay(moving.x, moving.p))) && toP === moving.p) return playAny(moving);
     if (moving.zone === 'graveyard' && toP === moving.p && gyCasts(moving.x, moving.p).length) return castFromGy(moving);
-    return toast(moving.zone === 'hand' || moving.zone === 'command' ? 'Play your cards onto your own battlefield' : 'Cards only come back from there through a card effect: right-click it to move it', 3200);
+    return toast(moving.zone === 'hand' || moving.zone === 'command' ? 'Play your cards onto your own battlefield' : moving.zone === 'companion' ? 'A companion comes into your hand first, for {3}, once per game: double-click it' : 'Cards only come back from there through a card effect: right-click it to move it', 3200);
   }
   // With the rules on, dragging never moves a permanent or a card somewhere else by hand (that would let a slip of the
   // mouse hand a creature to an opponent): the same switch as the right-click menu
@@ -11499,6 +11618,22 @@ function castEnter(uid, p, ent) {
   if (cf.gift != null) giveGift(cf.gift, cf.giftWhat, nm);
   const copies = (cf.offspring ? 1 : 0) + (cf.squad || 0);
   if (copies) pushAbility(x, p, cf.offspring ? "Create a 1/1 token that's a copy of ~." : `Create ${copies > 1 ? numWord(copies) + ' tokens that are copies' : "a token that's a copy"} of ~.`, { ctx: {}, kind: 'trig', copies: { n: copies, small: !!cf.offspring } });
+}
+// The companion (rule 702.139): it waits outside the game, not in the command zone. Once per game, any time its owner could cast a sorcery, they may pay {3} and
+// put it into their hand (a special action: it does not use the stack). From then on it is an ordinary card: when it dies it goes to the graveyard, and it never
+// comes back for {3} again. It only ever comes through here once because it leaves the companion zone for good.
+async function takeCompanion(f, asBot) {
+  if (!f || f.zone !== 'companion' || !G || !G.rules) return false;
+  const x = f.x, c = x.card, p = f.p, pl = G.players[p], say = m => { if (!asBot) toast(m, 3800); return false; };      // a bot is not told off: it just doesn't
+  if (!asBot && !canControl(p)) { notYours(p); return false; }
+  if (!(G.active === p && /^main/.test(phase()) && !stackItems().length)) return say(`${pl.name}: a companion comes into your hand only when you could cast a sorcery: in your own main phase while the stack is empty`);
+  const plan = planPayment(p, parseCost('{3}'));
+  if (!plan) return say(`${pl.name} can't pay {3} right now`);
+  const paid = applyPlan(p, plan) || 'mana from the pool';
+  moveInst(x.uid, p, 'hand');
+  log(`${pl.name} pays {3} (${paid}) and puts their companion ${c.name} into their hand. A companion comes in only once per game`, 't');
+  render();
+  return true;
 }
 // Foretell, plot and suspend: the card is paid for now and put in exile, to be cast later
 async function setAside(f, kind) {
@@ -15520,6 +15655,7 @@ async function activate(f0, ab) {
 function ctxExtra(items, f) {
   const { x, zone, p } = f, c = x.card;
   if (!canControl(p)) return;
+  if (zone === 'companion') { items.push(['-'], ['▶ Put it into your hand: pay {3} (once per game, when you could cast a sorcery)', 'x:comp']); return; }
   if (x.faceDown) {                                           // your own face-down permanent: what it is, and what turns it face up
     if (zone !== 'battlefield' || !x.base) return;
     const costs = fdCosts(x), fdAdd = [[`👁 It is ${x.base.name}`, 'x:none']];
@@ -15590,6 +15726,7 @@ async function ctxExtraAct(a, f) {
   }
   if (a === 'x:bmu') return playCard(f, { alt: beamCost(c), fb: true, kw: 'beam me up', bounceCr: true });
   if (a === 'x:fbt') return playCard(f, { alt: (c.mana || '').split(' // ')[0], fb: true });
+  if (a === 'x:comp') return takeCompanion(f);
   if (a === 'x:none') return;
   if (a === 'x:fdcast') return castFaceDown(f);
   if (a === 'x:prep') return castPrepared(f);
@@ -16368,6 +16505,11 @@ async function botStep(p, pl, key) {
       return /\b(Creature|Artifact|Enchantment|Planeswalker|Battle)\b/.test(t);
     }).map(([x]) => x).sort((a, b) => cmcOf(b) - cmcOf(a) || (isCreature(b) ? 1 : 0) - (isCreature(a) ? 1 : 0));
     if (castable.length) return botPlay(castable[0]);
+    // its companion: {3} puts it into the hand (once per game), but only when what is left could cast it as well; it is cast on a later step
+    if ((pl.z.companion || []).length && !botSkip.has('companion')) {
+      const cx = pl.z.companion[0];
+      if (planPayment(p, parseCost('{' + (3 + cmcOf(cx)) + '}'))) { botSkip.add('companion'); if (await takeCompanion(findInst(cx.uid), true)) return; }
+    }
     // equip anything that isn't on a creature yet
     for (const x of pl.z.battlefield) {
       if (x.att != null || botSkip.has(x.uid) || !pl.z.battlefield.some(isCreature)) continue;
@@ -16856,6 +16998,7 @@ profLoad(); renderProfChip();
     Cards.add(await DB.allCards() || []);
     refreshFaces();
     decks = (await DB.get('decks')) || [];
+    if (splitCompanions(decks)) saveDecks();
     savedGame = (await DB.get('game')) || null;
     aliases = (await DB.get('aliases')) || {};
   } catch (e) { console.warn(e); }

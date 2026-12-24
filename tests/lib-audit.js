@@ -17,7 +17,7 @@ window.addEventListener('load', () => setTimeout(() => {
     // which cards are in the built-in decks
     const inDeck = new Map();
     { const by = new Map(real.map(c => [c.name.toLowerCase(), c])); for (const c of real) if (c.name.includes(' // ')) { const k = c.name.split(' // ')[0].toLowerCase(); if (!by.has(k)) by.set(k, c); }
-      for (const s of STARTERS) for (const it of parseList(s.list)) { const c = by.get(it.name.toLowerCase()); if (c && !/\bBasic\b/.test(c.type)) inDeck.set(c.name, (inDeck.get(c.name) || '') + s.key.split('-')[1]); } }
+      for (const s of STARTERS) for (const it of parseList(s.list)) { const c = by.get(it.name.toLowerCase()); if (c && !/\bBasic\b/.test(c.type)) inDeck.set(c.name, (inDeck.get(c.name) || '') + (s.key.split('-')[1] || s.key)); } }
     // every regular expression written out in the game's code that looks like it reads rules text
     const READERS = [];
     for (const m of src0.matchAll(/\/((?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^\/\\\n\[*])(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^\/\\\n\[])*)\/[gimsuy]{0,4}/g)) {

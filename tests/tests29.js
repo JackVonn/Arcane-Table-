@@ -112,7 +112,7 @@ window.addEventListener('load', () => setTimeout(async () => {
       g.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt })); line.dispatchEvent(new DragEvent('dragend', { bubbles: true }));
       await wait(150); return over.defaultPrevented && lit;
     };
-    ok('cards start in the category for their type', inCat('Artifacts').join() === 'Sol Ring' && inCat('Creatures').join() === 'Solemn Simulacrum' && inCat('Instants').join() === 'Lightning Bolt' && inCat('Commander / Companion').join() === 'Cat Boss', cats().join('|'));
+    ok('cards start in the category for their type', inCat('Artifacts').join() === 'Sol Ring' && inCat('Creatures').join() === 'Solemn Simulacrum' && inCat('Instants').join() === 'Lightning Bolt' && inCat('Commander').join() === 'Cat Boss', cats().join('|'));
     ok('every card line can be dragged', [...document.querySelectorAll('#deckMain .dline')].every(l => l.draggable) && !!$('#newCat'));
     askText = async () => 'Ramp'; $('#newCat').click(); await wait(300);
     ok('"＋ Category" makes a new, empty category you can drop onto', cats().includes('Ramp') && inCat('Ramp').length === 0 && /Drag cards here/.test(document.querySelector('#deckMain .group[data-cat="Ramp"]').textContent), cats().join('|'));
@@ -124,7 +124,7 @@ window.addEventListener('load', () => setTimeout(async () => {
     ok('…a second card too; the count in the heading follows', inCat('Ramp').length === 2 && /Ramp \(2\)/.test(document.querySelector('#deckMain .group[data-cat="Ramp"] h4').textContent));
     await drag('Lightning Bolt', 'Enchantments');
     ok('a card can also go into another built-in category', inCat('Enchantments').includes('Lightning Bolt') && !cats().includes('Instants'));
-    await drag('Lightning Bolt', 'Commander / Companion');
+    await drag('Lightning Bolt', 'Commander');
     ok('dropping on Commander makes it a commander; dragging it out again undoes that', d.cards.find(e => Cards.byId.get(e.id).name === 'Lightning Bolt').cmdr === true);
     await drag('Lightning Bolt', 'Ramp');
     ok('…and back out', !d.cards.find(e => Cards.byId.get(e.id).name === 'Lightning Bolt').cmdr && inCat('Ramp').length === 3);
@@ -135,7 +135,7 @@ window.addEventListener('load', () => setTimeout(async () => {
     ok('removing a category you made keeps its cards: they go back to their own type', !cats().includes('Ramp') && inCat('Artifacts').join() === 'Sol Ring' && inCat('Instants').join() === 'Lightning Bolt' && d.cards.length === 5, cats().join('|'));
     document.querySelector('#deckMain .group[data-cat="Artifacts"] [data-catx]').click(); await wait(300);
     ok('a built-in category can be removed too: its cards wait under "Uncategorised"', !cats().includes('Artifacts') && inCat('Uncategorised').join() === 'Sol Ring', cats().join('|'));
-    ok('Commander and Uncategorised have no remove button', !document.querySelector('#deckMain .group[data-cat="Commander / Companion"] [data-catx]') && !document.querySelector('#deckMain .group[data-cat="Uncategorised"] [data-catx]'));
+    ok('Commander and Uncategorised have no remove button', !document.querySelector('#deckMain .group[data-cat="Commander"] [data-catx]') && !document.querySelector('#deckMain .group[data-cat="Uncategorised"] [data-catx]'));
     askText = async () => 'artifacts'; $('#newCat').click(); await wait(300);
     ok('…making a category with that name again brings it back', inCat('Artifacts').join() === 'Sol Ring' && !cats().includes('Uncategorised'), cats().join('|'));
     sf = realSf;

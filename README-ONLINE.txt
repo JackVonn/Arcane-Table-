@@ -78,7 +78,7 @@ DECKS
     Commander. None of those stop you playing on this computer.
   - Decks set to another format (casual, modern...) are not checked.
 - "+ Add the built-in decks" on the Decks tab adds the built-in Commander decks:
-  one for each colour and three in two colours, if you want them. Nothing is added unless you press it.
+  one for each colour and four in two colours, if you want them. Nothing is added unless you press it.
     Blue   Bruvac the Grandiloquent  (mill, with The Mindskinner)
     Red    Hawkeye, Young Avenger    (pings: a little damage to a lot of targets and
                                       ten Chandras; every point of it gets bigger)
@@ -89,9 +89,11 @@ DECKS
     Red-White    Feather, the Redeemed        (spells that come back to hand)
     White-Blue   Inniaz, the Gale Force       (flyers)
     Black-Green  High Perfect Morcant         (Elves and blight)
+    Green-White  Sovereign Okinec Ahau        (cats, with Kaheera as companion)
   If an earlier version had put Freedom Fire, The Ur-Dragon or Soverpain in
   your list, they were taken off once and set aside; the same button brings
-  those back exactly as they were, and then offers the built-in decks.
+  those back exactly as they were (a Soverpain set aside that way counts as the
+  built-in one), and then offers the built-in decks.
 
 ILLEGAL DECKS IN A ROOM
 - A Commander deck is "illegal" when the Decks tab warns about it: cards
@@ -603,6 +605,21 @@ YOUR COMMANDER
 - When it dies or is exiled it goes back there, and a "tax +2" tag shows how
   much more it costs each time.
 - It is also in the COMMAND slot at the left of your battlefield.
+
+YOUR COMPANION
+- A companion is not a commander. Mark it with the knight button next to the crown
+  on the Decks tab (a pasted list's "Companion" heading does it too). It is not one of
+  the 100 cards, and it has to be in your commander's colours.
+- In the game it waits outside the game, not in the command zone: at the end of your
+  hand, with a teal glow. Once per game, in your own main phase while the stack is
+  empty, double-click it (or right-click it) to pay {3} and put it into your hand.
+- From then on it is an ordinary card. If it dies it goes to the graveyard and does not
+  come back for {3}: a companion comes into the game only once.
+- Everyone can see it: in teal beside the commander in a seat's command slot (Battlefield
+  table), above an opponent's hand (Split view), and as a Companion pile on a full board.
+- A bot does the same with spare mana: it pays {3} once what is left could also cast it.
+- Decks made before this, with the companion marked with the crown, are put right
+  when the page loads (a card that says "Companion —" next to another commander).
 
 BATTLEFIELD TABLE VIEW
 - With 2 or more players the Play tab shows the Battlefield table: you sit at

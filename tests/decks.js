@@ -12,7 +12,7 @@ window.addEventListener('load', () => setTimeout(async () => {
     cacheCards((window.__real || []).map(c => ({ ...c, img: '', sm: '', back: '' })));
     decks = [];
     const done = await installStarters(true);
-    ok('nine decks are built in: the five mono-colour ones, the three two-colour ones and the Hylda deck', STARTERS.length === 9 && decks.length === 9, decks.map(d => d.name).join(' | '));
+    ok('ten decks are built in: the five mono-colour ones, the three two-colour ones, Soverpain and the Hylda deck', STARTERS.length === 10 && decks.length === 10, decks.map(d => d.name).join(' | '));
     ok('no card name went unfound', !done.some(l => /not found/.test(l)), done.filter(l => /not found/.test(l)).join(' / '));
     const WANT = { 'mono-u-bruvac': ['Bruvac the Grandiloquent', 'U', ['The Mindskinner']], 'mono-r-hawkeye': ['Hawkeye, Young Avenger', 'R', ['Chainsaw', "Champion's Helm", 'Swiftfoot Boots', 'Fiery Confluence', 'Chandra, Torch of Defiance', 'Chandra, Pyrogenius', "Chandra, Flame's Catalyst"]], 'mono-g-fynn': ['Fynn, the Fangbearer', 'G', []],
                    'mono-b-shirei': ["Shirei, Shizo's Caretaker", 'B', ['Massacre Girl', 'Massacre Girl, Known Killer']], 'mono-w-myrel': ['Myrel, Shield of Argive', 'W', []] };
@@ -41,12 +41,23 @@ window.addEventListener('load', () => setTimeout(async () => {
       ok('Hylda: the commander is Hylda of the Icy Crown', cm.length === 1 && cm[0] === 'Hylda of the Icy Crown', cm.join());
       ok('Hylda: nothing off-colour or doubled, and it may be played', !!hy && !is.off.length && !is.dupes.length && !deckBlock(hy), hy ? is.off.map(c => c.name).concat(is.dupes.map(c => c.name)).join() + deckBlock(hy) : 'no deck');
     }
+    // Soverpain (green-white cats): its companion Kaheera has the companion mark, so it waits outside the game and is not a commander. The deck is 97 cards and
+    // the companion, which is not counted, so the Decks tab counts 97 and says so; it only has to be whole, in its colours, and playable
+    {
+      const sv = decks.find(d => d.starter === 'soverpain'), is = sv && deckIssues(sv), ents = sv ? deckEntries(sv) : [], names = ents.map(e => e.card.name);
+      const cm = ents.filter(e => e.cmdr).map(e => e.card.name), cp = ents.filter(e => e.comp).map(e => e.card.name);
+      ok('Soverpain: Sovereign Okinec Ahau is the commander', cm.join(' + ') === 'Sovereign Okinec Ahau', cm.join(' + '));
+      ok('Soverpain: Kaheera, the Orphanguard is the companion, and not a commander', cp.join(' + ') === 'Kaheera, the Orphanguard' && !cm.includes('Kaheera, the Orphanguard'), cp.join(' + '));
+      ok('Soverpain: 97 cards, the companion not counted', !!sv && is.count === 97, sv ? String(is.count) : 'no deck');
+      ok('Soverpain: nothing off-colour or doubled, and it may be played', !!sv && !is.off.length && !is.dupes.length && !deckBlock(sv), sv ? is.off.map(c => c.name).concat(is.dupes.map(c => c.name)).join() + deckBlock(sv) : 'no deck');
+      ok('Soverpain: the cats are there, and Ajani, Nacatl Pariah (red on its back) is not', ['Wild Nacatl', 'Kemba, Kha Regent', 'Ajani, Caller of the Pride', 'Pridemalkin', 'Path to Exile'].every(n => names.includes(n)) && !names.some(n => /^Ajani, Nacatl Pariah/.test(n)), names.filter(n => /Ajani|Pridemalkin/.test(n)).join());
+    }
     show();
     // every deck in a bot's hands, two games of five players each
     pickOption = async () => 0; confirmBox = async () => true; askText = async (t, d) => d; pickMany = async (t, labels) => (labels.length ? [0] : []);
     const said = [], realLog = log; log = (m, c) => { said.push(String(m)); return realLog(m, c); };
-    const hyl = decks.find(d => d.starter === 'mike-hylda');
-    const tables = [mono, [...duals, hyl].filter(Boolean)];      // the five mono-colour decks, then the three two-colour decks and Hylda
+    const hyl = decks.find(d => d.starter === 'mike-hylda'), sov = decks.find(d => d.starter === 'soverpain');
+    const tables = [mono, [...duals, sov, hyl].filter(Boolean)];      // the five mono-colour decks, then the three two-colour decks, Soverpain and Hylda
     for (let game = 1; game <= (window.__dump ? 1 : 2); game++) {
       const before = (window.__errs || []).length, bb = botErrs.length;
       G = buildGame(tables[game - 1].map(d => ({ name: d.name.split(':')[0], bot: true, entries: deckEntries(d) })), 40, false);
