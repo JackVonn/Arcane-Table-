@@ -571,7 +571,7 @@ body.atkpick .opp,body.atkpick .opp .ci{cursor:crosshair}
 <!-- ================= CARDS ================= -->
 <section id="browse" class="on">
   <div class="toolbar">
-    <input id="q" size="38" placeholder="Search — Scryfall syntax works (t:cat, o:draw, c:g, cmc<3)">
+    <span class="qa" style="display:inline-block;position:relative"><input id="q" size="38" autocomplete="off" spellcheck="false" placeholder="Type a card name — or Scryfall syntax (t:cat, o:draw, c:g, cmc<3)"><div id="qsug" class="qalist" hidden></div></span>
     <select id="fmt" title="Format legality">
       <option value="commander" selected>Commander</option>
       <option value="legacy">Legacy</option>
@@ -1477,7 +1477,14 @@ async function runSearch() {
 }
 // Fetches until the page being looked at is complete (or the results run out)
 async function fillPage(seq = searchSeq) {
-  if (searching && seq === searchSeq) return;
+  // Searching again while a search is still running used to leave an empty screen: this call gave up
+  // at once and did nothing, and the search already running then threw its own results away because a
+  // newer one had taken over. Nobody rendered anything. Searching twice quickly — type, Enter, fix a
+  // letter, Enter — is the most ordinary thing there is, so wait for the other one to stop instead.
+  for (let waited = 0; searching && waited < 8000; waited += 40) {
+    await sleep(40);
+    if (seq !== searchSeq) return;                 // a newer search than ours: let that one do it
+  }
   searching = true;
   try {
     while (seq === searchSeq && browseNext && browseResults.length < (browsePage + 1) * PAGE) {
@@ -1498,7 +1505,27 @@ async function fillPage(seq = searchSeq) {
       if (browseNext && browseResults.length < (browsePage + 1) * PAGE) renderBrowse();      // show what has arrived so far
     }
   } finally { if (seq === searchSeq) searching = false; }
+  if (seq === searchSeq && !browseResults.length && await fuzzyRescue(seq)) return;
   if (seq === searchSeq) renderBrowse();
+}
+
+// Scryfall's search matches words, it does not guess: "trainquil cove" or "ornithopter of paridise"
+// match nothing and used to leave an empty screen with no hint as to why. When what was typed reads
+// like a card name rather than a query, ask Scryfall which card it thinks was meant and show that.
+async function fuzzyRescue(seq) {
+  const raw = $('#q').value.trim();
+  if (!raw || isSyntax(raw) || raw.length < 3) return false;
+  let card = null;
+  try { card = slim(await sf(`${API}/cards/named?fuzzy=${encodeURIComponent(raw)}`)); }
+  catch (e) { return false; }                                  // Scryfall could not place it either
+  if (seq !== searchSeq || !card || !card.name) return false;
+  browseResults = [card]; browseTotal = 1; browseNext = null;
+  cacheCards([card]);
+  renderBrowse();
+  if (seq !== searchSeq) return true;
+  $('#bstatus').textContent = `Nothing is called “${raw}”. The nearest card is ${card.name} — press Enter again to see every printing of it.`;
+  $('#q').value = card.name; QS.text = card.name;              // Enter again now searches the real name
+  return true;
 }
 function goPage(delta) {
   const to = browsePage + delta;
@@ -1530,7 +1557,65 @@ function renderAddTo() {
 }
 $('#go').onclick = () => runSearch(false);
 $('#advBtn').onclick = openAdvanced;
-$('#q').onkeydown = e => { if (e.key === 'Enter') runSearch(false); };
+/* ---------- Looking a card up by name in the Cards tab ----------
+   The search box hands whatever is typed to Scryfall's search, which matches words but does not
+   guess: one letter wrong and it finds nothing at all, and you only learned that after pressing
+   Enter, because the box offered nothing as you typed. The deck builder's "Quick add" box had had
+   names-as-you-type all along; this gives the same thing to the search box, and when a search for
+   something that reads like a name finds nothing, Scryfall is asked which card was meant.
+   Anything with search syntax in it (t:cat, cmc<3, o:"draw a card") is left well alone. */
+const QS = { text: '', items: [], sel: 0, seq: 0, timer: 0 };
+const qsBox = () => $('#qsug');
+const isSyntax = s => /[:<>=]|"/.test(s);            // a real Scryfall query, not a name
+function qsShow(msg) {
+  const box = qsBox(); if (!box) return;
+  if (msg && !QS.items.length) { box.innerHTML = `<div class="qarow dim">${esc(msg)}</div>`; box.hidden = false; return; }
+  if (!QS.items.length) { box.hidden = true; box.innerHTML = ''; return; }
+  box.innerHTML = QS.items.map((it, i) =>
+    `<div class="qarow ${i === QS.sel ? 'on' : ''}" data-qsi="${i}" ${it.card ? `data-prev="${esc(it.card.id)}"` : ''}>` +
+    `<span class="qn">${esc(it.name)}</span><span class="qt">${it.card ? esc([it.card.mana, (it.card.type || '').split(' // ')[0].split(' — ')[0]].filter(Boolean).join(' · ')) : ''}</span></div>`).join('');
+  box.hidden = false;
+}
+function qsHide() { QS.items = []; QS.seq++; const b = qsBox(); if (b) { b.hidden = true; b.innerHTML = ''; } }
+async function qsSearch() {
+  const raw = QS.text.trim(), q = qaNorm(raw), seq = ++QS.seq;
+  if (q.length < 2 || isSyntax(raw)) { QS.items = []; QS.sel = 0; return qsShow(); }
+  const local = qaLocal(q);                                   // cards already on this computer come up at once
+  QS.items = local.slice(0, 10); QS.sel = 0; qsShow();
+  let names = [];
+  try { names = (await sf(`${API}/cards/autocomplete?q=${encodeURIComponent(raw)}`)).data || []; }
+  catch (e) { return; }                                       // offline: the local matches stand
+  if (seq !== QS.seq) return;                                 // something newer was typed
+  const have = new Set(local.map(it => qaNorm(it.name)));
+  const rest = names.filter(n => !have.has(qaNorm(n))).map(n => ({ name: n, rank: qaNorm(n).indexOf(q) === 0 ? 0 : 1 }));
+  const on = QS.items[QS.sel] && QS.items[QS.sel].name;
+  QS.items = [...local, ...rest].sort((a, b) => a.rank - b.rank).slice(0, 10);
+  QS.sel = Math.max(0, QS.items.findIndex(it => it.name === on));
+  qsShow();
+}
+// Picking a name searches for that card by its exact name, so every printing of it comes up
+function qsPick(i) {
+  const it = QS.items[i]; if (!it) return;
+  $('#q').value = it.name; QS.text = it.name;
+  qsHide(); runSearch(false);
+}
+$('#q').addEventListener('input', e => {
+  QS.text = e.target.value;
+  clearTimeout(QS.timer); QS.timer = setTimeout(qsSearch, 160);
+});
+$('#q').onkeydown = e => {
+  const n = QS.items.length;
+  if (e.key === 'ArrowDown' && n) { e.preventDefault(); QS.sel = (QS.sel + 1) % n; qsShow(); }
+  else if (e.key === 'ArrowUp' && n) { e.preventDefault(); QS.sel = (QS.sel + n - 1) % n; qsShow(); }
+  else if (e.key === 'Escape') { qsHide(); }
+  else if (e.key === 'Enter') { clearTimeout(QS.timer); if (n && QS.sel >= 0 && !isSyntax(e.target.value)) qsPick(QS.sel); else { qsHide(); runSearch(false); } }
+};
+$('#q').addEventListener('blur', () => setTimeout(qsHide, 150));      // let a click on a row land first
+document.addEventListener('mousedown', e => {
+  const row = e.target.closest && e.target.closest('#qsug [data-qsi]');
+  if (row) { e.preventDefault(); qsPick(+row.dataset.qsi); }
+  else if (!(e.target.closest && e.target.closest('#q'))) qsHide();
+});
 ['#fmt', '#order'].forEach(s => $(s).onchange = () => runSearch());
 $('#pgPrev').onclick = () => goPage(-1);
 $('#pgNext').onclick = () => goPage(1);
