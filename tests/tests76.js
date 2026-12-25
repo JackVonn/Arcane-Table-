@@ -82,7 +82,7 @@ window.addEventListener('load', () => setTimeout(async () => {
     let t, n0;
 
     for (const c of [planning, sleight, stock, mulch, kiora, coco, domri, scout, orb, ignis]) ok(`${c.name}: nothing is left to the players`, !man(c), man(c));
-    ok('a kind of card the game can\'t tell is still left to the players', /shares a name/.test(man(odd)), man(odd));
+    ok('…and the once unusual kind of card ("shares a name")', !man(odd), man(odd));
     ok('Tower Geist\'s trigger is understood', !effectProgram('Look at the top two cards of your library. Put one of them into your hand and the other into your graveyard.').steps.some(st => st.op === 'manual'));
 
     start(); lib(0); top(0, [bear, bolt, forest]); picked = ['Test Bolt']; await cast(planning, 0, 'UC');

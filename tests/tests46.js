@@ -7,7 +7,7 @@ window.addEventListener('load', () => setTimeout(async () => {
   const ok = (name, cond, extra = '') => out.push((cond ? 'PASS ' : 'FAIL ') + name + (extra !== '' ? ' :: ' + extra : ''));
   const wait = ms => new Promise(r => setTimeout(r, ms));
   try {
-    const mk = (name, type, mana, text, pt, cmc) => ({ id: 'tst-' + name.toLowerCase().replace(/\W+/g, '-'), name, mana: mana || '', cmc: cmc || 0, type, text: text || '', pt: pt || '', loy: '', img: '', sm: '', back: '' });
+    const mk = (name, type, mana, text, pt, cmc) => ({ id: 'tst-' + name.toLowerCase().replace(/\W+/g, '-'), name, mana: mana || (/Land/.test(type) ? '' : '{0}'), cmc: cmc || 0, type, text: text || '', pt: pt || '', loy: '', img: '', sm: '', back: '' });
     const land = mk('Wastes', 'Basic Land', '', '{T}: Add {C}.');
     const forest = mk('Forest', 'Basic Land — Forest', '', '({T}: Add {G}.)');
     const bear = mk('Grizzly Bears', 'Creature — Bear', '{1}{G}', '', '2/2', 2);
@@ -79,7 +79,7 @@ window.addEventListener('load', () => setTimeout(async () => {
     P(0).life = 7;
     await cast(herd);
     ok('Storm Herd: X is your life total (7 Pegasus)', toks(0, /Pegasus/).length === 7, toks(0, /Pegasus/).length);
-    ok('a token sentence with a tail the game does not understand is left to the players, not half-done', effectProgram('Create a 1/1 green Insect creature token with flying named Butterfly at the beginning of the next end step.').manual.length === 1 && effectProgram('Create a 2/2 black Zombie creature token with decayed for each spell and ability countered this way.').manual.length === 1);
+    ok('a token sentence with a tail the game does not understand is left to the players, not half-done', effectProgram('Create a 1/1 green Insect creature token with flying named Butterfly for each sunrise you have seen.').manual.length === 1);
 
     // ---- "that are tapped and attacking" ----
     start(true);
@@ -176,7 +176,7 @@ window.addEventListener('load', () => setTimeout(async () => {
     start();
     b1 = put(bear);
     await cast(clutch, 0, { uid: b1.uid });
-    ok("Traitor's Clutch is left to the players (shadow, becoming black) rather than half-done in silence", said(/Traitor's Clutch: do this part by hand/i), G.log.slice(-3).map(e => e.msg).join(' | '));
+    ok("Traitor's Clutch: +1/+0, shadow and black, nothing by hand", !said(/by hand/i) && said(/is now black/) && said(/gains shadow/), G.log.slice(-3).map(e => e.msg).join(' | '));
 
     // ---- "each other opponent" ----
     start(true);

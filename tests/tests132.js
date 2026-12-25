@@ -68,7 +68,7 @@ window.addEventListener('load', () => setTimeout(async () => {
     ok('…and as an enters trigger (Goblin Chainwhirler: "it deals …")', fine('it deals 1 damage to each opponent and each creature and planeswalker they control.'));
     ok('…and with a bigger number (Delayed Blast Fireball)', fine('~ deals 2 damage to each opponent and each creature they control.'));
     ok('Delayed Blast Fireball: even "if this spell was cast from exile, it deals 5 damage … instead" is read', fine('~ deals 2 damage to each opponent and each creature they control. If this spell was cast from exile, it deals 5 damage to each opponent and each creature they control instead.'));
-    ok('…but not what is not said: "each creature they control" alone is not an opponent', !fine('~ deals 1 damage to each opponent and each tapped land they control.'));
+    ok('…and so is a group with a word in front ("each tapped land they control")', fine('~ deals 1 damage to each opponent and each tapped land they control.'));
 
     // ---- one opponent: creatures only ----
     start(); a = put(bear, 0); b = put(beast, 1); c = put(bear, 1); d = put(tiny, 1); const w = put(walker, 1, { counters: { loyalty: 3 } });

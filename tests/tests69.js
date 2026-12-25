@@ -105,7 +105,8 @@ window.addEventListener('load', () => setTimeout(async () => {
     const ctr = (y, k = '+1/+1') => (y.counters || {})[k] || 0;
     let t, a, n0, k;
 
-    for (const c of [bargain, harvest, mauler, deprive, swallow, spirit, bankrupt, bombard, sonic, skaab, glare]) ok(`${c.name}: its additional cost is read`, !!addlCost(c) && !unread(c) && !manual(c.text.replace(new RegExp(c.name, 'g'), '~')), JSON.stringify(addlCost(c)) + ' / ' + unread(c) + ' / ' + manual(c.text.replace(new RegExp(c.name, 'g'), '~')));
+    ok(`${spirit.name}: its additional cost is read (by the rules reader, where artifacts and creatures can be tapped for it)`, !unread(spirit), unread(spirit));
+    for (const c of [bargain, harvest, mauler, deprive, swallow, bankrupt, bombard, sonic, skaab, glare]) ok(`${c.name}: its additional cost is read`, !!addlCost(c) && !unread(c) && !manual(c.text.replace(new RegExp(c.name, 'g'), '~')), JSON.stringify(addlCost(c)) + ' / ' + unread(c) + ' / ' + manual(c.text.replace(new RegExp(c.name, 'g'), '~')));
     for (const c of [ferocity, favor, stake, potion, crystal, skull, droplet, wildfire, muerra, seasinger, croc, assembly]) ok(`${c.name}: its trigger is watched and nothing is left to the players`, !unwatched(c) && !unread(c) && !trigMan(c), unwatched(c) + ' / ' + unread(c) + ' / ' + trigMan(c));
     ok('a "you may" additional cost is not read as a must', addlParse('As an additional cost to cast this spell, you may collect evidence 6.') === null);
     ok('…nor one the game cannot pay for you', addlParse('As an additional cost to cast this spell, sacrifice a creature that dealt damage this turn.') === null);

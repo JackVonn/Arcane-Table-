@@ -26,9 +26,9 @@ window.addEventListener('load', () => setTimeout(async () => {
 
     // --- no trigger gets lost ---
     ok('the game knows it watches "whenever you attack"', trigWatched('Whenever you attack, draw a card.'));
-    ok('…and knows it cannot see "whenever a creature you control attacking causes a triggered ability of that creature to trigger"', !trigWatched('Whenever a creature you control attacking causes a triggered ability of that creature to trigger, draw a card.'));
+    ok('…and knows it cannot see "whenever the sun rises over the table"', !trigWatched('Whenever the sun rises over the table, draw a card.'));
     game();
-    const odd = give(ench('Oddity', 'Whenever a creature you control attacking causes a triggered ability of that creature to trigger, you gain 4 life.'));
+    const odd = give(ench('Oddity', 'Whenever the sun rises over the table, you gain 4 life.'));
     moveInst(odd.uid, 0, 'battlefield'); await settle();
     ok('a permanent with a trigger the game cannot see says so as it arrives', logHas(/Watch this one yourself — Oddity/));
     const items = []; ctxExtra(items, findInst(odd.uid));

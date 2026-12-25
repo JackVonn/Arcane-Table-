@@ -23,7 +23,7 @@ window.addEventListener('load', () => setTimeout(async () => {
     const anthem = mk('Glorious Anthem', 'Enchantment', '{1}{W}{W}', 'Creatures you control get +1/+1.', '', 3);
     const arbiter = mk('Baloth Winnower', 'Artifact Creature — Construct', '{4}', "Combat damage can't be prevented.\nYour opponents can't block with creatures with even mana values.", '1/5', 4);      // Silent Arbiter, then Blood Moon, stood here until their rules were written
     const partner = mk('Test Partner', 'Legendary Creature — Human', '{1}', 'Partner (You can have two commanders if both have partner.)', '1/1', 1);
-    const trick = mk('Sudden Shock', 'Instant', '', "Splice onto Arcane {1}{R} (As you cast an Arcane spell, you may reveal this card from your hand and pay its splice cost. If you do, add this card's effects to that spell.)\nSudden Shock deals 2 damage to any target.");
+    const trick = mk('Sudden Shock', 'Instant', '{0}', "Splice onto Arcane {1}{R} (As you cast an Arcane spell, you may reveal this card from your hand and pay its splice cost. If you do, add this card's effects to that spell.)\nSudden Shock deals 2 damage to any target.");
     // --- costs ---
     const altar = mk("Ashnod's Altar", 'Artifact', '{3}', 'Sacrifice a creature: Add {C}{C}.', '', 3);
     const seer = mk('Viscera Seer', 'Creature — Vampire Wizard', '{B}', 'Sacrifice a creature: Scry 1. (Look at the top card of your library. You may put that card on the bottom.)', '1/1', 1);
@@ -73,17 +73,17 @@ window.addEventListener('load', () => setTimeout(async () => {
     // ---- the game says what it leaves to the players ----
     start();
     await cast(bander);
-    ok('a keyword the game has no rules for is named when the card is played (banding)', said(/Not done by the game — Benalish Hero.*banding/i), G.log.slice(-3).map(e => e.msg).join(' | '));
+    ok('banding has rules now: it is not announced as left to the players', !said(/Not done by the game — Benalish Hero/i), G.log.slice(-3).map(e => e.msg).join(' | '));
     await cast(flyer);
     ok('keywords the game applies are not announced (flying, vigilance)', !said(/Not done by the game — Serra Angel/));
     await cast(anthem);
     ok('a lasting ability the game applies is not announced (Glorious Anthem)', !said(/Not done by the game — Glorious Anthem/) && unreadLines(anthem).length === 0, JSON.stringify(unreadLines(anthem)));
     await cast(arbiter);
-    ok('a lasting ability no code looks at is announced, once per line', G.log.filter(e => /Not done by the game — Baloth Winnower/.test(e.msg)).length === 2 && said(/Combat damage can't be prevented\. · apply it yourselves/), G.log.filter(e => /Baloth Winnower/.test(e.msg)).map(e => e.msg).join(' | '));
+    ok('…and so have Baloth Winnower\'s two lasting abilities', !said(/Not done by the game — Baloth Winnower/) && unreadLines(arbiter).length === 0, G.log.filter(e => /Baloth Winnower/.test(e.msg)).map(e => e.msg).join(' | '));
     await cast(partner);
     ok('deck-building words are not announced (partner)', !said(/Not done by the game — Test Partner/));
     await cast(trick, 0, { p: 1 });
-    ok('a spell says so as it is cast (splice: ripple, which stood here before, has rules now)', said(/Not done by the game — Sudden Shock.*splice/i) && P(1).life === 38, P(1).life);
+    ok('splice has rules now too: the spell just does what it says', !said(/Not done by the game — Sudden Shock/i) && P(1).life === 38, P(1).life);
     ok('the note is not repeated for the lines the game does read', !said(/Not done by the game — Sudden Shock.*deals 2 damage/i));
 
     // ---- Sacrifice a creature: Add {C}{C} (a mana ability: no stack) ----
@@ -277,7 +277,7 @@ window.addEventListener('load', () => setTimeout(async () => {
     ok('nothing about Blackblade is left unsaid', unreadLines(blackblade).every(u => !/equip/i.test(u.text)), JSON.stringify(unreadLines(blackblade)));
 
     // ---- a cost the game still can't pay is asked for, as before ----
-    const odd = mk('Test Oddity', 'Artifact', '{1}', 'Reveal your hand: Draw a card.');
+    const odd = mk('Test Oddity', 'Artifact', '{1}', 'Whistle a tune: Draw a card.');
     ok('a cost that is not understood is not an ability the game offers by itself', abilitiesOf(odd).length === 0 || abilitiesOf(odd)[0].cost.other.length === 1);
   } catch (e) { ok('threw', false, (e && (e.stack || e.message)) || String(e)); }
   const pre = document.createElement('pre'); pre.id = 'testout';

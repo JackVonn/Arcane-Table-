@@ -124,15 +124,15 @@ window.addEventListener('load', () => setTimeout(async () => {
 
     // ---------- Flame's Catalyst and Acolyte of Flame: cast an instant or sorcery from the graveyard, paying for it ----------
     ok("Catalyst's +1 and −2, and Acolyte's 0s and −2 are read; Catalyst's −8 is the only line left", unread(cat) !== undefined && !/cast target red instant/i.test(unread(cat)) && !/Create two 1\/1|loyalty counter on each|cast target instant or sorcery card with/i.test(unread(aco)), unread(cat) + ' ;; ' + unread(aco));
-    start(); w = walk(cat, 0, 4); a = give(bolt, 0, 'graveyard'); l = life(1); optPick = 0; want = [{ p: 1 }]; await use(w, /cast target red instant/i, 'R');
+    start(); w = walk(cat, 0, 4); a = give(bolt, 0, 'graveyard'); l = life(1); optPick = 0; want = [{ uid: (/beast/i.test(a.card.name) ? b : a).uid }, { p: 1 }]; await use(w, /cast target red instant/i, 'R');
     ok('Catalyst −2: Test Bolt is cast from the graveyard for {R}, hits the player for 3, and is exiled', life(1) === l - 3 && where(a) === 'exile', life(1) - l + ' ' + where(a) + ' ' + tell(8));
-    start(); w = walk(cat, 0, 4); a = give(bolt, 0, 'graveyard'); l = life(1); optPick = 0; want = [{ p: 1 }]; await use(w, /cast target red instant/i, '');
+    start(); w = walk(cat, 0, 4); a = give(bolt, 0, 'graveyard'); l = life(1); optPick = 0; want = [{ uid: (/beast/i.test(a.card.name) ? b : a).uid }, { p: 1 }]; await use(w, /cast target red instant/i, '');
     ok('…without the mana it is not cast and stays in the graveyard', life(1) === l && where(a) === 'graveyard', life(1) - l + ' ' + where(a) + ' ' + tell(6));
-    start(); w = walk(cat, 0, 4); a = give(beast, 0, 'graveyard'); b = give(ign, 0, 'graveyard'); l = life(1); optPick = 0; want = [{ p: 1 }]; await use(w, /cast target red instant/i, 'RRRRRCC');
+    start(); w = walk(cat, 0, 4); a = give(beast, 0, 'graveyard'); b = give(ign, 0, 'graveyard'); l = life(1); optPick = 0; want = [{ uid: (/beast/i.test(a.card.name) ? b : a).uid }, { p: 1 }]; await use(w, /cast target red instant/i, 'RRRRRCC');
     ok('…only a red instant or sorcery can be chosen: the Beast is not', where(a) === 'graveyard' && where(b) === 'exile' && life(1) === l - 5, where(a) + ' ' + where(b) + ' ' + (life(1) - l));
-    start(); put(hawk, 0); w = walk(cat, 0, 4); a = give(bolt, 0, 'graveyard'); l = life(1); optPick = 0; want = [{ p: 1 }]; await use(w, /cast target red instant/i, 'R');
+    start(); put(hawk, 0); w = walk(cat, 0, 4); a = give(bolt, 0, 'graveyard'); l = life(1); optPick = 0; want = [{ uid: (/beast/i.test(a.card.name) ? b : a).uid }, { p: 1 }]; await use(w, /cast target red instant/i, 'R');
     ok('…with Hawkeye the recast Bolt hits for 3 + 2', life(1) === l - 5, life(1) - l);
-    start(); w = walk(aco, 0, 4); a = give(bolt, 0, 'graveyard'); b = give(ign, 0, 'graveyard'); l = life(1); optPick = 0; want = [{ p: 1 }]; await use(w, /cast target instant or sorcery/i, 'RCCCCC');
+    start(); w = walk(aco, 0, 4); a = give(bolt, 0, 'graveyard'); b = give(ign, 0, 'graveyard'); l = life(1); optPick = 0; want = [{ uid: (/beast/i.test(a.card.name) ? b : a).uid }, { p: 1 }]; await use(w, /cast target instant or sorcery/i, 'RCCCCC');
     ok('Acolyte −2: only mana value 3 or less (the Bolt, not the 5-mana Inferno)', where(a) === 'exile' && where(b) === 'graveyard' && life(1) === l - 3, where(a) + ' ' + where(b) + ' ' + (life(1) - l) + ' ' + tell(6));
 
     // ---------- the Firebrand -2: the next instant or sorcery is copied ----------

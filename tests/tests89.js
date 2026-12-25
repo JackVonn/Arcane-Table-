@@ -96,7 +96,7 @@ window.addEventListener('load', () => setTimeout(async () => {
 
     for (const c of [pairs, jewel, monument, kinnan, orchard, exemplar, clock, depths, amulet, traitors, ghostform, zendikon, herder, portmage, ordeal, kefka, zellix, venser, mouse, ruby, cake])
       ok(`${c.name}: every trigger is one the game watches for`, !trigLines(c).some(l => isTrigLine(l) && !trigWatched(l)), trigLines(c).filter(l => isTrigLine(l) && !trigWatched(l)).join(' ## '));
-    ok('a trigger nobody watches is still reported as one to watch yourself', !trigWatched('Whenever a creature you control attacking causes a triggered ability of that creature to trigger, put a quest counter on this enchantment.') && !trigWatched('Whenever you open an Attraction, draw a card.'), '');
+    ok('a trigger nobody watches is still reported as one to watch yourself', !trigWatched('Whenever the sun rises over the table, put a quest counter on this enchantment.') && !trigWatched('Whenever a player sneezes, draw a card.'), '');
 
     // ---------- Trouble in Pairs ----------
     start(); put(pairs, 0); c1 = put(bear, 1); c2 = put(bear, 1); await turn(); await toMain(); h = hand(0); await attack([c1, c2], 1, 0);

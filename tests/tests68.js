@@ -176,10 +176,11 @@ window.addEventListener('load', () => setTimeout(async () => {
     ok('"Exchange control of this creature and target creature an opponent controls"', ctl(a) === 1 && ctl(b) === 0, `${String(r)} ${ctl(a)} ${ctl(b)}`);
 
     // ---------- waterbend ----------
-    start(); lib(0); a = put(bender, 0); h = hand(0); r = await use(a, /draw/i, 'CCC');
+    const pc0 = pickCards; pickCards = async () => [];      // nothing is tapped to help
+    start(); lib(0); a = put(bender, 0); h = hand(0); r = await use(a, /draw/i, 'CCC'); pickCards = pc0;
     ok('Waterbend {3}: paid with three mana', hand(0) === h + 1 && r === 0, `${hand(0) - h} ${String(r)}`);
     start(); lib(0); a = put(bender, 0); h = hand(0); r = await use(a, /draw/i, 'CC');
-    ok('…two mana is not enough', hand(0) === h, `${hand(0) - h} ${String(r)}`);
+    ok('…two mana and the creature itself, tapped to help, are enough', hand(0) === h + 1 && findInst(a.uid).x.tapped, `${hand(0) - h} ${String(r)}`);
   } catch (e) { out.push('THREW ' + (e && e.stack || e)); }
   const pre = document.createElement('pre'); pre.id = 'testout';
   pre.textContent = out.join('\n') + '\n' + (window.__errs || []).map(e => 'ERROR ' + e).join('\n') + '\nEND';

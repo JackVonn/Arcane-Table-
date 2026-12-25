@@ -94,8 +94,8 @@ window.addEventListener('load', () => setTimeout(async () => {
 
     for (const c of [cmagic, possess, annex, rip, leyline, voidw, kalitas, hunt, maw, samurai, militant, anaf, angel, persec, lich, phyl, grim, maniac, insight, mauler]) ok(`${c.name}: nothing is left to the players`, !unread(c), unread(c));
     for (const c of [flame, sweep, cry, grace, victory, doom]) ok(`${c.name}: nothing is left to the players`, !spellMan(c), spellMan(c));
-    ok('an additional cost the game can\'t charge is said so (behold and exile)', /behold a Goblin and exile it/.test(unread(champ)), unread(champ));
-    ok('protection of a player is said to be the players\' to apply', /protection from each of your opponents/.test(unread(halo)), unread(halo));
+    ok('…and the additional cost "behold a Goblin and exile it"', !unread(champ), unread(champ));
+    ok('…and a player\'s own protection', !unread(halo), unread(halo));
 
     // ---------- "You control enchanted creature." ----------
     start(); a = put(bear, 1); want = [{ uid: a.uid }]; x = await cast(cmagic, 0, 'UUCC');

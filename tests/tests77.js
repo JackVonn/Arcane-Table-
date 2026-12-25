@@ -111,6 +111,8 @@ window.addEventListener('load', () => setTimeout(async () => {
     const ptOf = (q, p = 0) => pt(q, p).join('/');
     let picked = [], titles = [];
     pickCards = async (t, items, o) => { titles.push(String(t)); const out2 = []; for (const nm of picked) { const it = items.find(i => i.card.name === nm && !out2.includes(i.uid)); if (it) out2.push(it.uid); } return out2; };
+    // cards in a graveyard that are targets are asked for one by one: the names in `picked`, then no more
+    const pT0 = pickTarget; pickTarget = async (t, cands) => { const nameOf = c => { const f = findInst(c.uid); return f && f.zone === 'graveyard' ? f.x.card.name : ''; }; if (!cands.some(nameOf)) return pT0(t, cands); titles.push(String(t) + ' :: ' + cands.map(nameOf).join(', ')); const u = picked.used = picked.used || []; for (const nm of picked) { if (u.includes(nm)) continue; const c = cands.find(q => nameOf(q) === nm); if (c) { u.push(nm); return c; } } return /up to|cancel = no more|or none/i.test(String(t)) ? null : pT0(t, cands); };
     let a, t, n0, g1, g2, g3;
 
     for (const c of [indulge, twoback, another, decompose, tymaret, chrome, huatuo, square, twisted, moeba, fray, arc, haunt, hunter, serenity, meditate, deny, syncopate, stalker, rendezvous, probe]) ok(`${c.name}: nothing is left to the players`, !manC(c) && !unread(c), manC(c) + ' / ' + unread(c));
@@ -118,7 +120,7 @@ window.addEventListener('load', () => setTimeout(async () => {
     // ---------- several cards out of a graveyard ----------
     start(); g1 = give(bear, 0, 'graveyard'); g2 = give(wurm, 0, 'graveyard'); g3 = give(elf, 0, 'graveyard'); give(bolt, 0, 'graveyard'); picked = ['Test Wurm', 'Test Elf']; titles = []; await cast(indulge, 0, 'BCCC');
     ok('"Return up to two target creature cards from your graveyard to your hand"', names(0, 'hand').sort().join() === 'Test Elf,Test Wurm' && where(g1) === 'graveyard', `${names(0, 'hand')} / ${names(0, 'graveyard')}`);
-    ok('…an instant in the graveyard is not offered', titles.length === 1, titles.join(' ## '));
+    ok('…an instant in the graveyard is not offered', titles.length > 0 && !titles.some(t => /Test Bolt/.test(t)), titles.join(' ## '));
     start(); g1 = give(bear, 0, 'graveyard'); picked = []; await cast(indulge, 0, 'BCCC');
     ok('…"up to": none may be taken', where(g1) === 'graveyard' && hand(0) === 0, `${where(g1)} ${hand(0)}`);
     start(); g1 = give(bear, 0, 'graveyard'); g2 = give(wurm, 0, 'graveyard'); g3 = give(elf, 0, 'graveyard'); picked = ['Grizzly Bears', 'Test Wurm']; await cast(twoback, 0, 'BCCC');

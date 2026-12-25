@@ -166,7 +166,8 @@ window.addEventListener('load', () => setTimeout(async () => {
     ok('Mechanized Production with seven of one name: no win', !P(1).lost && !G.over, `${P(1).lost}`);
     put(relic, 0); await round();
     ok('…with eight: you win the game', P(1).lost === true || said(/wins the game/i), `${P(1).lost} ${tail()}`);
-    start(); a = put(karlach, 0); c1 = put(beast, 0); await attack([c1], 0, 1);
+    start(); a = put(karlach, 0); c1 = put(beast, 0); for (let i = 0; i < 6 && phase() !== 'attack'; i++) { nextPhase(); await settle(); }      // there by the game's own steps: it counts the combats
+    await toggleAttack(c1, 0, 1); for (let i = 0; i < 8 && /^(attack|block|damage)$/.test(phase()) && G.cbtX !== turnKey(); i++) { nextPhase(); await settle(); await wait(30); }      // up to the additional combat, which comes right after this one
     ok('Karlach: the attackers untap and there is another combat phase', !c1.tapped && P(1).life === 36 && (G.extraCombat === 1 || said(/additional combat phase/i)), `${c1.tapped} ${P(1).life} ${G.extraCombat} ${tail(8)}`);
     for (let i = 0; i < 6 && phase() !== 'attack'; i++) { nextPhase(); await settle(); await wait(30); }
     z = phase(); await toggleAttack(c1, 0, 1); await combat(); await drain();
