@@ -1,5 +1,5 @@
 // The commander is shown with the hand, glows, can be cast from there, and never counts as a card in hand.
-// Run with:  bash run.sh tests7.js      (add ?shot to the address for a screenshot set-up, see tests5.js)
+// Run with:  bash run.sh tests7.js      (add ?shot to the address for a screenshot set-up)
 window.addEventListener('load', () => setTimeout(async () => {
   const out = [];
   const ok = (name, cond, extra = '') => out.push((cond ? 'PASS ' : 'FAIL ') + name + (extra !== '' ? ' :: ' + extra : ''));
@@ -10,18 +10,17 @@ window.addEventListener('load', () => setTimeout(async () => {
     const mountain = mk('Mountain', 'Basic Land — Mountain', '', '({T}: Add {R}.)'), boss = mk('Boss Dragon', 'Legendary Creature — Dragon', '{2}{R}', 'Flying', '4/4');
     G = buildGame([0, 1, 2].map(i => ({ name: ['Mike', 'Ana', 'Bo'][i], bot: i > 0, entries: [{ card: mountain, n: 30, cmdr: false }, { card: i ? mk('Boss ' + i, 'Legendary Creature — Dragon', '{9}{R}', '', '5/5') : boss, n: 1, cmdr: true }] })), 40, false);
     for (let i = 0; i < 8; i++) { const x = inst(mountain, 0); delete x.sick; G.players[0].z.battlefield.push(x); }
-    $('#tvKind').value = 'bf'; showTab('play'); render();
+    showTab('play'); render();
     if (new URLSearchParams(location.search).has('shot')) return;
     const cz = G.players[0].z.command[0];
     const inHand = () => document.querySelector(`#handbar .ci.cmdr[data-uid="${cz.uid}"]`);
     ok('commander is shown with the hand, glowing', !!inHand() && /cmdrGlow/.test(getComputedStyle(inHand()).animationName), inHand() ? getComputedStyle(inHand()).animationName : 'missing');
     ok('it is still in the command zone, not in the hand', G.players[0].z.command.length === 1 && !G.players[0].z.hand.includes(cz));
     ok('hand count does not include it', new RegExp(`hand \\(${G.players[0].z.hand.length}\\)`).test($('#handTools').textContent) && !$('#handbar .hinfo'), $('#handTools').textContent.slice(0, 40));
-    // 3 players: the command zone and library on the table are on screen
-    bfTick(performance.now());
-    const box = BFV.root.getBoundingClientRect(), vis = sel => { const r = document.querySelector(`#bfSeats .bfseat[data-p="0"] ${sel}`).getBoundingClientRect(); return r.left >= box.left && r.right <= box.right && r.top >= box.top && r.bottom <= box.bottom; };
-    ok('3 players: my command zone is on screen', vis('.wslot[data-zone="command"]'));
-    ok('3 players: my library is on screen', vis('.wslot[data-zone="library"]'));
+    // 3 players: my commander (shown with the hand) and my library are on screen
+    const onScreen = (e, whole) => { if (!e) return false; const r = e.getBoundingClientRect(); return r.width > 0 && r.left >= 0 && r.right <= innerWidth && r.top >= 0 && (whole ? r.bottom <= innerHeight : r.top < innerHeight); };
+    ok('3 players: my commander is on screen', onScreen(inHand(), false), inHand() ? JSON.stringify(inHand().getBoundingClientRect()) : 'missing');
+    ok('3 players: my library is on screen', onScreen(document.querySelector('#boards .splitBot .pile[data-zone="library"]'), true), `${innerWidth}x${innerHeight}`);
     // eight cards in hand plus the commander: the commander is not discarded and not counted
     G.players[0].z.hand.splice(7);
     ok('7 cards + commander: no discard needed', (() => { const before = G.active; G.phase = 'end'; endTurn(); const passed = G.active !== before; return passed; })());

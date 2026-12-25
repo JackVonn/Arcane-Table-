@@ -16,7 +16,7 @@ window.addEventListener('load', () => setTimeout(async () => {
     for (let i = 0; i < 8; i++) put(plains, 0);
     const bear = put(mk('Bear', 'Creature — Bear', '{1}{G}', '', '2/2'), 0);
     const ring = put(mk('Trinket', 'Artifact', '{1}', ''), 0);
-    showTab('play'); $('#tableView').checked = false; render();
+    showTab('play'); render();
     const click = async x => { document.querySelector(`#boards .ci[data-uid="${x.uid}"]`).click(); await wait(80); };
 
     // ---- clicking

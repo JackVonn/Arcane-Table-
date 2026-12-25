@@ -16,7 +16,7 @@ window.addEventListener('load', () => setTimeout(async () => {
     const give = (card, p = 0) => { const x = inst(card, p); G.players[p].z.hand.push(x); return x; };
     const fresh = (lands = 3, seats = 2, bots = []) => { G = buildGame([...Array(seats).keys()].map(i => ({ name: 'P' + i, bot: bots.includes(i), entries: [{ card: forest, n: 40, cmdr: false }] })), 20, false); G.players.forEach(pl => { pl.z.library.push(...pl.z.hand.splice(0)); }); for (let i = 0; i < lands; i++) put(forest, 0); G.active = 0; G.phase = 'main1'; picks = []; render(); };
     const el = uid => document.querySelector(`#table .ci[data-uid="${uid}"]`);
-    showTab('play'); $('#tableView').checked = false;
+    showTab('play');
 
     // ---- what I can play glows
     fresh(3);

@@ -22,7 +22,7 @@ window.addEventListener('load', () => setTimeout(async () => {
     const bear = () => mk('Bear', 'Creature — Bear', '{1}{G}', '', '2/2', 2);
     const ench = (name, text) => mk(name, 'Enchantment', '{1}', text);
     const logHas = re => G.log.some(l => re.test(l.msg));
-    showTab('play'); $('#tableView').checked = false; await wait(300);
+    showTab('play'); await wait(300);
 
     // --- no trigger gets lost ---
     ok('the game knows it watches "whenever you attack"', trigWatched('Whenever you attack, draw a card.'));

@@ -9,7 +9,6 @@ window.addEventListener('load', () => setTimeout(async () => {
     const forest = mk('Forest', 'Basic Land — Forest', '', '({T}: Add {G}.)');
     const put = (card, p, extra) => { const x = inst(card, p); delete x.sick; Object.assign(x, extra || {}); G.players[p].z.battlefield.push(x); return x; };
     showTab('play');
-    $('#tableView').checked = false;
     G = buildGame([0, 1].map(i => ({ name: 'P' + i, bot: false, entries: [{ card: forest, n: 30, cmdr: false }] })), 40, false);
     const bear = put(mk('Bear', 'Creature — Bear', '{1}{G}', '', '2/2'), 0);
     const grower = put(mk('Grower', 'Creature — Elf', '{1}{G}', '{T}: Put a +1/+1 counter on target creature.', '1/1'), 0);

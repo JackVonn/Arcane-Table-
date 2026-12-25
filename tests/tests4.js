@@ -5,7 +5,7 @@ window.addEventListener('load', () => setTimeout(async () => {
     const mk = (name, type, mana, text, pt, loy) => ({ id: 'tst-' + name.toLowerCase().replace(/\W+/g, '-'), name, mana: mana || '', cmc: 0, type, text: text || '', pt: pt || '', loy: loy || '', img: '', sm: '', back: '' });
     const forest = mk('Forest', 'Basic Land — Forest', '', '({T}: Add {G}.)');
     G = buildGame([0, 1, 2].map(i => ({ name: 'P' + i, bot: i === 2, entries: [{ card: forest, n: 30, cmdr: false }] })), 40, false);
-    showTab('play'); $('#tableView').checked = false;
+    showTab('play');
     const put = (card, p) => { const x = inst(card, p); delete x.sick; G.players[p].z.battlefield.push(x); return x; };
     const rod = put(mk('Rod', 'Artifact', '{3}', '{1}, {T}: Rod deals 1 damage to any target.\nEquip {2}'), 0);
     const fb = inst(mk('Think Again', 'Sorcery', '{1}{R}', 'Draw two cards.\nFlashback {2}{R}'), 0); G.players[0].z.graveyard.push(fb);

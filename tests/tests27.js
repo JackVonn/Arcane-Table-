@@ -39,7 +39,6 @@ window.addEventListener('load', () => setTimeout(async () => {
 
     if (!server) {
       // offline game: picture at my seat, chat bubble, pointing
-      $('#tableView').checked = false;
       G = buildGame([{ name: 'Ana', bot: false, entries: [{ card: forest, n: 30, cmdr: false }] }, { name: 'Bot', bot: true, entries: [{ card: forest, n: 30, cmdr: false }] }], 40, false); render();
       ok('my photo shows at my seat in the game', !!document.querySelector('#boards .pboard[data-p="0"] .phead img.avimg'), document.querySelector('#boards .phead').innerHTML.slice(0, 120));
       ok('a bot gets a sparkle instead', /✨/.test(document.querySelector('#boards .pboard[data-p="1"] .phead').textContent));
@@ -84,7 +83,6 @@ window.addEventListener('load', () => setTimeout(async () => {
       await other(d => { d.seen['pc-bo'] = 2; }); await until(() => !isAway('pc-bo'), 6000);
       ok('…and "here" again as soon as their screen is heard from', !isAway('pc-bo'));
       // in the game: photo at my seat (looked up from the room, not stored in the game), bubble for a friend's message
-      $('#tableView').checked = false;
       await netModify(d => { const g = buildGame([{ name: 'Ana', cid: NET.cid, av: me().av, entries: [{ card: forest, n: 30, cmdr: false }] }, { name: 'Bo', cid: 'pc-bo', av: '🐉', entries: [{ card: forest, n: 30, cmdr: false }] }], 40, false); g.online = true; d.game = packGame(g); d.gv = (d.gv || 0) + 1; });
       await until(() => G && G.online && NET.me === 0); await wait(500);
       ok('in the online game my photo shows at my seat', !!document.querySelector('#boards .pboard[data-p="0"] .phead img.avimg'));

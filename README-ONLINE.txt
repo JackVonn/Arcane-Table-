@@ -368,7 +368,9 @@ THE TABLE
   at someone else.
 - Dragging a card over a name tab opens that board so you can drop on it.
 - The Draw, Shuffle, Mulligan and similar buttons on each board are hidden
-  unless "Allow changes by hand" is ticked.
+  unless "Allow changes by hand" is ticked. Clicking the library draws a card
+  only with that box ticked too: the game draws your cards in your draw step
+  and by what cards say.
 - During a match the Cards, Decks, Play and Rules tabs are put away. They
   come back when the game is won or lost, or when you end it from the
   game menu.
@@ -383,6 +385,20 @@ THE TABLE
   button: the steps of the turn, End turn, whose hand is showing (Hide
   hand, show another player's hand), the settings, dice and tokens, the
   log and End game. ✕ or Esc closes it.
+- The right-hand side of the table is a column of its own: the stack at
+  the top, the button under it. Cards on the boards and in your hand no
+  longer lie under either of them.
+- Under the turn and step, above the button, is a small track of the
+  steps (Up, Dr, M1, Atk, Blk, Dmg, M2, End). The step the game is in is
+  filled in: gold on your turn, blue on someone else's. Click a step to
+  put a stop there (a line under it), click again to take it away; see
+  "Stops" further down.
+- The game menu is in sections: the turn, its steps and End turn at the
+  top, then "How the game runs", "Table tools", "This screen", "The game"
+  and the log. The menu ends above the Chat button, so nothing in it is
+  ever under that button.
+- During a match the bar at the top of the page is one slim line, which
+  gives the table more height.
 - Your life total is at the bottom middle, where the hand is (the hand
   covers it when it comes up). Poison, commander damage and floating mana
   show beside it only when you have any. The row with your name, mana and
@@ -403,7 +419,7 @@ THE TABLE
   there is more than one. The creatures that can attack glow orange; a
   creature that is summoning sick shows "Zzz" and does not glow. A limit
   like "no more than one creature can attack you" is kept.
-- Identical permanents pile up in every table style: tokens, basic lands,
+- Identical permanents pile up on the table: tokens, basic lands,
   two of the same card, in the same state (tapped, counters, summoning sick,
   attacking...) and with nothing attached. A pile shows a count (x5) and
   every card in it can still be clicked, dragged or right-clicked on its
@@ -425,14 +441,32 @@ THE TABLE
   to meet their attacker. When damage is dealt, each creature lunges at
   what it hits, one after another, with a flash and the damage number.
 - One red arrow for each group of attackers shows who that group attacks.
+  It ends at that player's life total (at the name tab of an opponent who
+  is tucked away) and is drawn again when the window changes size.
 - Steps where there is nothing you could do are skipped by themselves, as
   in Arena and practically at once: with nothing to play, use or attack with, the game walks on
   and passes the turn. "Skip steps where I can't do anything" in the game
   menu turns this off.
 - The hand is only redrawn when a card in it changes, so it no longer
   twitches as the steps pass.
-- Cards on the battlefield are bigger: yours by a quarter, opponents' a
-  little. "Card size" in the game menu still scales everything.
+- Cards on the battlefield are as big as there is room for. "Card size"
+  in the game menu sets the largest they get. A board that would not fit
+  at that size makes its cards smaller until it does, down to half size;
+  after that the cards in a row overlap (point at one to bring it to the
+  front); only when even that is not enough does the board scroll.
+  Opponents' cards are as big as yours when their share of the top has
+  the room.
+- Rows of cards are centred. Nothing on a board runs under a life total,
+  the hand or the piles, in a small window too, and creatures that step
+  forward to attack or block stay inside their own board.
+- In a narrow window the cards in your hand are a little smaller, so a
+  full hand still fans out beside the column at the right. On very small
+  cards the Flip button of a two-sided card shows only its sign (⟳).
+- With one opponent their life total stands beside their hand and their
+  piles sit in the corner, so their cards get more room. An opponent's
+  piles are small, with name and count written on each ("Graveyard (11)");
+  in a narrow share only the count shows, and pointing at a pile says
+  which it is.
 - The hand comes up when the mouse reaches the cards at the bottom and
   stays up while the mouse is anywhere over the raised hand.
 - Lands and mana rocks of the same name are kept in one pile with a count
@@ -455,8 +489,6 @@ THE TABLE
   "gets a poison counter", proliferate). The count shows beside a player's
   life once they have any; ten and they lose. The − and + buttons for life
   and poison only show when "Allow changes by hand" is ticked.
-- The older tables are still under "Table style" in the side panel:
-  Battlefield (look around) and Picture table.
 
 YOUR HAND
 - Your hand is a fanned row of bigger cards along the bottom. With few
@@ -495,10 +527,8 @@ LIKE ARENA
   until every person has kept. With 3 or more players the first is free.
 - Scry and surveil show each card with two buttons (keep on top / bottom or
   graveyard).
-- "Pass until end of turn" under the stack stops the game asking you for the
-  rest of that turn.
 - Tapped a land by mistake? Click it again before you spend the mana.
-- Arena timer (online rooms): there is no fixed turn clock. A player who
+- Turn timer (online rooms): there is no fixed turn clock. A player who
   takes a long time over one decision (about 45 seconds) gets the rope: a
   burning fuse across the screen that lasts 30 seconds. When it burns out
   one of that player's timeouts (⌛) is used and the rope starts again. With
@@ -507,7 +537,7 @@ LIKE ARENA
   every third turn of their own, up to three. A player whose time runs out
   three times in a row counts as away, and the game passes for them at
   once until they do something. The host's screen keeps the time and the
-  host can untick "Arena timer".
+  host can untick "Turn timer" (it was called "Arena timer").
 - The game now does by itself: "you may pay {2}. If you do…", "you may
   sacrifice a land. If you do…", "if you control…/Otherwise…", "where X is
   the number of…", "for each…", "sacrifices a creature of their choice",
@@ -567,6 +597,15 @@ AURAS AND EQUIPMENT
 SPELLS, TARGETS AND THE STACK (plays like Arena)
 - Casting a spell asks for its targets first. Hexproof, shroud and protection
   are respected, and ward adds its cost. No legal target = it can't be cast.
+- While you choose a target, everything you may choose has a thin gold
+  ring: cards, life totals, and the name tab of an opponent who is tucked
+  away (click the tab to choose that player). The rest of the table is
+  dimmed. Only the card under the mouse and the one you chose glow.
+  The bar that asks stands in the column at the right, above the Chat
+  button, where it covers no card and no life total (it used to lie over
+  the life total of the opponent in the middle).
+  The bar says in plain words what is wanted, for example "choose any
+  target (a creature, planeswalker, battle or player)".
 - When a spell resolves the game does what the card says: destroy, exile,
   bounce, counter, damage, draw, discard, mill, gain or lose life, tokens,
   +1/+1 counters, pumps, tap/untap, searching for lands or tutoring, fight,
@@ -574,12 +613,50 @@ SPELLS, TARGETS AND THE STACK (plays like Arena)
   part by hand", and the rest still happens.
 - Triggered abilities ("when this enters", "whenever this attacks", "when
   this dies"...) go on the stack like in the real game.
+- Triggers that happen at the same moment go on the stack in turn order:
+  first those of the player whose turn it is, then the other players' as
+  they sit. So the turn player's happen last. If two or more different
+  ones are yours, you are asked which happens first: a small window lists
+  them, the one at the top happens first. Drag a line to its place or use
+  the arrows, then press Done. The same ability several times is one line
+  ("×3"). Nobody can pass or cast until you have chosen; the others see
+  "(your name): ordering triggers" on their grey button. "Don't ask me
+  again" in that window, or unticking "Ask the order of my triggers" in
+  the game menu, leaves them in the order the game found them. Bots are
+  never asked. In a room each player is asked on their own screen, and
+  the turn timer counts for it too.
 - Priority: after anything goes on the stack, every other player gets a
   chance to respond. If you have nothing you could cast or use, you pass by
   yourself. If you do, press "Pass priority" or respond. When everyone has
   passed, the top item resolves. Untick "Auto-pass when I can't respond" to
   always be asked. "Resolve now" and "Counter" are still there, by hand.
-- The stack is shown at the top right of the table as cards: the one that
+- "Nothing you could cast or use" is the same test as the glow on your
+  cards. The game stops for you when you hold something you could really
+  cast now: also for another cost (pay life, a free cost), with a cost
+  reducer, with flash given by a permanent, a commander with flash, a
+  card with cycling, or flashback in your graveyard. It no longer stops
+  just because you have an untapped mana rock or mana creature. A
+  Treasure, which you would have to give up for its mana, still stops it.
+- Other players get a say before a step ends, also with nothing on the
+  stack. To keep a game of four moving you are only stopped where it
+  matters: in another player's end step, and before combat damage is
+  dealt, when you have something you could cast or use. The player whose
+  turn it is sees "Waiting for (your name)" until you pass or act; what
+  you cast goes on the stack and is answered as usual. Untick "Stop on
+  others' turns when I can act" in the game menu and you are only asked
+  when something is on the stack. Bots are never asked.
+- Stops: in the game menu, under the steps of the turn, are "Stops on my
+  turn" and "Stops on others' turns". A stop on your own turn means the
+  game never skips that step for you. A stop on others' turns means you
+  are asked before that step ends on every other player's turn, even
+  with nothing you could do. The step track by the button sets the same
+  stops. They are remembered between games, and in a room they travel
+  with your seat.
+- When it is not your moment to act, playing a card or using an ability
+  is refused with a line that says why ("Ana has priority. Wait until
+  they have passed") instead of just happening. Mana abilities are never
+  refused. "Allow changes by hand" switches this check off.
+- The stack is shown at the top of the column at the right as cards: the one that
   resolves next is in front, older ones peek out to its left. Under it you
   see what it targets and who has priority, and under that the buttons:
   "Pass priority", "Resolve now" and "Counter". Hover a card to see it big.
@@ -621,30 +698,10 @@ YOUR COMPANION
   empty, double-click it (or right-click it) to pay {3} and put it into your hand.
 - From then on it is an ordinary card. If it dies it goes to the graveyard and does not
   come back for {3}: a companion comes into the game only once.
-- Everyone can see it: in teal beside the commander in a seat's command slot (Battlefield
-  table), above an opponent's hand (Split view), and as a Companion pile on a full board.
+- Everyone can see it: it stands above an opponent's hand on the table.
 - A bot does the same with spare mana: it pays {3} once what is left could also cast it.
 - Decks made before this, with the companion marked with the crown, are put right
   when the page loads (a card that says "Companion —" next to another commander).
-
-BATTLEFIELD TABLE VIEW
-- With 2 or more players the Play tab shows the Battlefield table: you sit at
-  the bottom with a full-size battlefield, and every other player has one of
-  the same size around the table.
-- Move the mouse to the left or right edge to turn towards the next player,
-  to the top edge to see the whole table. Arrow keys turn too, Space shows
-  the whole table, H comes back to your seat. The little map in the corner
-  jumps to any player; the gold dot is whose turn it is.
-- Each seat: lands nearest the player, artifacts / enchantments /
-  planeswalkers in the middle, creatures in front. Library and graveyard on
-  the right, command zone and exile on the left. The game draws your cards
-  (draw step, card effects); to draw one yourself, tick "Allow changes by hand"
-  and click the library. Click the graveyard or exile to look through it.
-- Click a life total to open that player's full board beside the table
-  (life buttons, mulligan, search library). Click it again to close it.
-- With 2 players both boards are always on screen.
-- "Theme" (top left of the table) changes the colours. "Table style" in the
-  side panel switches back to the old picture table.
 
 RULEBOOK AND RULES THE GAME ENFORCES
 - The "Rules" tab is the official Magic Comprehensive Rules (effective
@@ -672,13 +729,11 @@ RULEBOOK AND RULES THE GAME ENFORCES
 
 GOOD TO KNOW
 - Up to 8 players per room (people and bots together).
-- With 2 or more players the game shows one shared table (two players sit
-  opposite each other at the square one): everyone's cards sit
-  in their own section, with life in the circle and library / graveyard on the
-  two card slots. You sit at the bottom and turns go clockwise. Click a life
-  total to open that player's full board beside the table. Hover a card to see
-  it large. Untick "Table view" in the side panel for the old stacked boards.
-- The table pictures live in the "battlefields" folder next to the game.
+- With 2 or more players the game shows one table: your board fills the bottom
+  and your opponents share the top, each with their name, life total and hand
+  of card backs. Point at an opponent, or wait for their turn, and their board
+  grows. Hover a card to see it large. A game for one player shows that
+  player's whole board.
 - The rules engine runs turn steps, mana, casting costs, targets, the stack,
   priority and combat, and carries out the card text it can read (keywords
   and effects come from each card's Oracle text).

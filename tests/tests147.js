@@ -19,13 +19,12 @@ window.addEventListener('load', () => setTimeout(async () => {
     const game = (n, bots = true) => { G = buildGame(['Mike', 'Ana', 'Bo', 'Cy'].slice(0, n).map((name, i) => ({ name, bot: bots && i > 0, entries })), 40, false); G.active = 0; G.phase = 'main1'; SPLIT.hover = null; atkSel = null; atkTarget = null; showTab('play'); };
     const el = uid => document.querySelector(`#table .ci[data-uid="${uid}"]`), click = async node => { node.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })); await wait(120); };
     const piles = () => [...document.querySelectorAll('#table .lstack')].map(s => s.title);
-    $('#autoStep').checked = false; $('#tableView').checked = true;
+    $('#autoStep').checked = false;
     const picks = []; let asked = [];
     pickOption = async (title, labels) => { asked.push({ title, labels }); const w = picks.shift(); return w == null ? 0 : w; };
     pickPlayer = async (title, choices, def) => { asked.push({ title, choices }); return choices[0]; };
 
     // --- what piles up ---
-    $('#tvKind').value = 'split';
     game(3);
     const g = [0, 1, 2, 3, 4].map(k => put(goblin(k), 0, { inT: 't' + k }, true));         // five Goblin tokens, each made from its own token card
     const f = [0, 1, 2].map(k => put(forest, 0, { inT: 'turn ' + k }));                       // three Forests, played on different turns
@@ -57,14 +56,6 @@ window.addEventListener('load', () => setTimeout(async () => {
     const sickH = put(hasty, 0, { sick: true }), sickR = put(rock, 0, { sick: true }); render(); await wait(60);
     ok('haste means no Zzz', !el(sickH.uid).querySelector('.zzz'));
     ok('a non-creature never wears Zzz', !el(sickR.uid).querySelector('.zzz'));
-
-    // --- the other table styles pile too ---
-    for (const kind of ['pic', 'bf']) {
-      $('#tvKind').value = kind; render(); await wait(150);
-      const t = piles();
-      ok(`table style "${kind}": the tokens, Forests and Bears are piled`, t.includes('5 × Goblin') && t.includes('3 × Forest') && t.some(x => /× Bear$/.test(x)), t.join(' | '));
-    }
-    $('#tvKind').value = 'split'; render(); await wait(60);
 
     // --- blocks are secret from the other players until every defender is done: a blocker must not give itself away by leaving its pile ---
     {

@@ -14,7 +14,7 @@ window.addEventListener('load', () => setTimeout(async () => {
     const W = el => el.getBoundingClientRect().width, opp = i => $(`#boards .opp[data-opp="${i}"]`), vis = el => { if (!el || !(el.getBoundingClientRect().width > 0) || getComputedStyle(el).display === 'none') return false; for (let n = el; n && n.id !== 'boards'; n = n.parentElement) if (getComputedStyle(n).opacity === '0') return false; return true; };
     const over = el => el.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
 
-    ok('the split table is the table style a new player gets', $('#tvKind').value === 'split' && [...$('#tvKind').options].map(o => o.value).join() === 'split,bf,pic');
+    ok('the split table is the only table: there is no list of styles and no "Table view" box to choose from', !$('#tvKind') && !$('#tableView') && typeof stageHTML === 'undefined');
     game(4); await wait(200);
     const top = $('#boards .splitTop'), bot = $('#boards .splitBot'), bw = W($('#boards'));
     ok('the table is divided into your opponents\' side on top and your side below', $('#boards').classList.contains('split') && !!top && !!bot && top.getBoundingClientRect().bottom <= bot.getBoundingClientRect().top + 1);
@@ -51,7 +51,7 @@ window.addEventListener('load', () => setTimeout(async () => {
     const shift = () => new DOMMatrix(getComputedStyle(hb).transform).m42;
     document.head.insertAdjacentHTML('beforeend', '<style>#handbar{transition:none!important}</style>');
     const hcards = [...hb.querySelectorAll('.hand > .ci')], front = hcards[Math.floor(hcards.length / 2)].getBoundingClientRect(), seen = (tm.bottom - front.top) / front.height;
-    ok('when the mouse is not on it, it slides down so about a third of the front card shows', shift() > 80 && seen > 0.28 && seen < 0.4, `${seen.toFixed(2)} of the card, moved ${shift()}`);
+    ok('when the mouse is not on it, it slides down so about a third of the front card shows (the same strip is nearer half of the smaller cards of a narrow window)', shift() > 80 && seen > 0.28 && seen < (hb.getBoundingClientRect().width >= 770 ? 0.4 : 0.5), `${seen.toFixed(2)} of the card, moved ${shift()}, bar ${Math.round(hb.getBoundingClientRect().width)}`);
     hb.classList.add('open');
     ok('…and it comes all the way up when it is opened', shift() === 0);
     hb.classList.remove('open');
@@ -78,23 +78,24 @@ window.addEventListener('load', () => setTimeout(async () => {
     ok('the shape is the same with four opponents: a quarter each, you below', [1, 2, 3, 4].every(i => Math.abs(W(opp(i)) - W(opp(1))) < 2) && $('#boards .splitBot .pboard').dataset.p === '0' && !$('#bfRoot, #boards .stage'), [1, 2, 3, 4].map(i => Math.round(W(opp(i)))).join());
     G.viewHand = 2; render(); await wait(50);
     ok('whoever is looking has their own board at the bottom', $('#boards .splitBot .pboard').dataset.p === '2' && !opp(2) && !!opp(0));
-    $('#tvKind').value = 'bf'; $('#tvKind').dispatchEvent(new Event('change')); await wait(100);
-    ok('the other table styles are still there to choose', !!$('#boards > #bfRoot') && !$('#boards').classList.contains('split'));
-    $('#tvKind').value = 'split'; $('#tvKind').dispatchEvent(new Event('change')); await wait(100);
-    ok('…and switching back works', $('#boards').classList.contains('split') && !!$('#boards .splitBot'));
+    try { localStorage.setItem('at-tvk', 'bf'); localStorage.setItem('at-tv', '0'); } catch { }
+    render(); await wait(100);
+    ok('a choice of another table style, or of no table at all, saved by an older version changes nothing', $('#boards').classList.contains('split') && !$('#bfRoot, #boards .stage'));
+    try { localStorage.removeItem('at-tvk'); localStorage.removeItem('at-tv'); } catch { }
+    ok('…the split table stays', $('#boards').classList.contains('split') && !!$('#boards .splitBot'));
 
 
     // --- your life at the bottom middle; nothing else in the middle of the table ---
     game(4); await wait(100);
-    const ml = $('#myLife'), mr = ml.getBoundingClientRect(), tb = $('#tmain').getBoundingClientRect();
-    ok('your life total is at the bottom middle of the table, where the hand is', vis(ml) && ml.querySelector('.lv').textContent === '40' && Math.abs(mr.left + mr.width / 2 - (tb.left + tb.width / 2)) < 30 && tb.bottom - mr.bottom < 100 && tb.bottom - mr.bottom > 30, `${Math.round(mr.left + mr.width / 2)} of ${Math.round(tb.left + tb.width / 2)}, ${Math.round(tb.bottom - mr.bottom)} from the bottom`);
+    const ml = $('#myLife'), mr = ml.getBoundingClientRect(), tb = $('#boards').getBoundingClientRect();      // the boards: the table without the column at the right
+    ok('your life total is at the bottom middle of the boards, where the hand is', vis(ml) && ml.querySelector('.lv').textContent === '40' && Math.abs(mr.left + mr.width / 2 - (tb.left + tb.width / 2)) < 30 && tb.bottom - mr.bottom < 100 && tb.bottom - mr.bottom > 30, `${Math.round(mr.left + mr.width / 2)} of ${Math.round(tb.left + tb.width / 2)}, ${Math.round(tb.bottom - mr.bottom)} from the bottom`);
     ok('…the hand covers it when the hand comes up', +getComputedStyle($('#handbar')).zIndex > +getComputedStyle(ml).zIndex);
     ok('the row with your name, mana and hand count is gone from the middle', !vis($('#boards .splitBot .phead')) && !vis($('#boards .splitBot .phead b')) && !vis($('#boards .splitBot .cnt')));
     ok('opponents show their name and a round life total at the top, like yours at the bottom', vis(opp(1).querySelector('.oppLife')) && !vis(opp(1).querySelector('.phead')) && /Ana/.test(opp(1).querySelector('.oppLife .on').textContent) && opp(1).querySelector('.oppLife .lv').textContent === '40' && opp(1).querySelector('.oppLife .lv').dataset.life === '1');
     ok('poison and floating mana only show beside your life when you have any', !ml.querySelector('.mp') && !ml.querySelector('.pool'));
     G.players[0].poison = 2; G.players[0].pool = { G: 2 }; G.players[0].life = 4; render(); await wait(50);
     ok('…then they do, and a low life total turns red', /☠ 2/.test($('#myLife .mp').textContent) && !!$('#myLife .pool') && /G/.test($('#myLife .pool').textContent) && $('#myLife').classList.contains('low') && $('#myLife .lv').textContent === '4');
-    ok('life-change effects still find your total', (() => { const r = fxLifeRect(0); return !!r && r.width > 20 && Math.abs(r.left + r.width / 2 - (tb.left + tb.width / 2)) < 160 && tb.bottom - r.bottom < 80; })());
+    ok('life-change effects still find your total', (() => { const r = fxLifeRect(0), lv = $('#myLife .lv').getBoundingClientRect(); return !!r && r.width > 20 && Math.abs(r.left - lv.left) < 2 && Math.abs(r.top - lv.top) < 2 && Math.abs(r.left + r.width / 2 - (tb.left + tb.width / 2)) < 160 && tb.bottom - r.bottom < 130; })(), (() => { const r = fxLifeRect(0); return r ? `${Math.round(r.left + r.width / 2)} of ${Math.round(tb.left + tb.width / 2)}, ${Math.round(tb.bottom - r.bottom)} from the bottom` : 'none'; })());
     $('#byHand').checked = true; render(); await wait(50);
     ok('with "Allow changes by hand" the row and its buttons come back', vis($('#boards .splitBot .phead')) && vis($('#boards .splitBot [data-act="life"]')));
     $('#byHand').checked = false; G.players[0].pool = null;
@@ -110,7 +111,7 @@ window.addEventListener('load', () => setTimeout(async () => {
     const oc = [...opp(1).querySelectorAll('.bfrow:not(.land) .ci')].map(c => c.getBoundingClientRect().left), mc2 = [...document.querySelectorAll('#boards .splitBot .bfrow:not(.land) .ci')].map(c => c.getBoundingClientRect().left);
     ok('my rows fill from the left; theirs fill from the right', mc2[1] > mc2[0] && oc[1] < oc[0] && top1('.bfrow:not(.land)').right - (oc[0] + 40) < top1('.bfrow:not(.land)').width / 2, `${mc2.join()} | ${oc.join()}`);
     const ol1 = top1('.oppLife .lv'), ob1 = opp(1).getBoundingClientRect();
-    ok('their life is at their far edge, in the middle, as mine is at my edge', ol1.top - ob1.top < 60 && ol1.top - ob1.top > 20 && Math.abs((top1('.oppLife').left + top1('.oppLife').right) / 2 - (ob1.left + ob1.width / 2)) < 6, `${Math.round(ol1.top - ob1.top)} from the top`);
+    ok('their life is at their far edge: in the middle as mine is at my edge, or at the left of a narrow share, clear of their hand', ol1.top - ob1.top < 60 && ol1.top - ob1.top > 20 && (ob1.width > 400 ? Math.abs((top1('.oppLife').left + top1('.oppLife').right) / 2 - (ob1.left + ob1.width / 2)) < 6 : top1('.oppLife').left - ob1.left < 12 && top1('.oppLife').right <= ob1.right), `${Math.round(ol1.top - ob1.top)} from the top, ${Math.round(top1('.oppLife').left - ob1.left)} from the left of ${Math.round(ob1.width)}`);
     const backs = i => [...opp(i).querySelectorAll('.oppHand .ci')], rotOf = el => { const m = new DOMMatrix(getComputedStyle(el).transform); return Math.atan2(m.b, m.a) * 180 / Math.PI; };
     ok('their hand is a curve of card backs hanging in from the top: one back for each card', backs(1).length === G.players[1].z.hand.length && backs(1).every(c => c.querySelector('.cback') && !c.dataset.uid && !c.dataset.prev) && backs(1)[0].getBoundingClientRect().top < ob1.top, backs(1).length);
     ok('…curved the other way round from mine, and only peeking in', rotOf(backs(1)[0]) > 4 && rotOf(backs(1)[backs(1).length - 1]) < -4 && backs(1)[3].getBoundingClientRect().bottom - ob1.top < 45 && backs(1)[3].getBoundingClientRect().bottom - ob1.top > 10, `${rotOf(backs(1)[0]).toFixed(1)} ${Math.round(backs(1)[3].getBoundingClientRect().bottom - ob1.top)}`);
@@ -164,7 +165,7 @@ window.addEventListener('load', () => setTimeout(async () => {
     ok('the attack box sits by the button, with All attack and no "click a creature, then who" helper text', go.contains($('#atkBox')) && !!$('#atkBox [data-act="atkall"]') && !/Click a creature, then who it attacks/.test($('#atkBox').textContent), $('#atkBox').textContent);
     G.phase = 'main1'; render();
     $('#sideBtn').click(); await wait(50);
-    ok('the ☰ button opens the game menu with everything else', side.classList.contains('open') && offX() === 0 && ['#rulesOn', '#byHand', '#tvKind', '#log', '[data-act="quit"]', '[data-act="endturn"]', '#phases'].every(s => side.querySelector(s)));
+    ok('the ☰ button opens the game menu with everything else', side.classList.contains('open') && offX() === 0 && ['#rulesOn', '#byHand', '#log', '[data-act="quit"]', '[data-act="endturn"]', '#phases'].every(s => side.querySelector(s)));
     $('#sideX').click(); await wait(50);
     ok('…and ✕ closes it', !side.classList.contains('open') && offX() > 200);
     const nav = document.querySelector('nav');

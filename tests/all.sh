@@ -16,4 +16,4 @@ for f in tests*.js; do
 done
 echo "offline: $total passed, problems: $fails"
 if [ "$1" = "counts" ]; then if [ "$fails" -eq 0 ]; then cp "$NOW" "$COUNTS"; echo "counts.txt updated"; else echo "counts.txt left alone: there are problems"; fi; fi
-if [ "$1" = "server" ]; then for t in tests9.js tests19.js tests27.js tests41.js tests104.js tests105.js tests106.js tests140.js tests141.js tests143.js tests145.js tests161.js tests178.js; do echo "server $t: $(bash run-server.sh $t 2>&1 | grep -E '^FAIL|^ERROR|^EXCEPTION|^passed' | tr '\n' ' ' | cut -c1-300)"; done; fi
+if [ "$1" = "server" ]; then for t in tests9.js tests19.js tests27.js tests41.js tests104.js tests105.js tests106.js tests140.js tests141.js tests143.js tests145.js tests161.js tests178.js tests313.js; do echo "server $t: $(bash run-server.sh $t 2>&1 | grep -E '^FAIL|^ERROR|^EXCEPTION|^passed' | tr '\n' ' ' | cut -c1-300)"; done; fi

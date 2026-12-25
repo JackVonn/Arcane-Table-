@@ -1,5 +1,6 @@
 // Two players in a real room (two tabs of one browser): on each turn the one whose turn it is holds a land and an instant they could cast,
 // and the game still walks through their upkeep and draw by itself.   bash run-server.sh tests140.js
+window.__oppStop = true;      // the box "Stop on others' turns when I can act" stays ticked in tab one too, as it is in a real game
 window.addEventListener('load', () => setTimeout(async () => {
   const out = [];
   const ok = (name, cond, extra = '') => out.push((cond ? 'PASS ' : 'FAIL ') + name + (extra !== '' ? ' :: ' + extra : ''));
@@ -70,7 +71,7 @@ window.addEventListener('load', () => setTimeout(async () => {
     ok('the box "Stop at upkeep + draw" is not ticked in either tab', !$('#stopUD').checked && !W(`$('#stopUD').checked`));
 
     // ---- six turns, the players taking them in turn: each one holds a land and an instant they could cast, and their upkeep and draw are walked through by themselves ----
-    let couldCount = 0, walked = 0, stuck = [];
+    let couldCount = 0, walked = 0, stuck = [], asked = 0, askedCould = 0, waited = 0, ended = 0, askedIn = [], waitTxt = [], endTxt = [];
     for (let n = 0; n < 6; n++) {
       await until(() => G.active === W('G.active') && G.turn === W('G.turn'), 8000);
       const act = G.active, A = act === 0 ? (c => eval(c)) : W;
@@ -82,11 +83,29 @@ window.addEventListener('load', () => setTimeout(async () => {
       // a land, so the next turn there is an untapped one and the instant could be cast
       try { await A(`(async () => { const l = G.players[${act}].z.hand.find(x => /Land/.test(x.card.type)); if (l && /^main/.test(phase())) await playCard(findInst(l.uid)); })()`); } catch { }
       await wait(500);
-      for (let i = 0; i < 14 && A('G.active') === act; i++) { A(`G.active === ${act} && !stackItems().length && (phase() === 'end' ? endTurn() : nextPhase())`); await wait(700); }
+      // The player whose turn it is goes on step by step. Before the end step ends the other player is asked, because they hold an instant they could
+      // cast ("Stop on others' turns when I can act" is on, as it comes): they pass with their own button, in their own tab, and only then does the turn end.
+      const B = act === 0 ? W : (c => eval(c)), other = 1 - act;
+      for (let i = 0; i < 24 && A('G.active') === act; i++) {
+        if (B(`!!G && ewOpen() && ewSeat() === ${other} && $('#nextBtn').dataset.act === 'ewpass' && !$('#nextBtn').disabled`)) {
+          asked++; askedIn.push(B('phase()'));
+          if (B(`respondableAs(${other})`)) askedCould++;
+          if (await until(() => A(`ewOpen() && $('#nextBtn').disabled`) && new RegExp('Waiting for ' + G.players[other].name).test(A(`$('#nextBtn').textContent`)), 3000)) waited++; else waitTxt.push(A(`$('#nextBtn').textContent`));
+          B(`$('#nextBtn').click()`);      // (G.turn counts rounds of the table, so the turn having ended shows in whose turn it is)
+          const say = `'turn ' + G.turn + ' ' + phase() + ' open ' + ewOpen() + ' waiters [' + ewWaiters().join() + '] eok ' + JSON.stringify(G.eok || null) + ' seq ' + G.seq + ' endGo ' + G.endGo`;
+          if (await until(() => G.active !== act && W('G.active') !== act, 8000)) ended++; else endTxt.push(`seat ${act} active: their tab ${A(say)} | the other tab ${B(say)}`);
+          continue;
+        }
+        A(`G.active === ${act} && !stackItems().length && !ewOpen() && (phase() === 'end' ? endTurn() : nextPhase())`); await wait(700);
+      }
       await until(() => G.active !== act && W('G.active') !== act, 8000);
     }
     ok('every turn went from the upkeep to the main phase by itself', walked === 6, `walked ${walked} of 6; stuck: ` + stuck.join(' ; '));
     ok('at least three of those turns were ones where something could have been cast', couldCount >= 3, 'couldAct was true in ' + couldCount);
+    ok('the box "Stop on others\' turns when I can act" is ticked in both tabs, as it comes', $('#oppStop').checked && W(`$('#oppStop').checked`));
+    ok('the other player was asked before the turn ended whenever they could cast their instant, in the end step only', asked >= 3 && askedCould === asked && askedIn.every(p => p === 'end'), `asked ${asked}, could act ${askedCould}, in ${askedIn.join()}`);
+    ok('while they were asked, the player whose turn it was saw "Waiting for …" on a grey button', waited === asked, `${waited} of ${asked}: ${waitTxt.join(' | ')}`);
+    ok('their pass ended the turn in both tabs', ended === asked, `${ended} of ${asked}: ${endTxt.join(' ; ')}`);
     ok('both tabs still agree where the game is', await until(() => G.turn === W('G.turn') && G.active === W('G.active')), G.turn + '/' + G.active + ' vs ' + W('G.turn') + '/' + W('G.active'));
     netLeave(); W('netLeave()');
     try { localStorage.removeItem('at-profiles'); } catch { }

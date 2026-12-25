@@ -74,7 +74,7 @@ window.addEventListener('load', () => setTimeout(async () => {
     ok('my library, graveyard and exile are in the lower left corner, beside the hand', mp.left - tm.left < 14 && tm.bottom - mp.bottom < 14 && mp.right < tm.left + tm.width / 2 && ['library', 'graveyard', 'exile'].every(z => mineBot.querySelector(`.piles [data-zone="${z}"]`)), `${Math.round(mp.left - tm.left)} ${Math.round(tm.bottom - mp.bottom)}`);
     ok('…the hand goes over them, not under', +getComputedStyle(hb).zIndex > (+getComputedStyle(mineBot.querySelector('.piles')).zIndex || 0));
     const ob = opp(1).getBoundingClientRect(), op = opp(1).querySelector('.piles').getBoundingClientRect();
-    ok('an opponent\'s are in the matching corner of their side: the upper right', ob.right - op.right < 14 && op.top - ob.top < 14 && (op.left + op.right) / 2 > ob.left + ob.width / 2, `${Math.round(ob.right - op.right)} ${Math.round(op.top - ob.top)}`);
+    ok('an opponent\'s are in the matching corner of their side: the upper right, just under their hand', ob.right - op.right < 14 && op.top - ob.top < 32 && (op.left + op.right) / 2 > ob.left + ob.width / 2, `${Math.round(ob.right - op.right)} ${Math.round(op.top - ob.top)}`);
 
     // --- the hand stays up while the mouse is in range ---
     const move = async (x, y) => { document.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX: x, clientY: y })); await wait(30); };
@@ -117,18 +117,18 @@ window.addEventListener('load', () => setTimeout(async () => {
     // --- combat like Arena: lean until declared, then tap; hits are animated ---
     game(2, false); const c1 = put(bear, 0), c2 = put(mk('Guard', 'Creature — Soldier', '{W}', 'Vigilance', '2/2'), 0), blocker = put(bear, 1); G.phase = 'attack'; render(); await wait(50);
     await click(el(c1.uid)); await click(el(c2.uid));
-    const tfm = u => new DOMMatrix(getComputedStyle(el(u)).transform), ang = u => Math.round(Math.atan2(tfm(u).b, tfm(u).a) * 180 / Math.PI);
-    ok('a creature chosen to attack is not tapped yet: it leans and steps forward', c1.atkP === 1 && !c1.tapped && c1.atkPend === true && el(c1.uid).classList.contains('atkpend') && ang(c1.uid) > 10 && ang(c1.uid) < 40 && tfm(c1.uid).m42 < -10, `${ang(c1.uid)}° ${tfm(c1.uid).m42}`);
-    ok('…a creature with vigilance only steps forward', !c2.tapped && !c2.atkPend && ang(c2.uid) === 0 && tfm(c2.uid).m42 < -10);
+    const tfm = u => new DOMMatrix(getComputedStyle(el(u)).transform), stepOf = u => tfm(u).m42 / el(u).offsetWidth, ang = u =>      /* stepOf: how far a card has stepped, as a share of its width (the step grows and shrinks with the card) */ Math.round(Math.atan2(tfm(u).b, tfm(u).a) * 180 / Math.PI);
+    ok('a creature chosen to attack is not tapped yet: it leans and steps forward', c1.atkP === 1 && !c1.tapped && c1.atkPend === true && el(c1.uid).classList.contains('atkpend') && ang(c1.uid) > 10 && ang(c1.uid) < 40 && stepOf(c1.uid) < -0.12, `${ang(c1.uid)}° ${stepOf(c1.uid)}`);
+    ok('…a creature with vigilance only steps forward', !c2.tapped && !c2.atkPend && ang(c2.uid) === 0 && stepOf(c2.uid) < -0.12, stepOf(c2.uid));
     await click(el(c1.uid));
     ok('…taking it back stands it up again, untapped', c1.atkP == null && !c1.tapped && !c1.atkPend && !el(c1.uid).classList.contains('atking'));
     await click(el(c1.uid));
     FXS.played.length = 0;
     nextPhase(); await wait(200);
     ok('declaring the attack taps the attackers (not the one with vigilance)', phase() === 'block' && c1.tapped && c1.atkTapped && !c1.atkPend && !c2.tapped && ang(c1.uid) === 90, `${phase()} ${c1.tapped} ${ang(c1.uid)}`);
-    ok('…and they stay stepped forward', tfm(c1.uid).m42 < -10 && tfm(c2.uid).m42 < -10);
+    ok('…and they stay stepped forward', stepOf(c1.uid) < -0.12 && stepOf(c2.uid) < -0.12, `${stepOf(c1.uid)} ${stepOf(c2.uid)}`);
     blocker.blk = c1.uid; render(); await wait(50);
-    ok('a blocker steps forward to meet its attacker', el(blocker.uid).classList.contains('blking') && tfm(blocker.uid).m42 > 10, tfm(blocker.uid).m42);
+    ok('a blocker steps forward to meet its attacker', el(blocker.uid).classList.contains('blking') && stepOf(blocker.uid) > 0.1, stepOf(blocker.uid));
     const lifeBefore = G.players[1].life;
     nextPhase(); await wait(300);
     const hits = FXS.played.filter(e => e.t === 'hit');
@@ -147,10 +147,12 @@ window.addEventListener('load', () => setTimeout(async () => {
     draw(0, 1); render(); await wait(50);
     ok('drawing a card does redraw it', $('#handbar .hand .ci') !== firstCard && $('#handbar .hand').querySelectorAll('.ci').length === G.players[0].z.hand.length);
     ok('…and the new cards are put straight into place, without sliding', (() => { setHand($('#handbar').__html + ' '); return $('#handbar').classList.contains('noanim'); })());
+    document.documentElement.style.width = '1600px'; document.documentElement.style.height = '900px'; render(); await wait(50);      // a window with room: in a small one the cards are made smaller until each board fits (tests306.js, tests308.js)
     const mineW = $('#boards .splitBot .bf .ci').getBoundingClientRect().width, rootCw = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--cw'));
-    ok('cards on my battlefield are a quarter bigger than before', Math.abs(mineW - rootCw * 1.25) < 2, `${mineW} vs ${rootCw}`);
+    ok('cards on my battlefield are a quarter bigger than before (in a window with room for them)', Math.abs(mineW - rootCw * 1.25) < 2, `${mineW} vs ${rootCw}`);
     put(bear, 1); render(); await wait(50);
-    ok('…and an opponent\'s are bigger too', Math.abs($('#boards .opp .pboard .bf .ci').getBoundingClientRect().width - rootCw * 0.88) < 2, $('#boards .opp .pboard .bf .ci').getBoundingClientRect().width);
+    ok('…and an opponent\'s are as big as mine when their side has the room', Math.abs($('#boards .opp .pboard .bf .ci').getBoundingClientRect().width - rootCw * 1.25) < 2, $('#boards .opp .pboard .bf .ci').getBoundingClientRect().width);
+    document.documentElement.style.width = ''; document.documentElement.style.height = '';
   } catch (e) { out.push('EXCEPTION ' + e.message + '\n' + (e.stack || '')); }
   document.body.insertAdjacentHTML('beforeend', '<pre id="testout">' + esc(out.concat(window.__errs.map(e => 'ERROR ' + e)).join('\n')) + '\nEND</pre>');
 }, 1500));

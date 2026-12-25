@@ -16,7 +16,7 @@ window.addEventListener('load', () => setTimeout(async () => {
     const lefts = () => cards().map(c => c.offsetLeft), step = () => { const l = lefts(); return l[2] - l[1]; };      // positions before the tilt of the curve
     const fits = () => { const cs = cards(), a = cs[0], z = cs[cs.length - 1]; return a.offsetLeft >= hand().offsetLeft - 1 && z.offsetLeft + z.offsetWidth <= hand().offsetLeft + hand().offsetWidth + 1; };
     const cw = () => cards()[0].offsetWidth;
-    ok('the hand is a fanned row with bigger cards than before', hand().classList.contains('fan') && cw() >= 115, cw());
+    ok('the hand is a fanned row with bigger cards than before (in a narrow window they give a little, never below 84)', hand().classList.contains('fan') && ($('#handbar').getBoundingClientRect().width >= 770 ? cw() >= 115 : cw() >= 84 && cw() > 76), `${cw()} in a bar of ${Math.round($('#handbar').getBoundingClientRect().width)}`);
     ok('the hand bar is taller, to make room', $('#handbar').getBoundingClientRect().height >= 185, $('#handbar').getBoundingClientRect().height);
     ok('the 7 cards come first and the commander waits at the right end of the hand', cards().length === 8 && cards()[7].classList.contains('cmdr') && !cards()[0].classList.contains('cmdr') && cards()[7].getBoundingClientRect().left > cards()[6].getBoundingClientRect().left);
     ok('…and there is no command zone pile on the table any more', [...document.querySelectorAll('#boards .pile[data-zone="command"]')].every(p => getComputedStyle(p).display === 'none') && getComputedStyle(document.querySelector('#boards .pile[data-zone="library"]')).display !== 'none');
@@ -31,7 +31,6 @@ window.addEventListener('load', () => setTimeout(async () => {
     ok('…each card still shows a strip wide enough to grab', step() >= 14, step());
     const css = [...document.styleSheets].flatMap(s => { try { return [...s.cssRules]; } catch (e) { return []; } }).map(r => r.cssText || '');
     ok('the card after the one under the mouse slides aside to show it in full', css.some(t => /\.fan\s*>\s*\.ci:hover\s*\+\s*\.ci/.test(t) && /margin-left:\s*6px/.test(t)));
-    ok('…the same for the pile in the command zone on the table', css.some(t => /\.bfcmd \.ci:hover\s*\+\s*\.ci/.test(t)));
     G.players[0].z.hand.length = 3; render(); await wait(100);
     ok('with a few cards they don\'t overlap at all', step() >= cw(), `${step()} ${cw()}`);
     ok('double-clicking a land in the hand still plays it', (() => { const el = cards().find(c => !c.classList.contains('cmdr')); el.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })); return true; })() && (await wait(200), G.players[0].z.battlefield.length === 1));
@@ -47,7 +46,7 @@ window.addEventListener('load', () => setTimeout(async () => {
     const tf = getComputedStyle(cs[0]).transform;
     ok('…the tilt is really applied to the cards', tf && tf !== 'none' && new DOMMatrix(tf).b < -0.05, tf);
     ok('the card under the mouse straightens up and lifts', [...document.styleSheets].flatMap(s => { try { return [...s.cssRules]; } catch (e) { return []; } }).some(r => /\.arc\s*>\s*\.ci:hover/.test(r.selectorText || '') && /rotate\(0deg\)/.test(r.cssText)));
-    ok('the hand is in the middle of the table\'s width', Math.abs((cs[0].getBoundingClientRect().left + cs[cs.length - 1].getBoundingClientRect().right) / 2 - ($('#tmain').getBoundingClientRect().left + $('#tmain').getBoundingClientRect().width / 2)) < 40);
+    ok('the hand is in the middle of the boards (the table without the column at the right)', Math.abs((cs[0].getBoundingClientRect().left + cs[cs.length - 1].getBoundingClientRect().right) / 2 - ($('#boards').getBoundingClientRect().left + $('#boards').getBoundingClientRect().width / 2)) < 40, `${Math.round((cs[0].getBoundingClientRect().left + cs[cs.length - 1].getBoundingClientRect().right) / 2)} of ${Math.round($('#boards').getBoundingClientRect().left + $('#boards').getBoundingClientRect().width / 2)}`);
     G.revealed = false; render(); await wait(50);
     ok('a hidden hand shows only the "Show hand" button, and that is not tucked away', !!$('#handbar [data-act="reveal"]') && $('#handbar').classList.contains('shown'));
     $('#handbar [data-act="reveal"]').click(); await wait(100);

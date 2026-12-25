@@ -14,6 +14,12 @@ h1{font:600 19px Georgia,"Times New Roman",serif;color:var(--gold);margin:0;lett
 h2,h3,h4{font-family:Georgia,serif;color:var(--gold);font-weight:600;margin:.4em 0}
 nav{display:flex;gap:4px}
 body.inmatch nav{display:none}
+/* During a match the header is one slim line: the tabs are put away, so the notice has the width and the table gets the height */
+body.inmatch header{padding:3px 16px;gap:14px}
+body.inmatch h1{font-size:16px;white-space:nowrap}
+body.inmatch header .fine{max-width:none;font-size:10px;line-height:1.25}
+body.inmatch #profChip button{font-size:12px;padding:2px 10px}
+body.inmatch #profChip .pav{font-size:14px}
 nav button{background:none;border:none;border-bottom:2px solid transparent;border-radius:0;padding:6px 14px;color:var(--dim);font-size:15px}
 nav button.on{color:var(--text);border-bottom-color:var(--gold)}
 header .fine{margin-left:auto;color:var(--dim);font-size:11px;max-width:520px;text-align:right}
@@ -212,21 +218,20 @@ body.fixing #newDeck,body.fixing #reStarters,body.fixing #dName,body.fixing #dFo
 .ci.atking{box-shadow:0 0 0 2px var(--red);border-radius:5%}
 /* Combat, like Arena: a creature chosen to attack steps forward and leans (it is only tapped when the attack
    is declared); once declared it stays forward, tapped. Blockers step forward to meet it. */
-#boards.split .ci.atking{transform:translateY(-18px);z-index:2}
-#boards.split .ci.atkpend{transform:translateY(-18px) rotate(22deg)}
-#boards.split .ci.tapped.atking{transform:translateY(-18px) rotate(90deg)}
-#boards.split .opp .ci.atking{transform:translateY(18px)}
-#boards.split .opp .ci.atkpend{transform:translateY(18px) rotate(22deg)}
-#boards.split .opp .ci.tapped.atking{transform:translateY(18px) rotate(90deg)}
-#boards.split .ci.blking{transform:translateY(-14px);z-index:2;box-shadow:0 0 0 2px #5aa9ff;border-radius:5%}
-#boards.split .opp .ci.blking{transform:translateY(14px)}
+#boards.split .ci.atking{transform:translateY(calc(var(--cw)*-.16));z-index:2}
+#boards.split .ci.atkpend{transform:translateY(calc(var(--cw)*-.16)) rotate(22deg)}
+#boards.split .ci.tapped.atking{transform:translateY(calc(var(--cw)*-.16)) rotate(90deg)}
+#boards.split .opp .ci.atking{transform:translateY(calc(var(--cw)*.16))}
+#boards.split .opp .ci.atkpend{transform:translateY(calc(var(--cw)*.16)) rotate(22deg)}
+#boards.split .opp .ci.tapped.atking{transform:translateY(calc(var(--cw)*.16)) rotate(90deg)}
+#boards.split .ci.blking{transform:translateY(calc(var(--cw)*-.13));z-index:2;box-shadow:0 0 0 2px #5aa9ff;border-radius:5%}
+#boards.split .opp .ci.blking{transform:translateY(calc(var(--cw)*.13))}
 #fxLayer .fxhit .ci{position:absolute;left:0;top:0;margin:0}
 .atkb.blk{background:#1f4f7ae6;top:16px}
 .atkb.att{background:#3d3d3de6;top:16px}
 .pool{display:inline-flex;gap:4px;align-items:center;background:#0008;border-radius:8px;padding:1px 7px;cursor:pointer}
 .pool b{font-size:12px}
 .pool .mW{color:#f5efc9}.pool .mU{color:#7fb8ff}.pool .mB{color:#b9a3d6}.pool .mR{color:#ff8f7a}.pool .mG{color:#7fd69a}.pool .mC{color:#c9c9c9}
-/* ---------- Table view: everyone's board on the shared battlefield picture ---------- */
 /* Split table: your board is the whole bottom half; opponents share the top. The opponent under the mouse, or
    the one whose turn it is, takes most of the top and the others shrink to name tabs at the sides. */
 #boards.split{flex-direction:column;overflow:hidden;gap:6px}
@@ -247,7 +252,7 @@ body.fixing #newDeck,body.fixing #reStarters,body.fixing #dName,body.fixing #dFo
 .oppTab .ol{font:700 13px system-ui,sans-serif;color:var(--green)}
 .oppTab .ol.low{color:var(--red)}
 #boards.split{--cwM:calc(var(--cw)*1.25);--cwO:calc(var(--cw)*.88);--cwQ:calc(var(--cw)*.8);--cwP:calc(var(--cw)*.5)}
-#boards.split .splitBot .pboard{--cw:var(--cwM)}
+#boards.split .splitBot .pboard{--cw:calc(var(--cwM)*var(--fit,1))}
 #handbar.noanim .ci{transition:none!important}
 .splitTop{flex:9 1 0}
 .splitBot{flex:11 1 0}
@@ -255,7 +260,7 @@ body.fixing #newDeck,body.fixing #reStarters,body.fixing #dName,body.fixing #dFo
 #boards.split .bf,#boards.split .piles{scrollbar-width:thin;scrollbar-color:#3a4256 transparent}
 #boards.split .phead{padding:3px 8px;gap:6px}
 #boards.split.nohand .phead .bh{display:none}
-.opp .pboard{--cw:var(--cwO)}
+.opp .pboard{--cw:calc(var(--cwM)*var(--fit,1))}
 .opp .piles{--cw:var(--cwP);display:grid;grid-template-columns:auto auto;align-content:start;gap:4px;padding:4px}
 .opp .pile{min-height:0;padding:2px}
 .opp .pile .pl{font-size:9px;max-width:calc(var(--cw) + 8px);overflow:hidden;text-overflow:ellipsis}
@@ -265,9 +270,9 @@ body.fixing #newDeck,body.fixing #reStarters,body.fixing #dName,body.fixing #dFo
    The row of name, mana and hand count over your board is gone (it returns with "Allow changes by hand"). */
 .splitBot{position:relative}
 #boards.split.nohand .splitBot .phead{display:none}
-#myLife{position:absolute;left:50%;bottom:calc(var(--peek) + 10px);transform:translateX(-50%);z-index:3;display:flex;align-items:center;gap:8px;pointer-events:none}
+#myLife{position:absolute;left:50%;bottom:calc(var(--peek) + 4px);transform:translateX(-50%);z-index:3;display:flex;align-items:center;gap:8px;pointer-events:none}
 #myLife>*{pointer-events:auto}
-#myLife .lv{min-width:54px;height:54px;box-sizing:border-box;padding:0 8px;display:flex;align-items:center;justify-content:center;border-radius:27px;font:700 26px Georgia,serif;color:#fff;background:radial-gradient(circle at 50% 35%,#3a2c12,#17120a);border:2px solid var(--gold);box-shadow:0 0 0 3px #0008,0 0 18px #d8b35a55}
+#myLife .lv{min-width:50px;height:50px;box-sizing:border-box;padding:0 8px;display:flex;align-items:center;justify-content:center;border-radius:25px;font:700 24px Georgia,serif;color:#fff;background:radial-gradient(circle at 50% 35%,#3a2c12,#17120a);border:2px solid var(--gold);box-shadow:0 0 0 3px #0008,0 0 18px #d8b35a55}
 #myLife.low .lv{border-color:var(--red);box-shadow:0 0 0 3px #0008,0 0 18px #d8606088;color:#ffd0d0}
 #myLife .mp{font-weight:700;color:#b5f08a;background:#000a;border-radius:10px;padding:1px 8px}
 #myLife .pool,#myLife .cmddmg{background:#000a;border-radius:10px;padding:1px 8px;font-size:12px}
@@ -281,7 +286,9 @@ body.fixing #newDeck,body.fixing #reStarters,body.fixing #dName,body.fixing #dFo
 .opp .bfrow.land{border-top:0;padding-top:0;border-bottom:1px dashed #ffffff0d;padding-bottom:6px}
 /* Opponents show their life and hand the way you see your own, turned around: a curve of card backs hanging in
    from their far (top) edge and a round life total just inside it. Their header row returns with changes by hand. */
-.opp{position:relative}
+.opp{position:relative;container-type:inline-size}
+/* in a narrow part of the table (three opponents in a small window) the life total moves to the near corner, clear of the piles in the other */
+@container (max-width:400px){.opp .oppLife{left:6px;transform:none;gap:5px}.opp .oppLife .on{font-size:12px;max-width:74px;overflow:hidden;text-overflow:ellipsis}#boards.split .opp .piles{gap:6px}#boards.split .opp .pile .pl .zn{display:none}}
 #boards.split.nohand .opp .phead{display:none}
 .oppHand{position:absolute;left:50%;top:0;transform:translateX(-50%);z-index:3;display:flex;justify-content:center;pointer-events:none;--cw:58px;height:30px}
 .oppHand .ci{margin-top:calc(var(--cw)*-1.4 + 30px);transform-origin:50% 0;cursor:default}
@@ -308,73 +315,56 @@ body.fixing #newDeck,body.fixing #reStarters,body.fixing #dName,body.fixing #dFo
 .ci.under.tapped{transform:rotate(12deg)}
 /* Library, graveyard, exile and command zone sit in your lower-left corner beside the hand (the hand goes over them);
    an opponent's are in the matching corner of their side: the upper right. */
-#boards.split .splitBot .piles{position:absolute;left:6px;bottom:6px;z-index:2;--cw:var(--cwQ);padding:0;gap:4px;display:flex}
-#boards.split .opp .piles,#boards.split .opp.big .piles{position:absolute;right:6px;top:4px;z-index:2;--cw:var(--cwP);padding:0;gap:3px;display:flex}
-#boards.split .opp .pile .pl{font-size:9px;max-width:calc(var(--cw) + 8px)}
+#boards.split .splitBot .piles{position:absolute;left:6px;bottom:6px;z-index:2;--cw:min(var(--cwQ),64px);padding:0;gap:4px;display:flex}
+/* An opponent's piles are small frames with the name and count written over the bottom of each, in full; below the hand, so it does not hide them */
+#boards.split .opp .piles,#boards.split .opp.big .piles{position:absolute;right:6px;top:26px;z-index:2;--cw:min(var(--cwP),38px);padding:0;gap:16px;display:flex}
+#boards.split .opp .pile{position:relative;padding:0;width:var(--cw);height:calc(var(--cw)*1.4);min-height:0;border-radius:4px}
+#boards.split .opp .pile .pl{position:absolute;left:50%;bottom:-2px;transform:translateX(-50%);z-index:3;font-size:8.5px;line-height:1.3;max-width:none;overflow:visible;white-space:nowrap;background:#000c;border-radius:4px;padding:0 3px;color:#cfd3dc}
 #boards.split .opp .pbody{flex-direction:row}
-#boards.split .splitBot .bfrow.land{padding-left:calc((var(--cwQ) + 12px)*3 + 10px)}
-#boards.split .opp .bfrow.land{padding-right:calc((var(--cwP) + 11px)*3 + 10px)}
+/* Both sides are centred on the middle of the table, so the creatures of two players face each other across it instead
+   of sitting in opposite corners. Each side keeps a band along its far edge for what is not on the battlefield: an
+   opponent's hand, life total and piles along the top; my piles, my life total and the tops of my hand along the bottom.
+   The rows of cards have the rest, and the cards are sized to fit it (fitBoards). */
+#boards.split .bfrow{justify-content:center;flex:none}
+#boards.split .opp .bf{padding-top:88px}
+#boards.split .splitBot .bf{padding-bottom:calc(var(--peek) + 58px)}
+/* Room for combat: an attacker steps towards the middle of the table and leans until the attack is declared, and a blocker
+   steps out to meet it. The strip along the middle and the margin at both ends of a row are what that takes, so a
+   creature at the end of a full row is not cut off at the edge of the table, nor one in the front row at the middle. */
+#boards.split .bf{padding-left:calc(var(--cw)*.24);padding-right:calc(var(--cw)*.24)}
+#boards.split .splitBot .bf{padding-top:calc(var(--cw)*.3 + 4px)}
+#boards.split .opp .bf{padding-bottom:calc(var(--cw)*.3 + 4px)}
+/* A board too full for cards of half size: the cards of a row lie over each other, each showing a strip (mine the left
+   one, with the power and toughness moved into it; an opponent's the right one). The card under the mouse comes to the front. */
+#boards.split .splitBot .pboard.lap .bfrow>*+*{margin-left:calc(var(--tapm,0px) - var(--cw)*var(--lap,0))}
+#boards.split .opp .pboard.lap .bfrow>*+*{margin-right:calc(var(--tapm,0px) - var(--cw)*var(--lap,0))}
+#boards.split .pboard.lap .bfrow>.ci.tapped{--tapm:calc(var(--cw)*.2)}
+#boards.split .pboard.lap .bfrow>*:hover{z-index:6}
+#boards.split .splitBot .pboard.lap .ptb{right:auto;left:3px}
+/* A lone opponent has room along the far edge: their life total stands beside their hand instead of under it and their
+   piles move up beside it, so their band is lower and their cards can be bigger. */
+#boards.split .splitTop .opp:only-child .bf{padding-top:60px}
+#boards.split .splitTop .opp:only-child .oppLife{left:auto;right:calc(50% + var(--fanw,200px)/2 + 14px);transform:none;top:7px}
+#boards.split .splitTop .opp:only-child .piles{top:3px}
+#boards.split.fitting,#boards.split.fitting *{transition:none!important}      /* nothing glides while a board is being fitted: cards carry a transition on their margins, and a measurement taken in the middle of one is of the old layout */
+#boards.split .bf{overflow:hidden}                    /* a fitted board has nothing to scroll, and no scroll bar comes and goes while it is measured */
+#boards.split:not(.fitting) .pboard.scrolls .bf{overflow:auto}
 /* The command zone is not a pile on the table: your commander waits at the right end of your hand, an opponent's at the end of theirs */
 #boards.split .piles .pile[data-zone="command"],#boards.split .piles .pile[data-zone="companion"]{display:none}
 .oppHand .ci.cmdr{pointer-events:auto;margin-right:10px;box-shadow:0 0 0 2px #8f7dff,0 0 10px 3px #6f8cffaa;animation:none}
 .oppHand .ci.cmdr+.ci:not(.cmdr){margin-left:0}
 .oppHand .ci.cmdr.comp{box-shadow:0 0 0 2px #36c7b4,0 0 8px 2px #36c7b4aa}
 #goBox #nextBtn:disabled,#goBox #nextBtn.waiting{background:#2b303b;color:#aeb4c2;border-color:#4a5162;cursor:default;box-shadow:none;font-size:14px}
-#boards.tv{overflow:hidden;flex-direction:row}
-#boards.tv .pboard{flex:1 1 0;min-width:0;min-height:0}
-#boards.tv .pbody{flex-direction:column}
-#boards.tv .piles{border-left:none;border-top:1px solid var(--line);overflow-x:auto}
-/* the picture is 1920 wide but the table sits in the middle 1260, so only that part is shown (7:6) */
-#stageWrap{flex:none;align-self:stretch;aspect-ratio:7/6;max-width:66%;min-height:0;container-type:size;display:flex;align-items:center;justify-content:center}
-#stage{position:relative;width:min(100cqw,calc(100cqh*7/6));aspect-ratio:7/6;container-type:size;background:#000 center/152.381% 100% no-repeat;border-radius:8px;overflow:hidden;--u:calc(100cqw/1260)}
-.wedge{position:absolute;width:0;height:0}
-.wedge>*{position:absolute}
-.wzone{clip-path:polygon(50% 0,100% 100%,0 100%)}
-.wedge.active .wzone{background:linear-gradient(#d8b35a00 20%,#d8b35a2e)}
-.wedge.lost{filter:grayscale(1) brightness(.6)}
-.wband{display:flex;flex-wrap:wrap;justify-content:center;align-content:center;gap:calc(var(--cw)*.08)}
-.wedge .ptb,.wedge .atkb,.wedge .ctr{font-size:max(7px,calc(var(--cw)*.2));padding:0 2px;border-width:1px}
-.wedge .ptb{bottom:1px;right:1px}.wedge .atkb{top:1px}.wedge .ctrs{bottom:30%}
-.wedge .ci.token::after{display:none}
-.wslot{display:flex;align-items:center;justify-content:center;cursor:pointer;border-radius:8%}
-.wslot .wcount{position:absolute;inset:auto 0 2% 0;text-align:center;font-weight:700;color:#fff;text-shadow:0 0 3px #000,0 0 3px #000;font-size:max(8px,calc(var(--cw)*.42));pointer-events:none}
-.wlife{border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer;color:#fff;font-family:Georgia,serif;font-weight:700;text-shadow:0 0 4px #000,0 0 4px #000}
-.wlife:hover{background:#ffffff22}
-.wlife.focus{box-shadow:0 0 0 2px var(--gold)}
-.wlife small{display:block;font:600 45%/1 system-ui,sans-serif;color:#9fd88a;text-align:center}
-.wname{width:0;height:0;pointer-events:none}
-.wname span{position:absolute;transform-origin:0 0;white-space:nowrap;font-size:max(9px,calc(15*var(--u)));background:#000a;color:var(--text);padding:0 6px;border-radius:9px}
-.wedge.active .wname span{background:var(--gold);color:#1b1404;font-weight:700}
-.whub{position:absolute;transform:translate(-50%,-50%);text-align:center;color:#fff;font-family:Georgia,serif;line-height:1.15;text-shadow:0 0 4px #000,0 0 4px #000;pointer-events:none}
-/* ---------- Battlefield view: a table you look around, every seat a full-size battlefield ---------- */
-#bfRoot{flex:2 1 0;min-width:0;min-height:0;position:relative;overflow:hidden;border-radius:8px;background:#000 center/cover no-repeat;user-select:none}
-#bfWorld{position:absolute;left:0;top:0;width:0;height:0;transform-origin:0 0;will-change:transform}
-#bfWorld>svg{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
-#bfSeats{position:absolute;left:0;top:0;width:0;height:0}
-.bfseat .bfzone{border-radius:6px}
-.bfseat.active .bfzone{background:linear-gradient(#d8b35a00 25%,#d8b35a2b)}
-.bfseat .bfname{transform:translate(-50%,-50%);white-space:nowrap;font:600 26px Georgia,serif;letter-spacing:1px;background:#000b;color:var(--text);padding:3px 16px;border-radius:18px;border:1px solid #fff3;pointer-events:none}
-.bfseat.active .bfname{background:var(--gold);color:#1b1404}
-.bfseat .wlife small{font-size:22px}
-.bfseat.flip .ci,.bfseat.flip .wlife>div,.bfseat.flip .wcount,.bfseat.flip .bfname{rotate:180deg}
-.bfseat .bfcmd{display:flex;align-items:center;justify-content:center}
-.bfseat .bfcmd .ci+.ci{margin-left:calc(var(--cw)*-.7)}
-.bfseat .bfcmd .ci.comp{box-shadow:0 0 0 2px #36c7b4,0 0 8px 2px #36c7b4aa}
-#bfHub{white-space:nowrap}
-.bfedge{position:absolute;z-index:4;pointer-events:none;opacity:0;transition:opacity .2s}
-.bfedge.on{opacity:1}
-#bfL{left:0;top:0;bottom:0;width:70px;background:linear-gradient(90deg,#fff3,transparent)}
-#bfR{right:0;top:0;bottom:0;width:70px;background:linear-gradient(270deg,#fff3,transparent)}
-#bfT{left:0;right:0;top:0;height:50px;background:linear-gradient(180deg,#fff3,transparent)}
-#bfUi{position:absolute;top:8px;left:8px;display:flex;gap:6px;align-items:center;background:#000a;padding:5px 8px;border-radius:10px;border:1px solid #fff2;z-index:5}
-#bfUi select,#bfUi button{font-size:12px;padding:3px 7px}
-#bfWho{position:absolute;top:10px;left:50%;transform:translateX(-50%);background:#000a;padding:4px 14px;border-radius:16px;z-index:5;font-weight:600;letter-spacing:.3px;pointer-events:none}
-#bfMap{position:absolute;right:8px;bottom:8px;width:132px;height:132px;background:#000b;border:1px solid #fff3;border-radius:12px;z-index:5}
-#bfMap svg{width:100%;height:100%;display:block}
-#bfHelp{position:absolute;left:8px;bottom:8px;max-width:calc(100% - 160px);background:#000a;padding:3px 9px;border-radius:8px;color:#bbb;font-size:11px;z-index:5;pointer-events:none}
 #phases{display:flex;flex-wrap:wrap;gap:3px}
 #phases span{font-size:11px;padding:1px 6px;border:1px solid var(--line);border-radius:9px;color:var(--dim)}
 #phases span.on{background:var(--gold);color:#1b1404;border-color:var(--gold);font-weight:700}
+#phases span[data-act]{cursor:pointer}
+#phases span.stop{box-shadow:0 2px 0 var(--gold)}
+#stopsBox{display:flex;flex-direction:column;gap:4px;margin-top:5px}
+.stoprow{display:flex;flex-wrap:wrap;gap:3px;align-items:center;font-size:11px}
+.stoprow .dim{flex:0 0 100%}
+.stopc{font-size:11px;padding:1px 6px;border:1px dashed var(--line);border-radius:9px;color:var(--dim);cursor:pointer;user-select:none}
+.stopc.on{border-style:solid;border-color:var(--gold);color:var(--gold)}
 /* The stack, Arena-style: the cards on it at the top right of the table, the newest in front, with the buttons under them */
 #tmain{position:relative}
 #stackBox{position:absolute;top:12px;right:12px;z-index:6;display:none;flex-direction:column;align-items:flex-end;gap:6px;max-width:60%;pointer-events:none}
@@ -418,6 +408,17 @@ body.fixing #newDeck,body.fixing #reStarters,body.fixing #dName,body.fixing #dFo
 .arc .arrBtns{position:absolute;bottom:5px;left:0;right:0;display:flex;justify-content:center;gap:4px;opacity:0;transition:opacity .12s;z-index:2}
 .arc:hover .arrBtns,.arc:focus-within .arrBtns{opacity:1}
 .arc .arrBtns button{padding:1px 7px;font-size:12px;min-width:0}
+/* Putting your own triggers in order: one line for each, the one that happens first at the top */
+.tgoList{display:flex;flex-direction:column;gap:6px;max-height:60vh;overflow:auto;padding:2px}
+.tgoRow{display:flex;align-items:center;gap:10px;border:1px solid #ffffff26;border-radius:9px;padding:7px 10px;background:#0000002e;cursor:grab}
+.tgoRow.dragging{opacity:.35}
+.tgoRow.over{outline:2px dashed #ffd24a88}
+.tgoN{flex:none;width:22px;height:22px;border-radius:50%;background:var(--gold,#ffd24a);color:#17120a;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center}
+.tgoT{flex:1;min-width:0;font-size:13px}
+.tgoX{display:block;font-size:12px;opacity:.78;margin-top:1px}
+.tgoB{flex:none;display:flex;gap:4px}
+.tgoB button{padding:1px 8px;font-size:12px;min-width:0}
+.tgoNo{margin-right:auto;font-size:12px}
 .dmgRow{--cw:110px;display:flex;flex-wrap:wrap;gap:16px;justify-content:center;max-height:62vh;overflow:auto;padding:6px 2px}
 .dmgOne{display:flex;flex-direction:column;align-items:center;gap:4px}
 .dmgOver{justify-content:center;min-width:110px;border:1px dashed #ffffff40;border-radius:10px;padding:8px}
@@ -438,8 +439,6 @@ body.fixing #newDeck,body.fixing #reStarters,body.fixing #dName,body.fixing #dFo
 .fan>.ci.cmdr{margin-right:0}
 .fan>.ci:not(.cmdr)+.ci.cmdr{margin-left:max(14px,calc(var(--step) - var(--cw) + 14px))}
 /* piles of overlapping cards on the table (the command zone): the same sliding aside */
-.bfseat .bfcmd .ci:hover{z-index:4}
-.bfseat .bfcmd .ci:hover+.ci{margin-left:4px}
 #handbar .hand{flex:1;display:flex;gap:6px;overflow-x:auto;overflow-y:hidden;padding:8px 6px;min-height:calc(var(--cw)*1.4 + 16px);--cw:122px;min-width:0}
 #handbar .hinfo{display:flex;flex-direction:column;gap:4px;width:150px;flex:none;padding-top:8px}
 #handbar .hinfo button{font-size:12px;padding:3px 6px}
@@ -450,13 +449,19 @@ body.fixing #newDeck,body.fixing #reStarters,body.fixing #dName,body.fixing #dFo
 #handbar:focus-within,#handbar.open{transform:none}
 .ci.atksel{outline:3px solid var(--red);outline-offset:2px;box-shadow:0 0 18px 6px #ff5a4daa}
 .ci.tgok,.tgok{cursor:crosshair}
+/* while a target is being chosen everything that may be chosen has a thin gold ring: cards, life totals, and the name tab of an opponent who is tucked away.
+   The ring is quiet on purpose: the glow is kept for the one the mouse is on and the one that is chosen. */
+body.tgpick #table .tgok{outline:2px solid #ffd24a;outline-offset:2px}
+body.tgpick #table .tgok:hover{outline-width:3px;box-shadow:0 0 18px 6px #ffd24aaa}
 .ci.tgok:hover,.tgok:hover,.ci.tgchosen,.tgchosen{outline:3px solid #ffd24a;outline-offset:2px;box-shadow:0 0 18px 6px #ffd24aaa}
 .ci.tgchosen,.tgchosen{animation:tgFade 1.6s ease-out forwards}
 @keyframes tgFade{0%,60%{outline-color:#ffd24a;box-shadow:0 0 18px 6px #ffd24aaa}100%{outline-color:#ffd24a00;box-shadow:0 0 0 0 #ffd24a00}}
 body.tgpick #table .ci:not(.tgok){filter:brightness(.5)}
 body.tgpick #table .ci.tgok{filter:none}
 #tgBar{position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:70;max-width:min(760px,94vw);padding:9px 14px;border:1px solid #ffd24a;border-radius:10px;background:var(--panel,#1b1b24);box-shadow:0 6px 24px #000a;display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:13px}
-body.atkpick .oppLife .lv,body.atkpick .oppTab,body.atkpick .wlife{box-shadow:0 0 0 3px #ff5a4d,0 0 18px 6px #ff5a4d88;cursor:crosshair}
+#tgBar.rail{top:auto;transform:none;max-width:none;box-sizing:border-box;padding:9px 10px;gap:7px;z-index:901;font-size:12.5px}      /* in the column at the right, on top of an open chat: a choice that is waiting must be seen */
+#tgBar.rail button{font-size:12px;padding:3px 9px}
+body.atkpick .oppLife .lv,body.atkpick .oppTab{box-shadow:0 0 0 3px #ff5a4d,0 0 18px 6px #ff5a4d88;cursor:crosshair}
 body.atkpick .opp,body.atkpick .opp .ci{cursor:crosshair}
 #tmain{--peek:52px}
 #boards{padding-bottom:calc(var(--peek) + 4px)}
@@ -475,21 +480,48 @@ body.atkpick .opp,body.atkpick .opp .ci{cursor:crosshair}
 .opp+.opp{border-left:1px solid #ffffff14}
 #tside{width:230px;flex:none;border-left:1px solid var(--line);background:#0b0d12;padding:8px;display:flex;flex-direction:column;gap:7px;min-height:0}
 #tside .turn{font:600 15px Georgia,serif;color:var(--gold)}
-#log{flex:1;overflow:auto;font-size:12px;color:var(--dim);border-top:1px solid var(--line);padding-top:6px;display:flex;flex-direction:column;gap:2px}
+#log{flex:1;overflow:auto;font-size:12px;color:var(--dim);min-height:90px;display:flex;flex-direction:column;gap:2px}
 /* The side panel is a drawer behind the ☰ button; on the table there is one button: the next step. */
 #tside{position:absolute;top:0;right:0;bottom:0;z-index:40;width:250px;overflow:auto;transform:translateX(105%);transition:transform .18s ease-out;box-shadow:-12px 0 30px #000a}
 #tside.open{transform:none}
-#tside{scrollbar-width:thin;scrollbar-color:#3a4256 transparent}
+#tside{scrollbar-width:thin;scrollbar-color:#3a4256 transparent;border-bottom:54px solid #0b0d12}      /* the menu ends above the Chat button, which floats over that corner: the last strip is kept free, so nothing in the menu is ever under it */
+#tside .mh{font:600 10.5px system-ui,sans-serif;letter-spacing:.09em;text-transform:uppercase;color:var(--dim);border-top:1px solid var(--line);padding-top:7px;margin-top:3px}
 #table{position:relative;overflow:hidden}
 #goBox{position:absolute;right:12px;top:172px;z-index:8;display:flex;flex-direction:column;align-items:stretch;gap:5px;width:214px;pointer-events:none}
 #goBox>*{pointer-events:auto}
 #goCap{font-size:11px;color:var(--dim);text-align:right;text-shadow:0 1px 3px #000;pointer-events:none}
 #goBox #nextBtn{font-size:15px;padding:9px 12px;box-shadow:0 6px 18px #000a}
+/* The steps of the turn, on the table: the one the game is in is filled (gold on my turn, blue on another player's); a line under a step is a stop. */
+#stepTrack{display:flex;gap:2px}
+#stepTrack:empty{display:none}
+#stepTrack span{flex:1 1 0;min-width:0;box-sizing:border-box;position:relative;text-align:center;font-size:9px;line-height:15px;color:var(--dim);background:#0b0d12d9;border:1px solid var(--line);border-radius:4px;user-select:none;overflow:hidden;white-space:nowrap}
+#stepTrack span[data-act]{cursor:pointer}
+#stepTrack span[data-act]:hover{border-color:var(--gold);color:var(--text)}
+#stepTrack span.on{background:var(--gold);color:#1b1404;border-color:var(--gold);font-weight:700}
+#stepTrack.theirs span.on{background:#8fa3c4;border-color:#8fa3c4;color:#0b0d12}
+#stepTrack span.stop::after{content:"";position:absolute;left:3px;right:3px;bottom:0;height:2px;background:var(--gold)}
+#stepTrack span.on.stop::after{background:#1b1404}
 #goBox #atkBox:empty{display:none!important}
 #goBox #atkBox{background:#0b0d12d9;border:1px solid var(--line);border-radius:8px;padding:6px}
 #sideBtn{align-self:flex-end;font-size:13px;padding:2px 9px;opacity:.6}
 #sideBtn:hover{opacity:1}
-#stackBox{right:238px}
+/* A column of its own down the right side of the table for what is not a player's cards: the stack at the top, then the
+   turn and the action button, with the game-menu button under them. The boards and the hand end where it begins,
+   so nothing in it ever lies over a card. The button keeps its place whether or not there is a stack. */
+#tmain{--rail:clamp(184px,15vw,236px)}
+#boards{margin-right:var(--rail)}
+#handbar{right:var(--rail);container-type:inline-size}
+#handbar .hand{--cw:clamp(84px,16cqw,122px)}      /* in a narrow window the cards in hand are a little smaller, so a full hand still fans out beside the column */
+#tmain::after{content:"";position:absolute;top:0;bottom:0;right:0;width:var(--rail);box-sizing:border-box;border-left:1px solid #ffffff14;background:#0b0d1259;pointer-events:none}
+#stackBox{right:10px;top:8px;width:calc(var(--rail) - 20px);max-width:none;max-height:calc(45% - 62px);overflow:hidden;align-items:stretch}
+#goBox{right:10px;top:calc(45% - 46px);width:calc(var(--rail) - 20px)}
+/* the newest card on the stack in front at full size; the older ones show a strip each, as wide as the column leaves */
+.stkcards{--top:clamp(92px,16vh,150px);--old:calc(var(--top)*.62);--strip:min(var(--old),calc((var(--rail) - 20px - var(--top))/var(--n,1)))}
+.stkc{--cw:var(--old)}
+.stkc.top{--cw:var(--top)}
+.stkc+.stkc{margin-left:calc(var(--strip) - var(--old))}
+.stkinfo{max-width:none;flex:none}
+#stackBox .stkcards{flex:0 1 auto;min-height:0;overflow:hidden}
 #boards{padding-bottom:6px}
 #boards.split{padding:0}
 #tmain{--peek:64px}
@@ -516,6 +548,9 @@ body.atkpick .opp,body.atkpick .opp .ci{cursor:crosshair}
 /* A two-sided card has its Flip button where the mouse already is: beside its name in a deck list, at the bottom of its picture in the card list, in the hand and on the table. The preview keeps its own button for the places that have no button of their own (the lists of a question). */
 .flipc{position:absolute;left:3px;bottom:3px;z-index:4;display:block;margin:0;background:#12151dd9;color:var(--gold);border:1px solid var(--gold);border-radius:999px;padding:0 7px;font-size:max(8px,calc(var(--cw,100px)*.11));line-height:1.5;font-weight:700;cursor:pointer;box-shadow:0 2px 6px #000b}
 .flipc:hover{background:#2a2416}
+.flipc{white-space:nowrap}
+.pboard.tiny .flipc{padding:0 4px}
+.pboard.tiny .flipc .fw{display:none}      /* on very small cards (a small window, a crowded board) the button is just its sign, so it stays inside the card */
 .tile .flipc{left:50%;bottom:10px;transform:translateX(-50%);font-size:13px;padding:1px 12px}
 .ci.under .flipc{display:none}
 .flipn{margin-left:6px;padding:0 7px;font-size:12px;color:var(--gold);border-color:var(--gold);border-radius:999px;cursor:pointer}
@@ -630,33 +665,39 @@ body.atkpick .opp,body.atkpick .opp .ci{cursor:crosshair}
       <div id="boards"></div>
       <div id="stackBox"></div>
       <div id="handbar"></div>
-      <div id="goBox"><div id="goCap"></div><div id="atkBox" style="display:flex;flex-direction:column;gap:4px"></div><button class="primary" data-act="nextphase" id="nextBtn">Next step ▶</button><button data-act="undomana" id="undoBtn" style="display:none" title="Take back the mana you just tapped, as long as it is not spent (the Z key does the same)">↶ Undo mana</button><button data-act="resall" id="resAllBtn" style="display:none" title="Passes priority for you until the whole stack has resolved. Questions are still asked. It stops if another player adds something to the stack.">Resolve all ⏩</button><button id="sideBtn" title="Game menu: turn and phases, settings, dice and tokens, the log, end the game">☰</button></div>
+      <div id="goBox"><div id="goCap"></div><div id="stepTrack"></div><div id="atkBox" style="display:flex;flex-direction:column;gap:4px"></div><button class="primary" data-act="nextphase" id="nextBtn">Next step ▶</button><button data-act="undomana" id="undoBtn" style="display:none" title="Take back the mana you just tapped, as long as it is not spent (the Z key does the same)">↶ Undo mana</button><button data-act="resall" id="resAllBtn" style="display:none" title="Passes priority for you until the whole stack has resolved. Questions are still asked. It stops if another player adds something to the stack.">Resolve all ⏩</button><button id="sideBtn" title="Game menu: turn and phases, settings, dice and tokens, the log, end the game">☰</button></div>
     </div>
     <aside id="tside">
       <div class="row" style="justify-content:space-between;align-items:center"><b style="font-family:Georgia,serif">Game menu</b><button id="sideX" title="Close">✕</button></div>
       <div class="turn" id="turnInfo"></div>
       <div id="phases"></div>
+      <div id="stopsBox"></div>
       <div id="phaseHint" class="dim" style="font-size:11px"></div>
       <div id="handTools" style="font-size:13px"></div>
       <button data-act="endturn">End turn ⏭</button>
+      <div class="mh">How the game runs</div>
       <label title="Turn steps, mana, casting costs, combat and keywords are worked out from each card's Oracle text. Turn it off to play fully by hand."><input type="checkbox" id="rulesOn" checked> Rules engine</label>
       <input type="checkbox" id="autoUD" checked hidden>
       <label title="Normally the game walks through your upkeep and draw steps by itself. Tick this to stop there, so you can cast instants or use abilities before your main phase. Without it the game still stops if something triggers from drawing a card."><input type="checkbox" id="stopUD" autocomplete="off"> Stop at upkeep + draw</label>
       <label title="When something is on the stack and you have nothing you could respond with, you pass by yourself. Untick to always be asked."><input type="checkbox" id="autoPass" checked> Auto-pass when I can't respond</label>
-      <label title="Like Arena: when it is your turn and there is nothing you could play, use or attack with, the game goes on to the next step by itself. (Whoever is attacked always says when they are done blocking, and passes before damage.)"><input type="checkbox" id="autoStep" checked> Skip steps where I can't do anything</label>
-      <label title="A soft chime when it becomes your turn or you get priority, when a chat message arrives and when someone joins the room."><input type="checkbox" id="soundOn" checked> Sounds</label>
-      <label title="Online rooms, like Arena: there is no fixed turn clock. A player who takes a long time on a decision gets the rope, a burning fuse across the screen. When it burns out one of their timeouts is used and the rope starts again; with no timeouts left the game moves on for them. Everyone starts with one timeout and earns another every third turn, up to three. The host's screen keeps the time."><input type="checkbox" id="turnTimer" checked> Arena timer (online: rope + timeouts)</label>
-      <label title="Off: permanents only tap, get counters or move by casting, attacking and using abilities, like Arena. Tick it when a card says to do something the game can't do by itself; right-click menus then offer Tap / untap, counters and moving cards, and each use is written in the log as BY HAND."><input type="checkbox" id="byHand"> Allow changes by hand</label>
-      <label title="Everyone's cards are laid out around one shared table. Click a life total to open that player's full board."><input type="checkbox" id="tableView" checked> Table view</label>
-      <label title="Split: your board fills the bottom and your opponents share the top; point at an opponent, or wait for their turn, and their board grows. Battlefield: a table you look around. Picture table: everyone on one fixed picture.">Table style <select id="tvKind" style="font-size:12px"><option value="split">Split (you below, opponents above)</option><option value="bf">Battlefield (look around)</option><option value="pic">Picture table</option></select></label>
+      <label title="When it is your turn and there is nothing you could play, use or attack with, the game goes on to the next step by itself. (Whoever is attacked always says when they are done blocking, and passes before damage.)"><input type="checkbox" id="autoStep" checked> Skip steps where I can't do anything</label>
+      <label title="On another player's turn the game stops for you when you have something you could cast or use: in their end step, and before combat damage. Untick it and you are only asked when a spell or ability is on the stack."><input type="checkbox" id="oppStop" checked> Stop on others' turns when I can act</label>
+      <label title="When two or more of your triggered abilities happen at the same time, you choose which of them happens first. Untick it and they happen in the order the game found them."><input type="checkbox" id="trigAsk" checked> Ask the order of my triggers</label>
+      <label title="In an online room there is no fixed turn clock. A player who takes a long time on a decision gets the rope, a burning fuse across the screen. When it burns out one of their timeouts is used and the rope starts again; with no timeouts left the game moves on for them. Everyone starts with one timeout and earns another every third turn, up to three. The host's screen keeps the time."><input type="checkbox" id="turnTimer" checked> Turn timer (online: rope + timeouts)</label>
+      <label title="Off: permanents only tap, get counters or move by casting, attacking and using abilities. Tick it when a card says to do something the game can't do by itself; right-click menus then offer Tap / untap, counters and moving cards, and each use is written in the log as BY HAND."><input type="checkbox" id="byHand"> Allow changes by hand</label>
+      <div class="mh">Table tools</div>
       <div class="row"><button data-act="d20">d20</button><button data-act="d6">d6</button><button data-act="coin">Coin</button></div>
       <button data-act="token">Create token…</button>
       <button data-act="players" title="Damage, life loss or life gain for several players at once">Damage / drain players…</button>
       <button data-act="endcombat" title="Exiles myriad tokens and clears attack markers">End combat</button>
+      <div class="mh">This screen</div>
+      <label title="A soft chime when it becomes your turn or you get priority, when a chat message arrives and when someone joins the room."><input type="checkbox" id="soundOn" checked> Sounds</label>
       <label>Card size <input type="range" id="csize" min="56" max="120" value="76"></label>
+      <div class="mh">The game</div>
       <button data-act="lobby" id="lobbyBtn" style="display:none" title="Everyone in the room goes back to the waiting room, with their seats, to start a new game">↩ Back to lobby</button>
       <button data-act="report" title="Tell the error log something went wrong: your note is saved with the last moves of the game">🐞 Report a problem…</button>
       <button class="danger" data-act="quit">End game</button>
+      <div class="mh">Log</div>
       <div id="log"></div>
     </aside>
   </div>
@@ -916,7 +957,7 @@ function pvLoad(id, pbAttr) {
 // The Flip button of a card: on the picture of a card in the list, in the hand and on the table; after the name in a deck list ('flipn').
 function flipBtn(c, cls = 'flipc') {
   if (!twoFaced(pvBaseOf(c) || c)) return '';
-  return `<button type="button" class="${cls}" data-flip="${esc(c.id)}" title="Turn the card over to see its other side">⟳ Flip</button>`;
+  return `<button type="button" class="${cls}" data-flip="${esc(c.id)}" title="Turn the card over to see its other side">⟳<span class="fw"> Flip</span></button>`;
 }
 function pvDraw() {
   const pv = $('#preview');
@@ -1560,7 +1601,7 @@ function renderDecks() {
   renderCustoms();
   const m = $('#deckMain');
   if (!decks.length) $('#deckList').innerHTML = '<div class="dim">No decks yet.</div>';
-  if (!curDeck) { m.innerHTML = '<p class="dim">You have no decks yet. Press <b>+ New deck</b>, give it a name, then type card names into <b>Quick add</b> or press <b>Import</b> to paste a decklist (Arena, Moxfield or MTGO text all work) or add cards from the Cards tab. <b>＋ Add the built-in decks</b> adds three ready-made ones if you want them.</p>'; return; }
+  if (!curDeck) { m.innerHTML = '<p class="dim">You have no decks yet. Press <b>+ New deck</b>, give it a name, then type card names into <b>Quick add</b> or press <b>Import</b> to paste a decklist (Arena, Moxfield or MTGO text all work) or add cards from the Cards tab. <b>＋ Add the built-in decks</b> adds the ' + (() => { try { return STARTERS.length + ' '; } catch (e) { return ''; } })() + 'ready-made ones if you want them.</p>'; return; }
   const d = curDeck;
   const entries = d.cards.map(e => ({ e, c: Cards.byId.get(e.id) })).filter(x => x.c);
   const missing = d.cards.length - entries.length;
@@ -3405,7 +3446,7 @@ function passGate(seat, why) {
     <div class="pgName">${esc(pl.name)}</div>
     <div class="pgWhy">${esc(why || `It is ${pl.name}'s turn.`)}</div>
     <button class="primary pgGo" id="pgGo">I'm ${esc(pl.name)} — show my hand</button>
-    <div class="pgNote">Everyone else: look away until this screen has gone. Turn ${G.turn}. The game waits here, so take as long as you like handing it over.</div>`;
+    <div class="pgNote">Everyone else: look away until this screen has gone. Turn ${esc(G.turn)}. The game waits here, so take as long as you like handing it over.</div>`;
   g.style.display = 'flex';
   return new Promise(res => {
     gateWait = res;
@@ -3480,8 +3521,6 @@ function bfCardHTML(x, i, am, depth = 0) {
   return `<div class="attg" title="${esc(under.map(([y]) => y.card.name).join(', '))} attached to ${esc(x.card.name)}">` +
     under.map(([y, q]) => bfCardHTML(y, q, am, depth + 1).replace(/^<div class="ci /, '<div class="ci under ')).join('') + ciHTML(x, false, i) + '</div>';
 }
-// how much room a row of permanents takes, counting the tucked cards that peek out
-const attRoom = (cards, am) => cards.reduce((t, x) => t + (am.get(x.uid) || []).length * .2, 0);
 /* Identical permanents pile up the way Arena stacks them: the same card or token, in the same state, with nothing attached to
    it. A pile is drawn overlapped with a count; every card in it can still be clicked, dragged or right-clicked on its own.
    stackSig is what has to be the same (null = never piled: face down, enchanted or equipped, picked as a blocker). */
@@ -3516,7 +3555,6 @@ function stackGroups(cards, bp, am) {
   }
   return out;
 }
-const stackRoom = (cards, bp, am) => stackGroups(cards, bp, am).reduce((t, g) => t + 1 + (g.length - 1) * .22, 0);      // a pile takes the room of one card and a little more
 const stackHTML = (cards, bp, am) => stackGroups(cards, bp, am).map(g => g.length > 1
   ? `<div class="lstack" title="${g.length} × ${esc(g[0].card.name)}${g[0].tapped ? ' (tapped)' : ''}">${g.map(x => ciHTML(x, false, bp)).join('')}<span class="lcount">×${g.length}</span></div>`
   : bfCardHTML(g[0], bp, am)).join('');
@@ -3603,11 +3641,12 @@ function pileHTML(pl, zone) {
   if (zone === 'library') inner = z.length ? '<div class="ci" style="cursor:pointer"><div class="cback"></div></div>' : '';
   else if (zone === 'command') inner = `<div class="stack">${z.map(x => ciHTML(x)).join('')}</div>`;
   else if (z.length) inner = ciHTML(z[z.length - 1]);
-  return `<div class="pile drop" data-zone="${zone}" data-act="view"><div class="pl">${ZLABEL[zone]} (${z.length})</div>${inner}</div>`;
+  return `<div class="pile drop" data-zone="${zone}" data-act="view" title="${ZLABEL[zone]}: ${z.length} card${z.length === 1 ? '' : 's'}"><div class="pl"><span class="zn">${ZLABEL[zone]} </span>(${z.length})</div>${inner}</div>`;
 }
 function render() {
   if (!G) return NET ? renderLobby() : INVITE ? renderInvite() : renderSetup();
   if (G.online) { const me = NET ? NET.me : -1; G.viewHand = me >= 0 ? me : 0; G.revealed = me >= 0; }
+  prefPublish();
   for (const pl of G.players) { if (!pl.z.stack) pl.z.stack = []; if (!pl.z.companion) pl.z.companion = []; }      // games saved before the stack and the companion zone existed
   if (G.rules) checkState();
   SIGC.clear();
@@ -3624,9 +3663,9 @@ function render() {
     return `<div class="pboard ${i === G.active ? 'active' : ''}" data-p="${i}">
       <div class="phead">${avOf(pl) ? avHTML(avOf(pl), 24) + ' ' : ''}${presenceDot(pl.cid)}<b>${esc(pl.name)}</b>${i === G.active ? '<span class="tag">TURN</span>' : ''}${pl.bot ? '<span class="tag" style="background:var(--accent)">BOT</span>' : ''}${pl.lost ? `<span class="tag" style="background:var(--red);color:#fff">${pl.forfeit ? 'FORFEIT' : 'OUT'}</span>` : ''}
         ${G.rules ? poolHTML(pl) : ''}
-        <span class="life ${pl.life <= 5 ? 'low' : ''}" title="Shift-click for ±5"><button class="bh" data-act="life" data-d="-1">−</button><span class="lv" data-life="${i}">${pl.life}</span><button class="bh" data-act="life" data-d="1">+</button></span>
-        <span class="poison ${pl.poison ? '' : 'bh'}" title="Poison counters: 10 and that player loses">☠<button class="bh" data-act="poison" data-d="-1">−</button>${pl.poison}<button class="bh" data-act="poison" data-d="1">+</button></span>
-        ${G.online && !pl.bot ? `<span class="tos" title="Timeouts: when this player's rope burns out, one is used and they get more time. One more is earned every third turn, up to ${TIMEOUT_MAX}.">⌛${timeoutsOf(pl)}</span>` : ''}
+        <span class="life ${pl.life <= 5 ? 'low' : ''}" title="Shift-click for ±5"><button class="bh" data-act="life" data-d="-1">−</button><span class="lv" data-life="${i}">${esc(pl.life)}</span><button class="bh" data-act="life" data-d="1">+</button></span>
+        <span class="poison ${pl.poison ? '' : 'bh'}" title="Poison counters: 10 and that player loses">☠<button class="bh" data-act="poison" data-d="-1">−</button>${esc(pl.poison)}<button class="bh" data-act="poison" data-d="1">+</button></span>
+        ${G.online && !pl.bot ? `<span class="tos" title="Timeouts: when this player's rope burns out, one is used and they get more time. One more is earned every third turn, up to ${TIMEOUT_MAX}.">⌛${esc(timeoutsOf(pl))}</span>` : ''}
         <span class="cnt drop" data-zone="hand" title="Drop here to put into this player's hand">Hand ${pl.z.hand.length}</span>
         <button class="bh" data-act="draw">Draw</button><button class="bh" data-act="untap">Untap all</button><button class="bh" data-act="shuffle">Shuffle</button>
         <button class="bh" data-act="mull">Mulligan</button><button class="bh" data-act="viewlib">Search library</button><button class="bh" data-act="look">Top N…</button>
@@ -3638,18 +3677,10 @@ function render() {
         <div class="piles">${pileHTML(pl, 'library')}${pileHTML(pl, 'graveyard')}${pileHTML(pl, 'exile')}${pileHTML(pl, 'command')}${(pl.z.companion || []).length ? pileHTML(pl, 'companion') : ''}</div>
       </div></div>`;
   };
-  const tv = $('#tableView').checked && G.players.length >= 2;
-  const split = tv && splitOn();
+  const split = G.players.length >= 2;            // two or more players sit at the split table; a game for one shows that player's whole board
   $('#boards').classList.toggle('nohand', !!G.rules && !$('#byHand').checked);      // the by-hand buttons only show when changes by hand are allowed
-  $('#boards').classList.toggle('tv', tv && !split); $('#boards').classList.toggle('split', split);
-  if (split) splitRender(boardHTML); else
-  if (tv && bfOn()) {                         // the look-around battlefield; a player's full board opens beside it when their life total is clicked
-    const f = focusP == null ? -1 : focusP;
-    bfRender(f, G.players[f] ? boardHTML(G.players[f], f) : '');
-  } else if (tv) {                            // the shared table picture, with one player's full board beside it
-    const f = focusP == null ? G.viewHand : focusP;
-    $('#boards').innerHTML = stageHTML(f) + (G.players[f] ? boardHTML(G.players[f], f) : '');
-  } else $('#boards').innerHTML = G.players.map(boardHTML).join('');
+  $('#boards').classList.toggle('split', split);
+  if (split) splitRender(boardHTML); else $('#boards').innerHTML = G.players.map(boardHTML).join('');
   const hp = G.players[G.viewHand];
   // The hand is only the cards. Whose hand it is, hiding it and looking at another player's are in the game menu (☰).
   if (G.online) {
@@ -3715,7 +3746,7 @@ function fanRows() {
     cards.forEach((el, i) => { const t = n > 1 ? (i / (n - 1)) * 2 - 1 : 0; el.style.setProperty('--rot', (t * spread / 2).toFixed(2) + 'deg'); el.style.setProperty('--dy', (t * t * dip).toFixed(1) + 'px'); });
   }
 }
-addEventListener('resize', () => { try { fanRows(); } catch (e) { } });
+addEventListener('resize', () => { try { fanRows(); fitBoards(); drawArrows(); tgPlace(); } catch (e) { } });      // the arrows are drawn again at once: until now they pointed at where things had been for a moment
 // The hand comes up when the mouse is near the bottom of the table, over the width of the hand, and stays up
 // for as long as the mouse is in the taller zone around it. That keeps it from twitching at the edge.
 function handRange(e) {
@@ -3735,268 +3766,10 @@ $('#sideX').onclick = () => $('#tside').classList.remove('open');
 document.addEventListener('keydown', e => { if (e.key === 'Escape') $('#tside').classList.remove('open'); });
 function renderPlay() { render(); }
 
-/* ---------- Table view ----------
-   One background per player count (battlefields/ folder). Numbers are in the picture's own
-   1920x1080 units, measured from the artwork: cx,cy = middle of the table, A = middle to an
-   edge, B = edge length, hub = centre emblem radius, lr/ld = life circle radius and distance
-   from the middle, d1/h1 and d2/h2 = distance and half-width of the inner and outer ends of
-   each player's battlefield outline. */
-const BF = {
-  3: { f: 'triangle-3p', cx: 960, cy: 713.3, A: 346.7, B: 1200.8, hub: 111, lr: 62, ld: 308.6, d1: 104, h1: 137, d2: 298, h2: 454 },
-  4: { f: 'square-4p', cx: 960, cy: 540, A: 520, B: 1040, hub: 118, lr: 62, ld: 462.8, d1: 156, h1: 118.6, d2: 447.2, h2: 393.5 },
-  5: { f: 'pentagon-5p', cx: 960, cy: 594.9, A: 465.1, B: 675.8, hub: 92, lr: 51, ld: 413.9, d1: 139.5, h1: 77.1, d2: 400, h2: 255.7 },
-  6: { f: 'hexagon-6p', cx: 960, cy: 540, A: 520, B: 600.4, hub: 96, lr: 45, ld: 462.8, d1: 156, h1: 68.5, d2: 447.2, h2: 227.2 },
-  7: { f: 'heptagon-7p', cx: 960, cy: 567.1, A: 492.9, B: 474.8, hub: 88, lr: 36, ld: 438.7, d1: 147.9, h1: 54.1, d2: 423.9, h2: 179.6 },
-  8: { f: 'octagon-8p', cx: 960, cy: 540, A: 520, B: 430.8, hub: 90, lr: 32, ld: 462.8, d1: 156, h1: 49.1, d2: 447.2, h2: 163 },
-};
-let focusP = null;                 // whose full board shows beside the table (null = your own, -1 = none)
-const UU = v => `calc(${(+v).toFixed(1)}*var(--u))`;
-// Largest card width that lets n cards fit a W x H box (cards are 1.4 tall; a little slack for tapped ones)
-function fitCw(n, W, H) {
-  let best = 0;
-  for (let rows = 1; rows <= 6; rows++) best = Math.max(best, Math.min(W / (Math.ceil(n / rows) * 1.2), H / (rows * 1.5)));
-  return Math.min(best, 110);
-}
-function stageHTML(focus) {
-  const N = G.players.length, a = BF[N === 2 ? 4 : Math.min(N, 8)] || BF[8], base = G.viewHand || 0;   // two players sit opposite each other at the square table
-  const hw = d => a.h1 + (a.h2 - a.h1) * (d - a.d1) / (a.d2 - a.d1);          // half-width of the outline at distance d
-  const dOut = Math.min(a.d2, a.ld - a.lr - 26), D = dOut - a.d1, dIn = a.d1 + .1 * D, dMid = a.d1 + .6 * D;
-  const sw = a.lr * .95, sh = a.lr * 1.3, sx = a.lr * 2.1, sy = a.ld + a.lr * .17;
-  const AM = attachMap();
-  const box = (cards, i, x, W, y0, H) =>
-    `<div class="wband drop" data-zone="battlefield" style="left:${UU(x)};top:${UU(y0)};width:${UU(W)};height:${UU(H)};--cw:${UU(fitCw((stackRoom(cards, i, AM) || 1) + attRoom(cards, AM), W, H))}">${stackHTML(cards, i, AM)}</div>`;
-  const band = (cards, i, y0, y1) => { const W = 2 * hw(y0) * .96; return box(cards, i, -W / 2, W, y0, y1 - y0); };
-  // Wide tables (3 and 4 players) have room either side of the life circle: lands go there, everything else gets the middle
-  const pockX = sx + sw / 2 + 10, pockW = hw(dOut) * .97 - pockX, pockH = a.d2 - dOut, pockets = pockW >= 120 && pockH >= 60;
-  const wedges = G.players.map((pl, i) => {
-    const rot = ((i - base + N) % N) * 360 / N;                             // you sit at the bottom; turn order goes clockwise
-    const bf = pl.z.battlefield.filter(x => !AM.tucked.has(x.uid)), gy = pl.z.graveyard;
-    const lands = bf.filter(x => !x.faceDown && /\bLand\b/.test(x.card.type.split(' // ')[0]) && !/Creature/.test(x.card.type));
-    const other = bf.filter(x => !lands.includes(x)), lg = stackGroups(lands, i, AM), lh = Math.ceil(lg.length / 2);      // the two pockets share the piles, not the cards
-    const slot = (zone, side, inner, n, tip) =>
-      `<div class="wslot drop" data-zone="${zone}" data-act="view" title="${tip}" style="left:${UU(side * sx - sw / 2)};top:${UU(sy - sh / 2)};width:${UU(sw)};height:${UU(sh)};--cw:${UU(sw)}">${inner}<span class="wcount">${n}</span></div>`;
-    return `<div class="wedge ${i === G.active ? 'active' : ''} ${pl.lost ? 'lost' : ''}" data-p="${i}" style="left:${UU(a.cx - 330)};top:${UU(a.cy)};transform:rotate(${rot.toFixed(2)}deg)">
-      <div class="wzone drop" data-zone="battlefield" style="left:${UU(-a.B / 2)};top:0;width:${UU(a.B)};height:${UU(a.A)}"></div>
-      ${pockets
-        ? band(other, i, dIn, dOut) + box(lg.slice(0, lh).flat(), i, -pockX - pockW, pockW, dOut, pockH) + box(lg.slice(lh).flat(), i, pockX, pockW, dOut, pockH)
-        : band(other, i, dIn, dMid) + band(lands, i, dMid, dOut)}
-      ${slot('library', -1, pl.z.library.length ? '<div class="ci" style="cursor:pointer"><div class="cback"></div></div>' : '', pl.z.library.length, `${esc(pl.name)}: library.${!G.rules || handOK() ? ' Click to draw.' : ''}`)}
-      ${slot('graveyard', 1, gy.length ? ciHTML(gy[gy.length - 1]) : '', gy.length, `${esc(pl.name)}: graveyard. Click to look.`)}
-      <div class="wlife ${i === focus ? 'focus' : ''}" data-life="${i}" data-act="focus" title="${esc(pl.name)}: click to show or hide the full board" style="left:${UU(-a.lr)};top:${UU(a.ld - a.lr)};width:${UU(2 * a.lr)};height:${UU(2 * a.lr)};font-size:${UU(a.lr * .8)}"><div style="transform:rotate(${(-rot).toFixed(2)}deg)">${pl.life}${pl.poison ? `<small>☠${pl.poison}</small>` : ''}</div></div>
-      <div class="wname" style="left:0;top:${UU(a.ld)}"><span style="transform:rotate(${(-rot).toFixed(2)}deg) translate(-50%,calc(-50% ${Math.cos(rot * Math.PI / 180) < -.5 ? '+' : '-'} ${UU(a.lr + 12)}))">${esc(pl.name)}${pl.bot ? ' 🤖' : ''} · ✋${pl.z.hand.length}${G.rules ? ' · ⛰' + manaReady(i).join('/') : ''}</span></div>
-    </div>`;
-  }).join('');
-  const ph = G.rules ? (PHASES.find(p => p[0] === phase()) || [])[1] || '' : '';
-  return `<div id="stageWrap"><div id="stage" style="background-image:url('battlefields/${a.f}.jpg')">${wedges}
-    <div class="whub" style="left:${UU(a.cx - 330)};top:${UU(a.cy)};font-size:${UU(a.hub * .26)}">Turn ${G.turn}<br><span style="font-size:80%">${esc(ph)}</span></div></div></div>`;
-}
-/* ---------- Battlefield view ----------
-   A table drawn in world units that the camera looks around (from Mike's "Battlefield Table View"
-   mock-up). Every seat gets a battlefield as big as one side of a two-player board. You sit at the
-   bottom; move the mouse to the left or right edge to turn towards the next player, to the top edge
-   for the whole table. The table drawing is built once per player count and theme; only the cards
-   (the #bfSeats layer) are redrawn on each render. */
-const BF_THEMES = {
-  Ember:     { bg: ['#2e110c', '#0e0606'], tex: '0.9 0 0 0 -0.12  0.35 0 0 0 -0.06  0.25 0 0 0 -0.05  0 0 0 -1.4 1.05', f: '0.008 0.014', floor: '#2a120c', line: '#ffb070', glow: '#ff5a1a', ring: '#e0a060' },
-  Verdant:   { bg: ['#1b2e1c', '#060d07'], tex: '0 0 0 0 0.10  0 0 0 0 0.26  0 0 0 0 0.08  0 0 0 -2.6 1.2', f: '0.006', floor: '#22322a', line: '#c8f0b0', glow: '#8fe07a', ring: '#c9d6a0' },
-  Frost:     { bg: ['#173b5c', '#050b16'], tex: '0 0 0 0 0.75  0 0 0 0 0.9  0 0 0 0 1  0 0 0 -1.6 0.95', f: '0.01', floor: '#10304c', line: '#bfefff', glow: '#5fd0ff', ring: '#bfefff', texOp: .25 },
-  Clockwork: { bg: ['#123236', '#050a0c'], tex: '0 0 0 0 0.3  0 0 0 0 0.45  0 0 0 0 0.45  0 0 0 0.35 0', f: '0.004 0.06', floor: '#14363a', line: '#7ff0e0', glow: '#3fe0d0', ring: '#d9b465' },
-  Sunstone:  { bg: ['#3a2a12', '#0c0804'], tex: '0 0 0 0 0.85  0 0 0 0 0.62  0 0 0 0 0.3  0 0 0 -1.8 0.9', f: '0.01 0.02', floor: '#3a2c14', line: '#ffe2a0', glow: '#ffb43a', ring: '#f0c870', texOp: .5 },
-  Starfall:  { bg: ['#2a1846', '#06030d'], tex: '0 0 0 0 0.55  0 0 0 0 0.3  0 0 0 0 0.9  0 0 0 -2.0 1.0', f: '0.005', floor: '#22163a', line: '#d9c2ff', glow: '#a070ff', ring: '#e6c9ff', texOp: .45 },
-};
-const BF_DEFAULT = { 2: 'Ember', 3: 'Ember', 4: 'Sunstone', 5: 'Verdant', 6: 'Frost', 7: 'Clockwork', 8: 'Starfall' };
-// World units: EDGE = battlefield width along the table edge, DEPTH = how far it reaches towards the middle,
-// HUB = centre medallion radius, VIEW_IN = how far in from your edge the camera sits
-const BFV = { EDGE: 1600, DEPTH: 500, HUB: 170, VIEW_IN: 430, M: .95, n: 0, theme: '', geo: null, cur: { s: 0, z: 0 }, tgt: { s: 0, z: 0 }, edge: 0, over: false, top: false, last: 0, root: null, tf: '', order: [] };
-const bfOn = () => $('#tvKind').value === 'bf';
-function bfGeometry(n) {
-  const { EDGE, DEPTH, HUB } = BFV, t = Math.tan(Math.PI / n);
-  const hub = n === 2 ? 62 : HUB;                                                              // two players: the boards sit close together so both fit on screen
-  const A = n === 2 ? DEPTH + hub + 10 : Math.max(EDGE / (2 * t), DEPTH + HUB + 160);         // middle of the table to an edge
-  const half = n === 2 ? EDGE / 2 : A * t;                                                    // half an edge
-  const seats = [];
-  for (let k = 0; k < n; k++) {
-    const psi = Math.PI / 2 + k * 2 * Math.PI / n;                 // which way the seat faces out; seat 0 = bottom
-    const out = [Math.cos(psi), Math.sin(psi)], tan = [-Math.sin(psi), Math.cos(psi)];
-    // seat-local point → world. x runs along the edge (to the right as that player sees it), y is negative towards the middle
-    const L = (x, y) => [out[0] * (A + y) - tan[0] * x, out[1] * (A + y) - tan[1] * x];
-    const halfAt = d => Math.min(905, n === 2 ? half : half * (1 - d / A));   // never wider than the screen, so the piles at the ends stay in view (3 players);       // room either side at depth d (stays inside the wedge)
-    seats.push({ k, psi, rot: psi * 180 / Math.PI - 90, L, halfAt, a: L(-half, 0), b: L(half, 0) });
-  }
-  const verts = n === 2 ? [seats[0].b, seats[0].a, seats[1].b, seats[1].a] : seats.map(s => s.a);
-  return { n, A, half, hub, seats, verts, R: Math.max(...verts.map(v => Math.hypot(v[0], v[1]))) };
-}
-// Where things sit inside one seat (seat-local units): [x, y] centres
-const bfSlots = (s) => { const hw = s.halfAt(110) * BFV.M; return { hw, library: hw - 85, graveyard: hw - 215, command: -(hw - 85), exile: -(hw - 215) }; };
-function bfRootEl() {
-  if (BFV.root) return BFV.root;
-  const r = BFV.root = document.createElement('div'); r.id = 'bfRoot';
-  r.innerHTML = `<div id="bfWorld"><svg id="bfTable" width="1" height="1"></svg><div id="bfSeats"></div><div class="whub" id="bfHub"></div></div>
-    <div class="bfedge" id="bfL"></div><div class="bfedge" id="bfR"></div><div class="bfedge" id="bfT"></div>
-    <div id="bfUi"><select id="bfTheme" title="Table colours"><option value="">Theme: auto</option>${Object.keys(BF_THEMES).map(t => `<option>${t}</option>`).join('')}</select><button id="bfHome" title="Back to your own seat (H)">⌂ My seat</button><button id="bfOver" title="See the whole table (Space)">Whole table</button></div>
-    <div id="bfWho"></div><div id="bfMap"><svg id="bfMapSvg" viewBox="-110 -110 220 220"></svg></div>
-    <div id="bfHelp">Mouse to the <b>left or right edge</b>: turn around the table · <b>top edge</b>: whole table · ← → keys, Space, H = your seat</div>`;
-  const q = sel => r.querySelector(sel);
-  const home = () => { BFV.tgt.s = Math.round(BFV.cur.s) + bfShortest(BFV.cur.s, 0); BFV.over = false; };
-  r.addEventListener('mousemove', e => {
-    const box = r.getBoundingClientRect(), ui = e.target.closest('#bfMap') || e.target.closest('#bfUi');
-    const left = !ui && e.clientX - box.left < 70, right = !ui && box.right - e.clientX < 70;
-    const dir = left ? 1 : right ? -1 : 0;                    // left edge = look at the player on your left
-    if (BFV.edge && !dir) BFV.tgt.s = Math.round(BFV.tgt.s);  // settle on a player when the mouse leaves the edge
-    BFV.edge = dir; BFV.top = !ui && e.clientY - box.top < 50;
-    q('#bfL').classList.toggle('on', left); q('#bfR').classList.toggle('on', right); q('#bfT').classList.toggle('on', BFV.top);
-  });
-  r.addEventListener('mouseleave', () => { if (BFV.edge) BFV.tgt.s = Math.round(BFV.tgt.s); BFV.edge = 0; BFV.top = false; ['#bfL', '#bfR', '#bfT'].forEach(s => q(s).classList.remove('on')); });
-  q('#bfHome').onclick = home;
-  q('#bfOver').onclick = () => { BFV.over = !BFV.over; };
-  q('#bfTheme').onchange = e => { try { localStorage.setItem('at-bftheme', e.target.value); } catch { } BFV.theme = ''; if (G) render(); };
-  q('#bfMapSvg').addEventListener('mouseover', e => { const k = e.target.dataset && e.target.dataset.k; if (k != null) { BFV.tgt.s = +k; BFV.edge = 0; } });
-  q('#bfMapSvg').addEventListener('click', e => { const k = e.target.dataset && e.target.dataset.k; if (k != null) { BFV.tgt.s = +k; BFV.over = false; } });
-  document.addEventListener('keydown', e => {
-    if (!r.isConnected || !G || gateUp() || asking() || /^(INPUT|SELECT|TEXTAREA|BUTTON)$/.test(e.target.tagName)) return;
-    if (e.key === 'ArrowLeft') BFV.tgt.s = Math.round(BFV.tgt.s) + 1;
-    else if (e.key === 'ArrowRight') BFV.tgt.s = Math.round(BFV.tgt.s) - 1;
-    else if (e.key === ' ') { BFV.over = !BFV.over; e.preventDefault(); }
-    else if (e.key === 'h' || e.key === 'H') home();
-  });
-  requestAnimationFrame(bfFrame);
-  return r;
-}
-const bfWrap = x => ((x % BFV.n) + BFV.n) % BFV.n;
-function bfShortest(from, to) { let d = bfWrap(to - from); if (d > BFV.n / 2) d -= BFV.n; return d; }
-// Draws the table itself. Only when the number of players or the theme changes.
-function bfDraw() {
-  const N = G.players.length, r = bfRootEl();
-  let pick = ''; try { pick = localStorage.getItem('at-bftheme') || ''; } catch { }
-  if (!BF_THEMES[pick]) pick = '';
-  const name = pick || BF_DEFAULT[Math.min(N, 8)] || 'Starfall';
-  if (BFV.n === N && BFV.theme === name) return;
-  if (BFV.n !== N) { BFV.cur.s = BFV.tgt.s = 0; BFV.over = false; }
-  BFV.n = N; BFV.theme = name;
-  const T = BF_THEMES[name], g = BFV.geo = bfGeometry(N), { DEPTH, M } = BFV, HUB = g.hub;
-  r.querySelector('#bfTheme').value = pick;
-  r.style.backgroundImage = 'url("data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080"><defs>
-    <radialGradient id="g" cx="50%" cy="50%" r="72%"><stop offset="0" stop-color="${T.bg[0]}"/><stop offset="1" stop-color="${T.bg[1]}"/></radialGradient>
-    <filter id="t" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="${T.f}" numOctaves="5" seed="7"/><feColorMatrix values="${T.tex}"/></filter>
-    <filter id="n" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" seed="3"/><feColorMatrix values="0 0 0 0 .5  0 0 0 0 .5  0 0 0 0 .5  0 0 0 .08 0"/></filter></defs>
-    <rect width="1920" height="1080" fill="url(#g)"/><rect width="1920" height="1080" filter="url(#t)" opacity="${T.texOp ?? .8}"/><rect width="1920" height="1080" filter="url(#n)"/></svg>`) + '")';
-  const pts = ps => ps.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ');
-  const glow = (p, q) => `<line x1="${p[0]}" y1="${p[1]}" x2="${q[0]}" y2="${q[1]}" stroke="${T.glow}" stroke-width="18" stroke-opacity=".1" stroke-linecap="round"/><line x1="${p[0]}" y1="${p[1]}" x2="${q[0]}" y2="${q[1]}" stroke="${T.glow}" stroke-width="7" stroke-opacity=".3" stroke-linecap="round"/><line x1="${p[0]}" y1="${p[1]}" x2="${q[0]}" y2="${q[1]}" stroke="${T.line}" stroke-width="2.2"/>`;
-  let h = `<defs>
-    <radialGradient id="bfFloor"><stop offset="0" stop-color="${T.floor}" stop-opacity=".92"/><stop offset="1" stop-color="#000" stop-opacity=".6"/></radialGradient>
-    <radialGradient id="bfSock"><stop offset=".55" stop-color="${T.glow}" stop-opacity=".45"/><stop offset="1" stop-color="${T.glow}" stop-opacity="0"/></radialGradient>
-    <radialGradient id="bfHubG"><stop offset=".3" stop-color="${T.glow}" stop-opacity=".35"/><stop offset="1" stop-color="${T.glow}" stop-opacity="0"/></radialGradient>
-    <linearGradient id="bfField" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="${T.glow}" stop-opacity=".10"/><stop offset="1" stop-color="#000" stop-opacity=".22"/></linearGradient></defs>
-    <polygon points="${pts(g.verts.map(v => [v[0] * 1.04, v[1] * 1.04]))}" fill="${T.glow}" fill-opacity=".12"/><polygon points="${pts(g.verts)}" fill="url(#bfFloor)"/>`;
-  if (N > 2) for (const v of g.verts) { const d = Math.hypot(v[0], v[1]); h += glow([v[0] / d * HUB * 1.15, v[1] / d * HUB * 1.15], v); }
-  else h += glow([-g.half, 0], [g.half, 0]);
-  for (const s of g.seats) {
-    const d0 = 30, f = [s.L(s.halfAt(d0) * M, -d0), s.L(-s.halfAt(d0) * M, -d0), s.L(-s.halfAt(DEPTH) * M, -DEPTH), s.L(s.halfAt(DEPTH) * M, -DEPTH)];
-    h += `<polygon points="${pts(f)}" fill="url(#bfField)" stroke="${T.line}" stroke-opacity=".28" stroke-width="2.5" stroke-linejoin="round"/>`;
-    const a = s.L(s.halfAt(172) * M * .97, -172), b = s.L(-s.halfAt(172) * M * .97, -172);          // the land row is nearest the player, like a real table
-    h += `<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="${T.line}" stroke-opacity=".14" stroke-width="2" stroke-dasharray="10 12"/>`;
-    const so = s.L(0, -95);
-    h += `<circle cx="${so[0]}" cy="${so[1]}" r="112" fill="url(#bfSock)"/><circle cx="${so[0]}" cy="${so[1]}" r="72" fill="#000" fill-opacity=".5" stroke="${T.ring}" stroke-width="5"/><circle cx="${so[0]}" cy="${so[1]}" r="60" fill="none" stroke="${T.ring}" stroke-width="1.5" stroke-opacity=".5"/>`;
-    const sl = bfSlots(s);
-    for (const z of ['library', 'graveyard', 'command', 'exile']) {
-      const p = s.L(sl[z], -110);
-      h += `<g transform="translate(${p[0].toFixed(1)},${p[1].toFixed(1)}) rotate(${s.rot.toFixed(2)})"><rect x="-55" y="-75" width="110" height="150" rx="10" fill="#000" fill-opacity=".28" stroke="${T.line}" stroke-opacity=".35" stroke-width="2"/><text x="0" y="93" text-anchor="middle" fill="${T.line}" fill-opacity=".45" font-size="13" letter-spacing="1.5" font-family="system-ui,sans-serif">${z.toUpperCase()}</text></g>`;
-    }
-  }
-  h += `<polygon points="${pts(g.verts)}" fill="none" stroke="${T.glow}" stroke-width="22" stroke-opacity=".12" stroke-linejoin="round"/><polygon points="${pts(g.verts)}" fill="none" stroke="${T.ring}" stroke-width="7" stroke-linejoin="round"/>
-    <circle r="${HUB * 2.2}" fill="url(#bfHubG)"/><circle r="${HUB}" fill="#000" fill-opacity=".5" stroke="${T.ring}" stroke-width="5"/><circle r="${HUB * .9}" fill="none" stroke="${T.line}" stroke-opacity=".5" stroke-width="1.5" stroke-dasharray="4 9"/>`;
-  const pn = Math.max(N, 4), star = [];
-  for (let i = 0; i < 2 * pn; i++) { const a = Math.PI / 2 + Math.PI * i / pn, d = HUB * (i % 2 ? .36 : .8); star.push([d * Math.cos(a), d * Math.sin(a)]); }
-  h += `<polygon points="${pts(star)}" fill="${T.glow}" fill-opacity=".14" stroke="${T.line}" stroke-opacity=".5" stroke-width="2.5"/>`;
-  r.querySelector('#bfTable').innerHTML = h;
-  BFV.tf = '';
-}
-// The cards and counters of every player, placed in their seat
-function bfSeatsHTML(focus) {
-  const g = BFV.geo, N = g.n, base = G.viewHand || 0, { DEPTH, M } = BFV, AM = attachMap();
-  BFV.order = [];
-  return G.players.map((pl, i) => {
-    const k = (i - base + N) % N, s = g.seats[k], o = s.L(0, 0), sl = bfSlots(s);     // you sit at the bottom; turn order goes clockwise
-    BFV.order[k] = i;
-    const bf = pl.z.battlefield.filter(x => !AM.tucked.has(x.uid)), gy = pl.z.graveyard, ex = pl.z.exile;
-    const lands = bf.filter(x => !x.faceDown && /\bLand\b/.test(x.card.type.split(' // ')[0]) && !/Creature/.test(x.card.type));
-    const other = bf.filter(x => !lands.includes(x)), front = other.filter(x => x.faceDown || isCreature(x)), back = other.filter(x => !front.includes(x));
-    const box = (cards, x, W, yTop, H, maxCw) => `<div class="wband drop" data-zone="battlefield" style="left:${x.toFixed(1)}px;top:${yTop}px;width:${W.toFixed(1)}px;height:${H}px;--cw:${Math.min(maxCw, fitCw((stackRoom(cards, i, AM) || 1) + .4 * cards.filter(c => c.tapped).length + attRoom(cards, AM), W, H)).toFixed(1)}px">${stackHTML(cards, i, AM)}</div>`;      // tapped cards lie sideways and need more room
-    const band = (cards, dNear, dFar, maxCw) => { const W = 2 * s.halfAt(dFar) * M * .96; return box(cards, -W / 2, W, -dFar, dFar - dNear, maxCw); };
-    const slot = (zone, inner, n, tip, act) => `<div class="wslot drop ${zone === 'command' ? 'bfcmd' : ''}" data-zone="${zone}" ${act ? 'data-act="view"' : ''} title="${tip}" style="left:${(sl[zone] - 55).toFixed(1)}px;top:-185px;width:110px;height:150px;--cw:100px">${inner}${n != null ? `<span class="wcount">${n}</span>` : ''}</div>`;
-    const landW = Math.max(120, sl.hw - 290 - 100), lg = stackGroups(lands, i, AM), half = Math.ceil(lg.length / 2), r0 = s.halfAt(DEPTH) / s.halfAt(0);
-    // creatures stand in front (nearest the middle); artifacts, enchantments and planeswalkers behind them; lands nearest the player
-    const rows = back.length ? band(front, 335, DEPTH - 8, 104) + band(back, 180, 325, 96) : band(front, 180, DEPTH - 8, 110);
-    return `<div class="wedge bfseat ${i === G.active ? 'active' : ''} ${pl.lost ? 'lost' : ''}" data-p="${i}" data-k="${k}" style="left:${o[0].toFixed(1)}px;top:${o[1].toFixed(1)}px;transform:rotate(${s.rot.toFixed(2)}deg)">
-      <div class="bfzone drop" data-zone="battlefield" style="left:${(-s.halfAt(0)).toFixed(1)}px;top:${-DEPTH}px;width:${(2 * s.halfAt(0)).toFixed(1)}px;height:${DEPTH}px;clip-path:polygon(${((1 - r0) * 50).toFixed(1)}% 0,${((1 + r0) * 50).toFixed(1)}% 0,100% 100%,0 100%)"></div>
-      ${rows}
-      ${box(lg.slice(0, half).flat(), -100 - landW, landW, -168, 136, 92)}${box(lg.slice(half).flat(), 100, landW, -168, 136, 92)}
-      ${slot('library', pl.z.library.length ? '<div class="ci" style="cursor:pointer"><div class="cback"></div></div>' : '', pl.z.library.length, `${esc(pl.name)}: library.${!G.rules || handOK() ? ' Click to draw.' : ''}`, true)}
-      ${slot('graveyard', gy.length ? ciHTML(gy[gy.length - 1]) : '', gy.length, `${esc(pl.name)}: graveyard. Click to look.`, true)}
-      ${slot('exile', ex.length ? ciHTML(ex[ex.length - 1]) : '', ex.length, `${esc(pl.name)}: exile. Click to look.`, true)}
-      ${slot('command', pl.z.command.map(x => ciHTML(x)).join('') + (pl.z.companion || []).map(x => ciHTML(x).replace('<div class="ci ', '<div class="ci comp ')).join(''), null, `${esc(pl.name)}: command zone${(pl.z.companion || []).length ? ' and, in teal, the companion waiting outside the game (its owner pays {3}, once per game, to put it into their hand)' : ''}. Double-click a commander to cast it.`, false)}
-      <div class="wlife ${i === focus ? 'focus' : ''}" data-life="${i}" data-act="focus" title="${esc(pl.name)}: click to show or hide the full board, with the life, draw and mulligan buttons" style="left:-72px;top:-167px;width:144px;height:144px;font-size:58px"><div>${pl.life}${pl.poison ? `<small>☠${pl.poison}</small>` : ''}</div></div>
-      <div class="bfname" style="left:0;top:40px">${avOf(pl) ? avHTML(avOf(pl), 24) + " " : ""}${presenceDot(pl.cid)}${esc(pl.name)}${pl.bot ? ' 🤖' : ''}${pl.lost ? (pl.forfeit ? ' · FORFEIT' : ' · OUT') : ''} · ✋${pl.z.hand.length}${G.rules ? ' · ⛰' + manaReady(i).join('/') : ''}</div>
-    </div>`;
-  }).join('');
-}
-// Called by render(): keeps the table in place and redraws only the cards, the side board and the mini-map
-function bfRender(focus, sideHTML) {
-  const boards = $('#boards'), r = bfRootEl();
-  if (r.parentElement !== boards || !$('#bfSide')) { boards.innerHTML = ''; boards.appendChild(r); boards.insertAdjacentHTML('beforeend', '<div id="bfSide" style="display:contents"></div>'); }
-  $('#bfSide').innerHTML = sideHTML;
-  bfDraw();
-  BFV.tf = '';                                             // the mini-map is redrawn below, so the camera wedge has to be set again
-  const g = BFV.geo, T = BF_THEMES[BFV.theme];
-  r.querySelector('#bfSeats').innerHTML = bfSeatsHTML(focus);
-  bfFlip();
-  const ph = G.rules ? (PHASES.find(p => p[0] === phase()) || [])[1] || '' : '';
-  r.querySelector('#bfHub').style.fontSize = (g.hub * .21).toFixed(1) + 'px';
-  r.querySelector('#bfHub').innerHTML = `Turn ${G.turn}<br><span style="font-size:70%">${esc(G.players[G.active].name)}${ph ? ' · ' + esc(ph) : ''}</span>`;
-  const sc = 92 / g.R;
-  r.querySelector('#bfMapSvg').innerHTML = `<polygon points="${g.verts.map(v => (v[0] * sc).toFixed(1) + ',' + (v[1] * sc).toFixed(1)).join(' ')}" fill="${T.floor}" stroke="${T.ring}" stroke-width="2"/><path id="bfMapView" fill="${T.glow}" fill-opacity=".35"/>` +
-    g.seats.map(s => { const p = s.L(0, -95), i = BFV.order[s.k], pl = G.players[i]; return `<circle cx="${(p[0] * sc).toFixed(1)}" cy="${(p[1] * sc).toFixed(1)}" r="12" fill="${i === G.active ? '#d8b35a' : '#000'}" stroke="${T.line}" stroke-width="2" style="cursor:pointer" data-k="${s.k}"><title>${esc(pl.name)} · ${pl.life} life</title></circle><text x="${(p[0] * sc).toFixed(1)}" y="${(p[1] * sc + 4).toFixed(1)}" text-anchor="middle" fill="${i === G.active ? '#1b1404' : '#fff'}" font-size="11" pointer-events="none">${s.k === 0 ? '★' : esc(pl.name.slice(0, 2))}</text>`; }).join('');
-}
-// The camera: eases towards the seat being looked at and sets one transform on the whole table
-function bfFrame(now) {
-  requestAnimationFrame(bfFrame);
-  bfTick(now);
-}
-// Cards of the players sitting across from where the camera is are turned to face you, so they can be read
-function bfFlip() {
-  const N = BFV.n, at = Math.round(bfWrap(BFV.cur.s)) % N;
-  BFV.flipAt = at;
-  BFV.root.querySelectorAll('.bfseat').forEach(el => el.classList.toggle('flip', Math.cos((+el.dataset.k - at) * 2 * Math.PI / N) < -.3));
-}
-function bfTick(now) {
-  const r = BFV.root, g = BFV.geo;
-  if (!r || !r.isConnected || !g || !G) { BFV.last = now; return; }
-  const dt = Math.min(.05, (now - BFV.last) / 1000), N = BFV.n, c = BFV.cur, t = BFV.tgt; BFV.last = now;
-  if (BFV.edge) t.s += BFV.edge * dt * 1.1;                // about one seat a second while the mouse is at the edge
-  t.z = (BFV.over || BFV.top) ? 1 : 0;
-  c.s += bfShortest(c.s, t.s) * Math.min(1, dt * 7);
-  c.z += (t.z - c.z) * Math.min(1, dt * 6);
-  const W = r.clientWidth, H = r.clientHeight; if (!W || !H) return;
-  const two = N === 2;                                     // two players: both boards are always in view, from the middle
-  const S1 = two ? Math.min(W / 1920, H / (2 * g.A + 180)) : Math.min(W / 1920, H / 1080), Sfit = two ? S1 : Math.min(W, H) / (2 * g.R * 1.06), S = S1 + (Sfit - S1) * c.z;
-  const psi = Math.PI / 2 + c.s * 2 * Math.PI / N, camR = two ? 0 : (g.A - BFV.VIEW_IN) * (1 - c.z), rot = -c.s * 360 / N;
-  const tf = `translate(${(W / 2).toFixed(1)}px,${(H / 2).toFixed(1)}px) scale(${S.toFixed(4)}) rotate(${rot.toFixed(2)}deg) translate(${(-Math.cos(psi) * camR).toFixed(1)}px,${(-Math.sin(psi) * camR).toFixed(1)}px)`;
-  if (tf === BFV.tf) return;
-  BFV.tf = tf;
-  if (Math.round(bfWrap(c.s)) % N !== BFV.flipAt) bfFlip();
-  r.querySelector('#bfWorld').style.transform = tf;
-  r.querySelector('#bfHub').style.transform = `translate(-50%,-50%) rotate(${(-rot).toFixed(2)}deg)`;
-  const mv = r.querySelector('#bfMapView'), spread = Math.PI / N, rr = c.z > .5 ? 0 : 100;
-  if (mv) mv.setAttribute('d', rr ? `M0,0 L${rr * Math.cos(psi - spread)},${rr * Math.sin(psi - spread)} A${rr},${rr} 0 0 1 ${rr * Math.cos(psi + spread)},${rr * Math.sin(psi + spread)} Z` : '');
-  const k = Math.round(bfWrap(c.s)) % N, pl = G.players[BFV.order[k]];
-  r.querySelector('#bfWho').textContent = c.z > .5 ? 'Whole table' : k === 0 ? 'Your battlefield' : pl ? `${pl.name}'s battlefield` : '';
-}
-$('#tvKind').onchange = e => { try { localStorage.setItem('at-tvk', e.target.value); } catch { } focusP = null; if (G) render(); };
-try { const k = localStorage.getItem('at-tvk'); if (k === 'pic' || k === 'bf' || k === 'split') $('#tvKind').value = k; } catch { }
+/* ---------- The table: your board at the bottom, your opponents across the top ---------- */
 // Split table: which opponent has the big share of the top. The one under the mouse, else the one whose turn it is;
 // null = everyone gets an equal share (also when there is only one opponent).
 const SPLIT = { hover: null };
-const splitOn = () => $('#tvKind').value === 'split';
 function splitFocus() {
   const me = G.viewHand, opps = G.players.map((_, i) => i).filter(i => i !== me);
   if (opps.length < 2) return null;
@@ -4008,15 +3781,16 @@ function splitRender(boardHTML) {
   // drawn first the way it last looked, then moved to how it should be now, so a change of turn glides instead of jumping
   const was = SPLIT.shown === undefined || !opps.includes(SPLIT.shown === null ? opps[0] : SPLIT.shown) || opps.length < 2 ? f : SPLIT.shown;
   $('#boards').innerHTML = `<div class="splitTop">${opps.map(i => { const pl = G.players[i]; return `<div class="opp ${was == null ? '' : was === i ? 'big' : 'mini'}" data-opp="${i}">` +
-    `<div class="oppTab ${i === G.active ? 'turn' : ''} ${pl.lost ? 'out' : ''}" title="Point here to see ${esc(pl.name)}'s board">${esc(pl.name)}${pl.bot ? ' 🤖' : ''}${i === G.active ? ' · TURN' : ''}<span class="ol ${pl.life <= 5 ? 'low' : ''}">${pl.lost ? (pl.forfeit ? 'FORFEIT' : 'OUT') : '♥ ' + pl.life}</span></div>` +
+    `<div class="oppTab ${i === G.active ? 'turn' : ''} ${pl.lost ? 'out' : ''}" title="Point here to see ${esc(pl.name)}'s board">${esc(pl.name)}${pl.bot ? ' 🤖' : ''}${i === G.active ? ' · TURN' : ''}<span class="ol ${pl.life <= 5 ? 'low' : ''}">${pl.lost ? (pl.forfeit ? 'FORFEIT' : 'OUT') : '♥ ' + esc(pl.life)}</span></div>` +
     oppTopHTML(i) + boardHTML(pl, i) + `</div>`; }).join('')}</div><div class="splitBot">${G.players[me] ? myLifeHTML(me) + boardHTML(G.players[me], me) : ''}</div>`;
+  fitBoards();
   if (was !== f) { void $('#boards').offsetWidth; splitApply(); } else SPLIT.shown = f;
 }
 // Your own life at the bottom middle, with poison, commander damage and floating mana beside it only when there is any
 function myLifeHTML(me) {
   const pl = G.players[me], floating = Object.values(pl.pool || {}).some(v => v > 0) || !!(pl.rpool && pl.rpool.length);
-  return `<div id="myLife" data-p="${me}" class="${pl.life <= 5 ? 'low' : ''}" title="${esc(pl.name)}: your life total"><span class="lv" data-life="${me}">${pl.life}</span>` +
-    (pl.poison ? `<span class="mp" title="Poison counters: 10 and you lose">☠ ${pl.poison}</span>` : '') + extrasHTML(pl, me) + (G.rules && floating ? poolHTML(pl) : '') + cmdDmgHTML(pl) + `</div>`;
+  return `<div id="myLife" data-p="${me}" class="${pl.life <= 5 ? 'low' : ''}" title="${esc(pl.name)}: your life total"><span class="lv" data-life="${me}">${esc(pl.life)}</span>` +
+    (pl.poison ? `<span class="mp" title="Poison counters: 10 and you lose">☠ ${esc(pl.poison)}</span>` : '') + extrasHTML(pl, me) + (G.rules && floating ? poolHTML(pl) : '') + cmdDmgHTML(pl) + `</div>`;
 }
 // An opponent's hand (card backs in a curve, hanging in from the top) and life total, like your own turned around
 function oppTopHTML(i) {
@@ -4025,9 +3799,38 @@ function oppTopHTML(i) {
   const backs = Array.from({ length: shown }, (_, k) => { const t = shown > 1 ? (k / (shown - 1)) * 2 - 1 : 0; return `<div class="ci" style="transform:translateY(${(-t * t * dip).toFixed(1)}px) rotate(${(-t * spread / 2).toFixed(2)}deg)"><div class="cback"></div></div>`; }).join('');
   const cmds = pl.z.command.map(x => `<div class="ci cmdr" data-prev="${esc(x.card.id)}" title="${esc(pl.name)}'s commander, waiting in the command zone">${faceHTML(x.card, false)}</div>`).join('');
   const comps = (pl.z.companion || []).map(x => `<div class="ci cmdr comp" data-prev="${esc(x.card.id)}" title="${esc(pl.name)}'s companion, waiting outside the game">${faceHTML(x.card, false)}</div>`).join('');
+  const fanw = (pl.z.command.length + (pl.z.companion || []).length) * 68 + (shown ? 58 + (shown - 1) * step : 0);      // how wide the hand is drawn: a lone opponent's life total stands beside it
   return `<div class="oppHand" style="--ostep:${step.toFixed(1)}px" title="${esc(pl.name)} has ${n} card${n === 1 ? '' : 's'} in hand">${cmds}${comps}${backs}</div>` +
-    `<div class="oppLife ${i === G.active ? 'turn' : ''} ${pl.life <= 5 ? 'low' : ''}" data-p="${i}"><span class="on">${esc(pl.name)}${pl.bot ? ' 🤖' : ''}</span><span class="lv" data-life="${i}" title="${esc(pl.name)}'s life total${i === G.active ? ' · their turn' : ''}">${pl.lost ? (pl.forfeit ? 'FORFEIT' : 'OUT') : pl.life}</span>` +
-    (pl.poison ? `<span class="mp" title="Poison counters">☠ ${pl.poison}</span>` : '') + extrasHTML(pl, i) + cmdDmgHTML(pl) + `</div>`;
+    `<div class="oppLife ${i === G.active ? 'turn' : ''} ${pl.life <= 5 ? 'low' : ''}" data-p="${i}" style="--fanw:${fanw.toFixed(0)}px"><span class="on">${esc(pl.name)}${pl.bot ? ' 🤖' : ''}</span><span class="lv" data-life="${i}" title="${esc(pl.name)}'s life total${i === G.active ? ' · their turn' : ''}">${pl.lost ? (pl.forfeit ? 'FORFEIT' : 'OUT') : esc(pl.life)}</span>` +
+    (pl.poison ? `<span class="mp" title="Poison counters">☠ ${esc(pl.poison)}</span>` : '') + extrasHTML(pl, i) + cmdDmgHTML(pl) + `</div>`;
+}
+/* Cards are drawn as big as the board they lie on has room for: full size while everything fits, smaller as a board
+   fills up, so that no row runs under a life total, the hand or the edge of the table. An opponent's cards are as big as
+   mine when there is room. A board too full for cards of half size has them lie over each other in their rows, each
+   showing a strip; only a board too full even for that, at FIT_MIN of full size, scrolls.
+   It is measured the way the table is going to look: with the opponent that is about to get the big share already big. */
+const FIT_MIN = 0.3, FIT_LAP = 0.5, LAP_MAX = 0.62;
+function fitBoards() {
+  const B = $('#boards'); if (!G || !B || !B.classList.contains('split')) return;
+  const opps = [...B.querySelectorAll('.opp')], f = splitFocus(), was = opps.map(el => el.className);
+  B.classList.add('fitting');
+  opps.forEach(el => { const i = +el.dataset.opp; el.classList.toggle('big', f === i); el.classList.toggle('mini', f != null && f !== i); });
+  // the largest v in [lo, hi) for which ok(v) holds, given that ok(lo) does and that it stops holding as v grows
+  const most = (lo, hi, ok) => { for (let k = 0; k < 6; k++) { const mid = (lo + hi) / 2; if (ok(mid)) lo = mid; else hi = mid; } return +lo.toFixed(3); };
+  for (const pb of B.querySelectorAll('.pboard')) {
+    const bf = pb.querySelector('.bf'); if (!bf || pb.closest('.opp.mini')) continue;
+    const set = (s, lap) => { pb.style.setProperty('--fit', s); pb.style.setProperty('--lap', lap); pb.classList.toggle('lap', lap > 0); };
+    const fits = (s, lap = 0) => { set(s, lap); return bf.scrollHeight <= bf.clientHeight + 1 && bf.scrollWidth <= bf.clientWidth + 1; };
+    pb.classList.remove('scrolls');
+    if (fits(1)) { }                                                                                  // everything fits at full size
+    else if (fits(FIT_LAP)) set(most(FIT_LAP, 1, s => fits(s)), 0);                                   // smaller cards, side by side
+    else if (fits(FIT_LAP, LAP_MAX)) set(FIT_LAP, +(LAP_MAX - most(0, LAP_MAX, d => fits(FIT_LAP, LAP_MAX - d))).toFixed(3));   // half size, lying over each other as little as will do
+    else if (fits(FIT_MIN, LAP_MAX)) set(most(FIT_MIN, FIT_LAP, s => fits(s, LAP_MAX)), LAP_MAX);      // smaller still
+    else { set(FIT_MIN, LAP_MAX); pb.classList.add('scrolls'); }                                         // far too many: this board scrolls
+    { const c1 = bf.querySelector('.ci'); pb.classList.toggle('tiny', !!c1 && c1.offsetWidth < 58); }      // cards too small to carry a word: the Flip button is just its sign
+  }
+  opps.forEach((el, k) => { el.className = was[k]; });
+  void B.offsetWidth; B.classList.remove('fitting');
 }
 function splitApply() {
   const f = splitFocus();
@@ -4038,14 +3841,14 @@ function splitHover(e) {
   if (!G || !$('#boards').classList.contains('split')) return;
   const o = e.target.closest && e.target.closest('.opp'), to = o ? +o.dataset.opp : (e.target.closest && e.target.closest('.splitTop') ? SPLIT.hover : null);
   if (to === SPLIT.hover) return;
-  SPLIT.hover = to; splitApply();
+  SPLIT.hover = to; fitBoards(); splitApply();
   try { fanRows(); drawArrows(); } catch (err) { }
 }
 $('#boards').addEventListener('mouseover', splitHover);
 $('#boards').addEventListener('dragover', splitHover);          // dragging a card over a name tab opens that board to drop on
-$('#boards').addEventListener('mouseleave', () => { if (SPLIT.hover != null) { SPLIT.hover = null; if (G && $('#boards').classList.contains('split')) splitApply(); } });
-$('#tableView').onchange = e => { try { localStorage.setItem('at-tv', e.target.checked ? '1' : '0'); } catch { } if (G) render(); };
-try { if (localStorage.getItem('at-tv') === '0') $('#tableView').checked = false; } catch { }
+$('#boards').addEventListener('mouseleave', () => { if (SPLIT.hover != null) { SPLIT.hover = null; if (G && $('#boards').classList.contains('split')) { fitBoards(); splitApply(); } } });
+$('#oppStop').onchange = () => { if (G) render(); };
+$('#trigAsk').onchange = () => { if (G) render(); };
 window.addEventListener('load', () => { const b = $('#stopUD'); if (b) b.checked = false; });      // a browser can bring a ticked box back after a reload: every visit starts without stopping at upkeep and draw
 
 /* ---------- Zone viewer ---------- */
@@ -4133,8 +3936,8 @@ async function doAct(act, p, el, ev) {
     case 'passnow': { const s = G.players[G.active] && !G.players[G.active].bot ? G.active : G.viewHand; if (!gateUp()) passGate(s, `${G.players[s].name}'s turn.`); break; }
     case 'players': await playersEffect(actor(), `${G.players[actor()].name}'s effect`); break;
     case 'endcombat': endCombat(); break;
-    case 'focus': { const cur = focusP == null ? (bfOn() ? -1 : G.viewHand) : focusP; focusP = cur === p ? -1 : p; break; }   // table view: open or close a player's full board
     case 'endturn': endTurn(); break;
+    case 'stop': { const [k, key] = String(el.dataset.i || '').split(':'); stopToggle(k, key); return; }
     case 'nextphase': {
       const w = blockWaiters();
       if (w.length) {                                        // the defenders pass first
@@ -4200,7 +4003,7 @@ const hasMyriad = (x, p) => !x.faceDown && kws(x, p).has('myriad');
 
 function cmdDmgHTML(pl) {
   const ent = Object.entries(pl.cmdDmg || {}).filter(([, v]) => v > 0);
-  return ent.map(([k, v]) => `<span class="cmddmg" title="Commander damage taken">⚔ ${esc(k)} ${v}${v >= 21 ? ' ☠' : ''}</span>`).join('');
+  return ent.map(([k, v]) => `<span class="cmddmg" title="Commander damage taken">⚔ ${esc(k)} ${esc(v)}${v >= 21 ? ' ☠' : ''}</span>`).join('');
 }
 
 function pickPlayer(title, choices, def) {
@@ -4671,8 +4474,8 @@ document.addEventListener('dblclick', e => {
   const f = findInst(+ci.dataset.uid); if (!f) return;
   if (!canControl(f.p)) return notYours(f.p);
   if (f.zone === 'companion') return G.rules ? takeCompanion(f) : moveInst(f.x.uid, f.p, 'hand');      // with the rules off it is just a card on the table: into the hand
-  if (G.rules && (f.zone === 'hand' || f.zone === 'command' || (f.zone === 'exile' && mayPlay(f.x, f.p)) || (f.zone === 'library' && topPlay(f.x, f.p)))) return playAny(f);
-  if (G.rules && f.zone === 'graveyard' && gyCasts(f.x, f.p).length) return castFromGy(f);
+  if (G.rules && (f.zone === 'hand' || f.zone === 'command' || (f.zone === 'exile' && mayPlay(f.x, f.p)) || (f.zone === 'library' && topPlay(f.x, f.p)))) return prioGate(f.p, 'play ' + f.x.card.name.split(' // ')[0]) && playAny(f);
+  if (G.rules && f.zone === 'graveyard' && gyCasts(f.x, f.p).length) return prioGate(f.p, 'cast ' + f.x.card.name.split(' // ')[0]) && castFromGy(f);
   if (G.rules && f.zone !== 'battlefield' && f.zone !== 'stack') return toast('Cards only come back from there through a card effect: right-click it to move it', 3200);
   if (['hand', 'command', 'graveyard', 'exile', 'library'].includes(f.zone)) moveInst(f.x.uid, f.p, 'battlefield');
 });
@@ -9020,7 +8823,10 @@ function blkSay(msg) { if (blkSecretNow()) return; log(msg); }
 // The defending people (not bots) in this combat
 function dmgPeople() {
   if (!G || !G.rules || phase() !== 'block') return [];
-  return [...new Set(attackers().map(a => a.x.atkP).filter(d => d != null && G.players[d]))].filter(d => !G.players[d].bot && !G.players[d].lost);
+  const def = [...new Set(attackers().map(a => a.x.atkP).filter(d => d != null && G.players[d]))].filter(d => !G.players[d].bot && !G.players[d].lost);
+  // somebody who is not attacked passes before damage too, when they could do something there (or have a stop on the step)
+  for (let k = 1, n = G.players.length; k < n; k++) { const s = (G.active + k) % n, pl = G.players[s]; if (pl && !pl.bot && !pl.lost && !def.includes(s) && (stopHas(s, 'theirs', 'block') || (oppStopOn(s) && respondableAs(s)))) def.push(s); }
+  return def;
 }
 // Once the attacking player has passed to damage: the defending people who still have to pass (rule 117.3d: priority goes round)
 function dmgWaiters() {
@@ -9249,8 +9055,8 @@ document.addEventListener('drop', e => {
   if (G.rules && toZone === 'battlefield' && moving.zone !== 'battlefield') {
     // dragging a card into play is the same as playing it: it has to be paid for. It does not matter whose battlefield it is let go on (a drag that ends a little too
     // high lands on an opponent's): the card is yours, so it is cast and comes down on your own side
-    if (moving.zone === 'hand' || moving.zone === 'command' || (moving.zone === 'exile' && mayPlay(moving.x, moving.p)) || (moving.zone === 'library' && topPlay(moving.x, moving.p))) return playAny(moving);
-    if (moving.zone === 'graveyard' && gyCasts(moving.x, moving.p).length) return castFromGy(moving);
+    if (moving.zone === 'hand' || moving.zone === 'command' || (moving.zone === 'exile' && mayPlay(moving.x, moving.p)) || (moving.zone === 'library' && topPlay(moving.x, moving.p))) return prioGate(moving.p, 'play ' + moving.x.card.name.split(' // ')[0]) && playAny(moving);
+    if (moving.zone === 'graveyard' && gyCasts(moving.x, moving.p).length) return prioGate(moving.p, 'cast ' + moving.x.card.name.split(' // ')[0]) && castFromGy(moving);
     return toast(moving.zone === 'companion' ? 'A companion comes into your hand first, for {3}, once per game: double-click it' : 'Cards only come back from there through a card effect: right-click it to move it', 3200);
   }
   // With the rules on, dragging never moves a permanent or a card somewhere else by hand (that would let a slip of the
@@ -9343,7 +9149,12 @@ document.addEventListener('contextmenu', e => {
       if (w) { log(`Check: ${c.name} has ${w}. Fine if your effect doesn't target.`, 't'); toast(`${c.name} has ${w.split(':')[0]}. See the log.`, 3200); }
     }
     const cur = findInst(x.uid); if (!cur) return;
-    if (a.startsWith('x:')) return ctxExtraAct(a, cur);
+    if (a.startsWith('x:')) {
+      // casting from the menu, or using an ability from it, takes priority like a double-click does (a mana ability does not use the stack)
+      const manaAb = a.startsWith('x:ab:') && !!(abilitiesOf(cur.zone === 'battlefield' ? cardNow(cur.x) : cur.x.card)[+a.slice(5)] || {}).mana;
+      if (!/^x:(none$|dredge$|stay$|tr:)/.test(a) && !manaAb && !prioGate(a.startsWith('x:aab:') ? actor() : cur.p, 'do that')) return;
+      return ctxExtraAct(a, cur);
+    }
     if (a === 'tap') { x.tapped = !x.tapped; if (G.rules) log(`${G.players[actor()].name} ${x.tapped ? 'taps' : 'untaps'} ${cname(x, 'battlefield')} BY HAND`, 't'); }
     else if (a.startsWith('c:')) {
       const [, k, d] = a.split(':'); let v = (x.counters[k] || 0) + +d;
@@ -9415,7 +9226,7 @@ document.addEventListener('contextmenu', e => {
   };
 });
 
-$('#csize').oninput = e => document.documentElement.style.setProperty('--cw', e.target.value + 'px');
+$('#csize').oninput = e => { document.documentElement.style.setProperty('--cw', e.target.value + 'px'); fitBoards(); };
 // Clicking the dark background closes a box — unless it is a question that has to be answered,
 // such as the opening hand or choosing cards to discard. Those stay until the player chooses.
 // In a game a click beside a question no longer answers it: a missed click used to cancel an ability or leave a trigger
@@ -9478,7 +9289,12 @@ function unpackGame(p) {
   for (const pl of g.players) for (const z in pl.z) pl.z[z].forEach(x => { if (typeof x.base === 'string') { if (cards[x.base]) x.base = cards[x.base]; else delete x.base; } });
   for (const pl of g.players) for (const z in pl.z) pl.z[z].forEach(x => { x.card = cards[x.card] || { id: x.card, name: '?', mana: '', type: '', text: '', pt: '', loy: '', img: '', sm: '', back: '' }; });
   for (const pl of g.players) if (pl.rpool != null) pl.rpool = Array.isArray(pl.rpool) ? pl.rpool.filter(e => e && /^[WUBRGC]$/.test(e.c) && spendPhrase(e.only)).slice(0, 60).map(e => ({ c: e.c, only: String(e.only) })) : null;      // restricted mana: only real mana of a known kind
-  for (const pl of g.players) for (const k of ['speed', 'energy', 'exp', 'ring', 'poison']) if (pl[k] != null && typeof pl[k] !== 'number') pl[k] = +pl[k] || 0;      // what another browser sent is never trusted to be a number
+  for (const pl of g.players) for (const k of ['speed', 'energy', 'exp', 'ring', 'poison', 'to']) if (pl[k] != null && typeof pl[k] !== 'number') pl[k] = +pl[k] || 0;      // what another browser sent is never trusted to be a number
+  for (const pl of g.players) {                         // the same for what every screen shows of a player: life, and commander damage by commander
+    if (typeof pl.life !== 'number') pl.life = +pl.life || 0;
+    if (pl.cmdDmg != null) { if (typeof pl.cmdDmg !== 'object' || Array.isArray(pl.cmdDmg)) delete pl.cmdDmg; else for (const k of Object.keys(pl.cmdDmg)) if (typeof pl.cmdDmg[k] !== 'number') pl.cmdDmg[k] = +pl.cmdDmg[k] || 0; }
+  }
+  if (typeof g.turn !== 'number') g.turn = +g.turn || 1;
   for (const pl of g.players) for (const z in pl.z) for (const x of pl.z[z]) {
     for (const k of ['bonP', 'bonT']) if (Array.isArray(x[k])) x[k] = [+x[k][0] || 0, +x[k][1] || 0];
     if (x.bonN != null) x.bonN = Array.isArray(x.bonN) ? x.bonN.slice(0, 30).map(e => ({ p: +(e && e.p) || 0, a: +(e && e.a) || 0, b: +(e && e.b) || 0 })) : undefined;
@@ -9870,6 +9686,10 @@ function tgName(t) {
   if (t.k === 'player') return G.players[t.p] ? G.players[t.p].name : '?';
   const f = findInst(t.uid); return f ? (f.x.faceDown ? 'a face-down card' : f.x.card.name) : 'something that is gone';
 }
+// What is being chosen, in words: "target creature you control", "up to one target artifact", "any target (a creature, …)"
+const tgWords = sp => { const lead = sp.must ? '' : sp.opt ? 'up to one ' : ''; return /^any( target)?$/.test(sp.raw || '') ? (lead ? 'up to one target' : 'any target') + ' (a creature, planeswalker, battle or player)' : lead + 'target ' + String(sp.raw || '').replace(/^target /, ''); };
+// …and where to click for it, going by what can be chosen
+const tgHow = cands => { const cards = cands.some(c => c.k !== 'player'), pls = cands.some(c => c.k === 'player'); return cards && pls ? 'Click a card or a life total that is ringed in gold.' : pls ? 'Click the life total, ringed in gold, of the player you choose.' : 'Click a card that is ringed in gold (the rest of the table is dimmed).'; };
 const TG_ABORT = { abort: true };                             // Cancel pressed while choosing targets for a spell being cast
 function pickTarget(title, cands, noneLabel, must) {
   const onTable = t => t.k === 'player' || ((t.k === 'perm' || t.k === 'spell') && !!document.querySelector(`#table .ci[data-uid="${t.uid}"]`));
@@ -9896,11 +9716,21 @@ function boardTarget(title, cands, noneLabel, must) {
 }
 // The target just chosen glows for a moment, so it is clear what was picked
 let TG_FLASH = null;
-const tgEls = t => t.k === 'player' ? [...document.querySelectorAll(`#table .oppLife[data-p="${t.p}"] .lv, #table [data-life="${t.p}"]`)] : [...document.querySelectorAll(`#table .ci[data-uid="${t.uid}"]`)];
+const tgEls = t => t.k === 'player' ? [...document.querySelectorAll(`#table .oppLife[data-p="${t.p}"] .lv, #table [data-life="${t.p}"], #table .opp.mini[data-opp="${t.p}"] .oppTab`)] : [...document.querySelectorAll(`#table .ci[data-uid="${t.uid}"]`)];      // (an opponent shrunk to a name tab is chosen by that tab)
 function tgFlash(t) {
   if (!t || !t.k) return;
   TG_FLASH = { t, until: Date.now() + 1600 };
   setTimeout(() => { if (TG_FLASH && Date.now() >= TG_FLASH.until) { TG_FLASH = null; tgMark(); } }, 1700);
+}
+// During a match the bar stands in the column at the right, above the Chat button: there it covers no card and no life total
+// (at the top of the screen it lay over the hand and life total of the opponent in the middle, who may be the one to choose).
+function tgPlace() {
+  const bar = document.getElementById('tgBar'), tm = $('#tmain'), gb = $('#goBox'); if (!bar) return;
+  const ok = !!G && !!tm && !!gb && gb.offsetWidth > 0 && tm.offsetHeight > 0;
+  bar.classList.toggle('rail', ok);
+  if (!ok) { for (const k of ['left', 'width', 'bottom']) bar.style.removeProperty(k); return; }
+  const g = gb.getBoundingClientRect(), t = tm.getBoundingClientRect();
+  bar.style.left = g.left + 'px'; bar.style.width = g.width + 'px'; bar.style.bottom = (document.documentElement.clientHeight - t.bottom + 60) + 'px';
 }
 function tgMark() {
   const on = !!(G && TGT);
@@ -9915,10 +9745,11 @@ function tgMark() {
     for (const el of tgEls(t)) el.classList.add('tgok');
   }
   if (!bar) { bar = document.createElement('div'); bar.id = 'tgBar'; document.body.appendChild(bar); }
+  tgPlace();
   const key = TGT.title + '|' + TGT.cands.length;
   if (bar.dataset.key !== key) {
     bar.dataset.key = key;
-    bar.innerHTML = `<b>🎯 ${esc(TGT.title)}</b><span class="dim">Click a card that is lit up (the rest of the table is dimmed), or a player's life total.</span>${TGT.noneLabel ? `<button id="tgNone">${esc(TGT.noneLabel)}</button>` : ''}<button id="tgList">Show as list</button>${TGT.must ? '' : `<button id="tgNo">${TGT.undo ? esc(TAKE_BACK) : 'Cancel'}</button>`}`;
+    bar.innerHTML = `<b>🎯 ${esc(TGT.title)}</b><span class="dim">${tgHow(TGT.cands)}</span>${TGT.noneLabel ? `<button id="tgNone">${esc(TGT.noneLabel)}</button>` : ''}<button id="tgList">Show as list</button>${TGT.must ? '' : `<button id="tgNo">${TGT.undo ? esc(TAKE_BACK) : 'Cancel'}</button>`}`;
     const b = id => bar.querySelector('#' + id);
     if (b('tgNone')) b('tgNone').onclick = () => TGT && TGT.none();
     b('tgList').onclick = () => TGT && TGT.list();
@@ -9939,12 +9770,12 @@ document.addEventListener('click', e => {
     const seat = !h ? null : h.dataset.opp != null ? +h.dataset.opp : h.dataset.life != null ? +h.dataset.life : h.dataset.p != null ? +h.dataset.p : (h.closest('.pboard[data-p]') ? +h.closest('.pboard[data-p]').dataset.p : null);
     if (seat != null) t = TGT.cands.find(c => c.k === 'player' && c.p === seat);
   }
-  if (t) TGT.pick(t); else toast(ci ? "That can't be chosen for this" : "Click one of the cards that is lit up, or a player's life total", 2400);
+  if (t) TGT.pick(t); else toast(ci ? "That can't be chosen for this" : tgHow(TGT.cands), 2400);
 }, true);
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && TGT) TGT.cancel(); });
 function listTarget(title, cands, noneLabel, must) {
   const label = t => {
-    if (t.k === 'player') return `👤 ${esc(G.players[t.p].name)} <span class="dim">(${G.players[t.p].life} life)</span>`;
+    if (t.k === 'player') return `👤 ${esc(G.players[t.p].name)} <span class="dim">(${esc(G.players[t.p].life)} life)</span>`;
     const f = findInst(t.uid), x = f.x;
     if (x.faceDown) return `Face-down card <span class="dim">(${esc(G.players[f.p].name)})</span>`;
     return `<span data-prev="${esc(x.card.id)}">${esc(x.card.name)}${t.k === 'perm' && isCreature(x) ? ' ' + pt(x, f.p).join('/') : ''}</span> <span class="dim">(${esc(G.players[f.p].name)}${t.k === 'spell' ? ', on the stack' : ''})</span>`;
@@ -9965,7 +9796,7 @@ async function chooseTargets(prog, p, src, name, pol, paid, casting) {
     if (!cands.length) { if (sp.opt && !sp.must) { if (sp.grp != null) stopped.add(sp.grp); out.push(null); continue; } return null; }
     let pick = null;
     if (pl.bot) pick = botTarget(prog, i, cands, p, pol);
-    else if (canControl(p)) pick = await pickTarget(`${name}: choose ${sp.must ? '' : sp.opt ? 'up to one ' : ''}target ${sp.raw === 'any' ? 'for it' : sp.raw}${sp.must ? ` (${sp.needX} of ${xv})` : sp.grp != null ? ' — or no more' : ''}${sp.loose ? ' — check the card, I could not read every restriction' : ''}${casting ? ' (Cancel = don\'t cast it)' : ''}`, cands, casting && sp.opt && !sp.must ? (sp.grp != null ? 'No more targets' : 'No target') : undefined, !casting && (!sp.opt || sp.must));      // a trigger's target: one has to be chosen
+    else if (canControl(p)) pick = await pickTarget(`${name}: choose ${tgWords(sp)}${sp.must ? ` (${sp.needX} of ${xv})` : sp.grp != null ? ' — or no more' : ''}${sp.loose ? ' — check the card, I could not read every restriction' : ''}${casting ? ' (Cancel = don\'t cast it)' : ''}`, cands, casting && sp.opt && !sp.must ? (sp.grp != null ? 'No more targets' : 'No target') : undefined, !casting && (!sp.opt || sp.must));      // a trigger's target: one has to be chosen
     if (pick === TG_ABORT) return null;
     if (!pick && (!sp.opt || sp.must)) return null;
     if (!pick && sp.grp != null) stopped.add(sp.grp);
@@ -14809,7 +14640,7 @@ async function runProgram0(prog, c) {
 }
 
 /* ---------- The stack and priority (rule 117) ---------- */
-function onStackPush(p) { G.passed = [p]; G.pstart = p; }
+function onStackPush(p) { G.passed = [p]; G.pstart = p; delete G.epass; delete G.eok; trigClose(); }
 // Who has priority: -1 when the stack is empty, -2 when everyone has passed and the top item should resolve
 function prioSeat() {
   if (!stackItems().length) return -1;
@@ -14817,7 +14648,98 @@ function prioSeat() {
   for (let k = 0; k < n; k++) { const s = (st + k) % n; if (!G.players[s].lost && !passed.includes(s)) return s; }
   return -2;
 }
-function passPriority(s) { G.passed = [...(G.passed || []), s]; render(); }
+function passPriority(s) { trigClose(); G.passed = [...(G.passed || []), s]; render(); }
+
+/* ---------- A say for everyone before a step ends with nothing on the stack (rules 117.3d, 500.2) ----------
+   When the player whose turn it is goes on from a step, the others get priority in turn order before the step ends.
+   Asking every player in every step would make a four-player game crawl, so (as in Arena) a player is only stopped where
+   it matters to them: in another player's end step when they could cast or use something (the menu box "Stop on others'
+   turns when I can act"), and in any step they have set a stop on. G.epass names the step the active player has passed
+   in, G.eok the seats that have passed after them. Anything put on the stack ends the round: once it has resolved the
+   active player has priority again, and passes again. */
+const EW_STEPS = ['upkeep', 'draw', 'main1', 'main2', 'end'], EW_AUTO = ['end'];
+const STEP_NAME = { upkeep: 'upkeep', draw: 'draw step', main1: 'main phase', attack: 'declare attackers step', block: 'declare blockers step', damage: 'combat damage step', main2: 'second main phase', end: 'end step' };
+const ewKey = () => turnKey() + '|' + phase();
+const ewOpen = () => !!G && !!G.rules && !G.over && G.epass === ewKey() && !stackItems().length;
+// Does this seat want to be stopped on other players' turns when they could do something? Their own screen's setting; in an
+// online game it travels with their seat (prefPublish), so every screen gives the same answer.
+function oppStopOn(s) {
+  const pl = G.players[s]; if (!pl || pl.bot) return false;
+  if (G.online && !(NET && NET.me === s)) return !(pl.pf && pl.pf.os === 0);
+  const b = $('#oppStop'); return !b || b.checked;
+}
+function prefPublish() {
+  if (!G || !G.online || !NET || !(NET.me >= 0) || !G.players[NET.me]) return;
+  const pl = G.players[NET.me], off = !!$('#oppStop') && !$('#oppStop').checked, any = STOPS.m.length + STOPS.t.length > 0, noTo = !!$('#trigAsk') && !$('#trigAsk').checked;
+  const want = off || any || noTo ? { os: off ? 0 : 1, ...(any ? { st: { m: [...STOPS.m], t: [...STOPS.t] } } : {}), ...(noTo ? { to: 0 } : {}) } : null;      // nothing is written while everything is as it comes
+  if (JSON.stringify(pl.pf || null) !== JSON.stringify(want)) { if (want) pl.pf = want; else delete pl.pf; }
+}
+/* Stops, as in Arena: a step the game always stops at for you. "m" = on your own turn that step is never skipped for you;
+   "t" = on another player's turn you are asked before that step ends, even with nothing to do. They are this screen's
+   setting, kept between visits; in an online game they travel with your seat (prefPublish). */
+const STOP_THEIRS = ['upkeep', 'draw', 'main1', 'block', 'main2', 'end'];      // where another player can be asked: not while attackers are being chosen, nor after the damage
+let STOPS = { m: [], t: [] };
+try { const s = JSON.parse(localStorage.getItem('at-stops') || 'null'); if (s && Array.isArray(s.m) && Array.isArray(s.t)) STOPS = { m: s.m.filter(k => typeof k === 'string'), t: s.t.filter(k => STOP_THEIRS.includes(k)) }; } catch (e) { }
+function stopHas(s, kind, ph) {
+  const pl = G.players[s]; if (!pl || pl.bot) return false;
+  const k = kind === 'mine' ? 'm' : 't';
+  if (G.online && !(NET && NET.me === s)) return !!(pl.pf && pl.pf.st && (pl.pf.st[k] || []).includes(ph));
+  return STOPS[k].includes(ph);
+}
+function stopToggle(k, ph) {
+  if ((k !== 'm' && k !== 't') || !PHASES.some(q => q[0] === ph) || (k === 't' && !STOP_THEIRS.includes(ph))) return;
+  STOPS[k] = STOPS[k].includes(ph) ? STOPS[k].filter(x => x !== ph) : [...STOPS[k], ph];
+  try { localStorage.setItem('at-stops', JSON.stringify(STOPS)); } catch (e) { }
+  if (G) render();
+}
+// The step track: the step the game is in, and (as a line under a step) the stops that count on this kind of turn. A click sets or clears one.
+const STEP_SHORT = { upkeep: 'Up', draw: 'Dr', main1: 'M1', attack: 'Atk', block: 'Blk', damage: 'Dmg', main2: 'M2', end: 'End' };
+function phasesHTML(short) {
+  const ph = phase(), ap = G.players[G.active], k = ap && !ap.bot && canControl(G.active) ? 'm' : 't';
+  return PHASES.map(([key, l]) => { const can = k === 'm' || STOP_THEIRS.includes(key), stop = STOPS[k].includes(key);
+    const tip = (short ? l + (key === ph ? ' (now). ' : '. ') : '') + (can ? `${stop ? 'You have a stop here' : 'Click to put a stop here'} on ${k === 'm' ? 'your own turns: the game never skips this step for you' : 'other players\' turns: you are asked before this step ends'}` : short ? 'Nobody but the player whose turn it is can be asked here' : '');
+    return `<span class="${key === ph ? 'on' : ''} ${stop ? 'stop' : ''}" ${can ? `data-act="stop" data-i="${k}:${key}"` : ''} data-step="${key}" ${short ? `style="flex-grow:${(STEP_SHORT[key] || l).length}"` : ''} ${tip ? `title="${esc(tip)}"` : ''}>${short ? STEP_SHORT[key] || l : l}</span>`; }).join('');
+}
+function stopsHTML() {
+  const chip = (k, key, l) => `<span class="stopc ${STOPS[k].includes(key) ? 'on' : ''}" data-act="stop" data-i="${k}:${key}" title="${k === 'm' ? 'On your own turn the game never skips this step by itself' : key === 'block' ? 'On another player\'s turn you are asked before combat damage is dealt, even with nothing to do' : 'On another player\'s turn you are asked before this step ends, even with nothing to do'}">${l}</span>`;
+  return `<div class="stoprow"><span class="dim">Stops on my turn</span>${PHASES.map(([key, l]) => chip('m', key, l)).join('')}</div>` +
+    `<div class="stoprow"><span class="dim">Stops on others' turns</span>${PHASES.filter(([key]) => STOP_THEIRS.includes(key)).map(([key, l]) => chip('t', key, l)).join('')}</div>`;
+}
+let PRIO_AS = null;                                     // "as if this seat had priority": set only while respondableAs looks
+function respondableAs(s) { const was = PRIO_AS; PRIO_AS = s; try { return respondable(s, false); } catch (e) { return true; } finally { PRIO_AS = was; } }
+const ewWants = (s, ph) => stopHas(s, 'theirs', ph) || (EW_AUTO.includes(ph) && oppStopOn(s) && respondableAs(s));
+function ewPeople() {
+  if (!G || !G.rules || G.over || !EW_STEPS.includes(phase())) return [];
+  const n = G.players.length, ph = phase(), out = [];
+  for (let k = 1; k < n; k++) { const s = (G.active + k) % n, pl = G.players[s]; if (pl && !pl.bot && !pl.lost && ewWants(s, ph)) out.push(s); }
+  return out;
+}
+const ewWaiters = () => ewOpen() ? ewPeople().filter(s => !(G.eok || []).includes(s)) : [];
+const ewSeat = () => { const w = ewWaiters(); return w.length ? w[0] : -1; };      // who holds priority in the round
+// May the game leave this step? If somebody else wants a say first, the round opens (or goes on) and the answer is no.
+function ewClear() {
+  const cur = phase(), ap = G.players[G.active];
+  if (!G.rules || !EW_STEPS.includes(cur) || !ap || ap.lost) return true;
+  if (G.epass !== ewKey()) {
+    const who = ewPeople(); if (!who.length) return true;
+    G.epass = ewKey(); G.eok = []; G.seq = (G.seq || 0) + 1;
+    log(`${ap.name} passes: ${who.map(s => G.players[s].name).join(', then ')} may act before the ${STEP_NAME[cur]} ends`, 't');
+    render(); return false;
+  }
+  return !ewWaiters().length;
+}
+function ewGo() { if (G.endGo) { delete G.endGo; endTurn(); } else nextPhase(); }
+function ewPass(s) {
+  if (!ewOpen() || (G.eok || []).includes(s)) return;
+  G.eok = [...(G.eok || []), s]; G.seq = (G.seq || 0) + 1;
+  if (!ewWaiters().length && seatMine(G.active)) ewGo(); else render();
+}
+let ewTry = '';
+function ewGoTick() {                                   // everyone has passed: the screen that plays the active seat moves the game on
+  if (!G || !G.rules || !ewOpen() || ewWaiters().length || !seatMine(G.active)) return;
+  const k = `${G.gid}|${G.turn}|${G.seq || 0}`; if (ewTry === k) return; ewTry = k;
+  ewGo();
+}
 // What a spell on the stack will do, with the modes chosen for it
 function spellProgOf(x) { const st = spellText(x.card), says = [...st.pre, ...(x.modes || []).map(i => st.modes[i])].join('\n') + (x.cf && x.cf.alt === 'awaken' ? `\nAwaken ${+x.cf.awk || 0}.` : ''); return effectProgram(x.overload ? says.replace(/\btarget\b/gi, 'each') : says); }
 // A copy of a spell on the stack (rule 707.10): the same card, modes, X and targets. It isn't cast; its controller may choose new targets.
@@ -14848,25 +14770,47 @@ function removeFromStack(uid) {
   if (G.stk) G.stk = G.stk.filter(u => u !== uid);
 }
 // Does this person have anything they could do right now? If not, they pass by themselves, like Arena.
-// A mana ability of something that isn't a land (a Treasure, a mana rock, a mana creature) that can be used now
-const manaAbReady = (x, p) => { try { return !x.faceDown && !/\bLand\b/.test(cardNow(x).type || '') && manaNow(x).length > 0 && canUseTap(x, p); } catch (e) { return false; } };
-// Could this player do anything at all right now: cast an instant or a flash card, or use an ability of a permanent
+// A mana ability the automatic payment never uses for you: it costs more than a tap (a Treasure is sacrificed) or the amount
+// varies. Only the player can decide to use one, so it is a reason to stop. A plain mana rock or mana creature is not: the
+// payment already counts it, and a spell it would pay for shows up as something you can cast.
+const manaByHand = (x, p) => { try { return !x.faceDown && !/\bLand\b/.test(cardNow(x).type || '') && canUseTap(x, p) && manaNow(x).some(a => a.extra || a.vary); } catch (e) { return false; } };
+/* What a player could do if the game stopped for them now: the same test as the glow on the screen (playableNow for the cards,
+   abUsable for the permanents), so a spell that is affordable for another cost, with a cost reducer, with flash from somewhere
+   else, or a commander with flash counts. Two things that do not glow count as well: an ability of a card in hand (cycling)
+   and an instant with flashback in the graveyard. A mana rock or mana creature alone is no reason to stop (see manaByHand).
+   crew = true counts crewing a Vehicle (your own steps); it is left out when answering a spell. */
+const RESP = new Map();
+function respondable(s, crew) {
+  const pl = G.players[s];
+  const sig = [G.gid, s, crew ? 1 : 0, PRIO_AS === s ? 1 : 0, G.epass, (G.eok || []).join(), G.atkPass ? 1 : 0, (G.dmgOk || []).join(), (G.blkOk || []).join(), G.seq, G.turn, G.active, G.phase, (G.stk || []).length, (G.passed || []).join(), G.pstart, JSON.stringify(pl.pool || 0), pl.landsPlayed || 0, pl.life, ['hand', 'command', 'graveyard', 'exile'].map(z => (pl.z[z] || []).map(x => x.uid).join()).join('/'), pl.z.battlefield.map(x => x.uid + (x.tapped ? 't' : 'u') + (x.sick ? 's' : '')).join()].join('|');
+  const had = RESP.get(s); if (had && had.sig === sig) return had.val;
+  const safe = f => { try { return !!f(); } catch (e) { return true; } };      // when in doubt the game stops for you
+  const val = ['hand', 'command', 'exile'].some(zone => (pl.z[zone] || []).some(x => safe(() => (zone !== 'exile' || mayPlay(x, s)) && playableNow(x, s, zone))))
+    || safe(() => { const tc = topCard(s); return tc && tc.play && playableNow(tc.x, s, 'library'); })
+    || pl.z.battlefield.some(x => safe(() => !x.faceDown && abilitiesOf(cardNow(x)).some(ab => !ab.mana && (crew || ab.kind !== 'crew') && abUsable(x, s, ab))))
+    || pl.z.hand.some(x => safe(() => abilitiesOf(x.card).some(ab => ab.zone === 'hand' && ab.kind !== 'ninjutsu' && !ab.sorcery && !ab.cost.other.length && !abOnlyWhy(ab, x, s) && !parseCost(ab.cost.mana).xs && !!planPayment(s, parseCost(ab.cost.mana)))))
+    || pl.z.graveyard.some(x => safe(() => gyFast(x, s)))
+    || pl.z.battlefield.some(x => manaByHand(x, s));
+  RESP.set(s, { sig, val });
+  return val;
+}
+// an instant (or a card with flash) that can be cast from the graveyard with flashback, and paid for
+function gyFast(x, s) {
+  const c = x.card, t = (c.type || '').split(' // ')[0];
+  if (/\bLand\b/.test(t) || !(/\bInstant\b/.test(t) || hasFlash(c, s))) return false;
+  const k = flashbackCost(c) || (x.fbT === turnKey() && c.mana ? c.mana.split(' // ')[0] : '');
+  return !!k && !castLock(s, c, 'graveyard') && !!planPayment(s, castCost(c, s, 'graveyard', k));
+}
 function couldAct(p) {
   const pl = G.players[p]; if (!pl || pl.lost) return false;
-  const fast = x => { const c = x.card, t = (c.type || '').split(' // ')[0]; return !/\bLand\b/.test(t) && (/\bInstant\b/.test(t) || printedKeywords(c).has('flash')) && !!planPayment(p, parseCost(c.mana)); };
-  try { if (pl.z.hand.some(fast)) return true; } catch (e) { return true; }
-  return pl.z.battlefield.some(x => { try { return usableNow(x, p) || manaAbReady(x, p); } catch (e) { return true; } });
+  return respondable(p, true);
 }
 function canRespond(s) {
   const pl = G.players[s];
   if (pl.bot || pl.lost) return false;
-  if (G.yield && G.yield[s] === turnKey()) return false;          // "Pass until end of turn" was pressed
   if ($('#autoPass') && !$('#autoPass').checked) return true;
-  if (G.active === s && (phase() === 'upkeep' || phase() === 'draw') && !($('#stopUD') && $('#stopUD').checked) && !stackItems().some(f => f.x.abil && f.x.abil.fromDraw)) return false;      // before your main phase the game stops for you only when something triggered from drawing a card
-  const fast = x => { const c = x.card, t = (c.type || '').split(' // ')[0]; return !/\bLand\b/.test(t) && (/\bInstant\b/.test(t) || printedKeywords(c).has('flash')) && !!planPayment(s, parseCost(c.mana)); };
-  if (pl.z.hand.some(fast)) return true;
-  if (pl.z.battlefield.some(x => manaAbReady(x, s))) return true;
-  return pl.z.battlefield.some(x => !x.faceDown && abilitiesOf(x.card).some(ab => ab.zone === 'battlefield' && ab.kind !== 'crew' && !ab.sorcery && !ab.cost.other.length && (!ab.cost.life || pl.life >= ab.cost.life) && (!ab.cost.tap || canUseTap(x, s)) && !!planPayment(s, parseCost(ab.cost.mana))));
+  if (G.active === s && (phase() === 'upkeep' || phase() === 'draw') && !($('#stopUD') && $('#stopUD').checked) && !stopHas(s, 'mine', phase()) && !stackItems().some(f => f.x.abil && f.x.abil.fromDraw)) return false;      // before your main phase the game stops for you only when something triggered from drawing a card
+  return respondable(s, false);
 }
 // What is happening right now that makes abilities trigger: a permanent entering, a creature dying, a creature attacking
 let CAUSE = null;
@@ -14920,6 +14864,122 @@ function ifFalseNow(src, q, text, ctx) {
     return condCheck(cond, q, src, ctx && ctx.ent != null && ctx.ent !== src.uid ? { k: 'perm', uid: ctx.ent } : null) === false;
   } catch (e) { return false; }
 }
+/* ---------- Triggers that happen at the same time (rule 603.3b) ----------
+   Every triggered ability put on the stack since a player last had priority belongs to one batch, G.tb ({ u: its uid, p: its
+   controller }). In a batch the abilities of the player whose turn it is lie lowest, so they happen last, and the other
+   players' follow in turn order: trigSort() puts each one in its place as it arrives. A player with two or more different
+   triggers in a batch chooses which happens first (trigAsk); with the menu box "Ask the order of my triggers" unticked, and
+   for a bot, they stay as the game found them. G.tbd names the seats that have chosen. Nobody has priority until everyone
+   has: trigSeat() is the seat being waited for. The batch is closed when the last of them has chosen, and whenever somebody
+   passes, casts or activates, or something starts to resolve. A batch nobody has to be asked about is only remembered by
+   each screen as settled (TRIG_OLD), so that no screen changes the game for it: what triggers after that is a new batch,
+   on top. In an online game the box travels with the seat (pf.to). */
+const trigClose = () => { if (G && (G.tb || G.tbd)) { delete G.tb; delete G.tbd; } };
+const trigList = () => (G && Array.isArray(G.tb) ? G.tb.filter(t => t && typeof t === 'object') : []);      // (what another browser sent is not trusted to be a list)
+const trigLive = () => { const set = new Set(trigList().map(t => t.u)); return set.size ? stackItems().filter(f => set.has(f.x.uid) && f.x.abil) : []; };      // lowest on the stack first
+let TRIG_OLD = '';                                      // the batch this screen has seen settled, with players free to act
+const trigAll = () => gameKey(G) + '|' + trigList().map(t => t.u).join();
+// The trigger that has just been put on top takes its place in turn order among the others of its batch
+function trigSort() {
+  const stk = G.stk || [], n = G.players.length, seat = new Map(trigList().map(t => [t.u, +t.p || 0])), idx = [];
+  stk.forEach((u, i) => { if (seat.has(u)) idx.push(i); });
+  const rank = u => (seat.get(u) - G.active + n) % n;
+  let k = idx.length - 1; if (k < 1) return;
+  const nu = stk[idx[k]], r = rank(nu);
+  for (; k > 0 && rank(stk[idx[k - 1]]) > r; k--) stk[idx[k]] = stk[idx[k - 1]];
+  stk[idx[k]] = nu;
+}
+const trigKey = f => f.x.abil.srcName + '\n' + f.x.abil.text;
+// One seat's triggers in the open batch, the one that would happen first in front; the same ability of cards with one name counts once
+function trigGroups(s) {
+  const gs = [];
+  for (const f of trigLive().filter(f => f.p === s).reverse()) {
+    const k = trigKey(f); let g = gs.find(g => g.k === k);
+    if (!g) { const sf = findInst(f.x.abil.src); gs.push(g = { k, name: f.x.abil.srcName, text: f.x.card.text || f.x.abil.text, cid: sf ? sf.x.card.id : '', n: 0 }); }
+    g.n++;
+  }
+  return gs;
+}
+function trigWants(s) {
+  const pl = G.players[s]; if (!pl || pl.bot || pl.lost) return false;
+  if (G.online && !(NET && NET.me === s)) return !(pl.pf && pl.pf.to === 0);
+  const b = $('#trigAsk'); return !b || b.checked;
+}
+// The seat that is putting its triggers in order now (the player whose turn it is first), or -1
+function trigSeat() {
+  if (!G || !G.rules || G.over || !G.tb || trigList().length < 2) return -1;
+  const n = G.players.length, done = Array.isArray(G.tbd) ? G.tbd : [];
+  for (let k = 0; k < n; k++) { const s = (G.active + k) % n; if (!done.includes(s) && trigWants(s) && trigGroups(s).length > 1) return s; }
+  return -1;
+}
+// keys: this seat's groups in the order they are to happen. Its triggers keep the places they have on the stack between them.
+function trigApply(s, keys) {
+  const stk = G.stk || [], mine = trigLive().filter(f => f.p === s), idx = mine.map(f => stk.indexOf(f.x.uid)).sort((a, b) => b - a), first = [];
+  for (const k of keys) first.push(...mine.filter(f => trigKey(f) === k).reverse());
+  for (const f of mine.slice().reverse()) if (!first.includes(f)) first.push(f);
+  idx.forEach((i, n) => { stk[i] = first[n].x.uid; });
+  G.tbd = [...(Array.isArray(G.tbd) ? G.tbd : []), s];
+}
+function trigSkip(s) { G.tbd = [...(Array.isArray(G.tbd) ? G.tbd : []), s]; if (trigSeat() < 0) trigClose(); render(); }      // the turn timer ran out on them: as the game found them
+let TRIG_Q = null;                                      // the question open on this screen: { s, sig }
+const trigSig = s => gameKey(G) + '|' + s + '|' + trigLive().map(f => f.x.uid).join();
+function trigStale() {                                  // the question is about a batch that is gone, or was settled for them
+  if (!TRIG_Q) return;
+  if (!$('#tgoOk')) { TRIG_Q = null; return; }
+  if (G && trigSeat() === TRIG_Q.s && trigSig(TRIG_Q.s) === TRIG_Q.sig) return;
+  TRIG_Q = null; closeOverlay();
+}
+function trigAsk(s) {
+  const gs = trigGroups(s), sig = trigSig(s); if (gs.length < 2) return;
+  TRIG_Q = { s, sig };
+  overlay(`<b>${esc(G.players[s].name)}: which of your triggers happens first?</b>
+    <div class="dim" style="margin:2px 0 8px">They triggered at the same time. The one at the top happens first. Drag a line to its place, or use the arrows.</div>
+    <div class="tgoList"></div>
+    <div class="row" style="align-items:center"><label class="dim tgoNo" title="They then happen in the order the game finds them. The Game menu has the box to be asked again: Ask the order of my triggers."><input type="checkbox" id="tgoNo"> Don't ask me again</label><button id="tgoOk" class="primary">Done</button></div>`, { must: true });
+  const box = $('#ovBox .tgoList'); let drag = -1;
+  const draw = () => {
+    box.innerHTML = gs.map((g, i) => `<div class="tgoRow" draggable="true" data-i="${i}"${g.cid ? ` data-prev="${esc(g.cid)}"` : ''}><span class="tgoN">${i + 1}</span><span class="tgoT"><b>${esc(g.name)}</b>${g.n > 1 ? ` <span class="dim">×${g.n}</span>` : ''}<span class="tgoX">${esc(oneLine(g.text, 240))}</span></span>` +
+      `<span class="tgoB">${i > 0 ? '<button data-mv="-1" title="Earlier">▲</button>' : ''}${i < gs.length - 1 ? '<button data-mv="1" title="Later">▼</button>' : ''}</span></div>`).join('');
+  };
+  const move = (i, j) => { j = Math.max(0, Math.min(j, gs.length - 1)); if (i === j || !gs[i]) return; const [g] = gs.splice(i, 1); gs.splice(j, 0, g); draw(); };
+  box.addEventListener('click', e => { const b = e.target.closest('button[data-mv]'), r = b && b.closest('.tgoRow'); if (r) move(+r.dataset.i, +r.dataset.i + +b.dataset.mv); });
+  box.addEventListener('dragstart', e => {
+    const r = e.target.closest && e.target.closest('.tgoRow'); if (!r) return;
+    e.stopPropagation(); drag = +r.dataset.i; r.classList.add('dragging'); e.dataTransfer.setData('text/plain', 'triggers'); e.dataTransfer.effectAllowed = 'move'; hidePreview();
+  });
+  const calm = () => $$('#ovBox .tgoRow.over, #ovBox .tgoRow.dragging').forEach(el => el.classList.remove('over', 'dragging'));
+  box.addEventListener('dragend', () => { drag = -1; calm(); });
+  box.addEventListener('dragover', e => {
+    const r = e.target.closest && e.target.closest('.tgoRow'); if (drag < 0) return;
+    e.preventDefault(); e.stopPropagation(); e.dataTransfer.dropEffect = 'move';
+    $$('#ovBox .tgoRow.over').forEach(o => { if (o !== r) o.classList.remove('over'); }); if (r) r.classList.add('over');
+  });
+  box.addEventListener('drop', e => {
+    if (drag < 0) return;
+    e.preventDefault(); e.stopPropagation();
+    const r = e.target.closest && e.target.closest('.tgoRow'), from = drag; drag = -1; calm();
+    move(from, r ? +r.dataset.i : gs.length - 1);
+  });
+  draw();
+  $('#tgoOk').onclick = () => {
+    const live = !!G && !!TRIG_Q && TRIG_Q.sig === sig && trigSig(s) === sig && trigSeat() === s, no = $('#tgoNo').checked;
+    TRIG_Q = null; closeOverlay();
+    if (no) { const b = $('#trigAsk'); if (b) b.checked = false; }
+    if (!live) { if (G) render(); return; }             // the table moved on while this was open
+    trigApply(s, gs.map(g => g.k));
+    log(`${G.players[s].name} puts their triggers in order: ${gs.map(g => g.name + (g.n > 1 ? ' ×' + g.n : '')).join(', then ')}`, 't');
+    if (trigSeat() < 0) trigClose();
+    render();
+  };
+}
+// True while the game waits for somebody to put their triggers in order. Called when nothing is resolving and no question is open.
+function trigTick() {
+  if (!G || !G.tb) return false;
+  const s = trigSeat();
+  if (s < 0) { TRIG_OLD = trigAll(); return false; }
+  if (canControl(s) && !TRIG_Q && !asking()) trigAsk(s);
+  return true;
+}
 function pushAbility(src, q, text, extra = {}) {
   const sc = src.card, what = extra.kind === 'act' ? 'ability' : 'trigger';
   if (extra.kind === 'trig' && G.rules && !extra.zc && ifFalseNow(src, q, text, extra.ctx)) return null;
@@ -14933,8 +14993,13 @@ function pushAbility(src, q, text, extra = {}) {
   a.abil = { src: src.uid, srcName: sc.name, text, ...extra };
   if (DRAWTRIG && extra.kind === 'trig') a.abil.fromDraw = true;
   if (LEAVING && extra.kind === 'trig' && !a.abil.lk) a.abil.lk = { ...LEAVING, self: LEAVING.uid === src.uid };      // what left, as it last was
+  const tb = extra.kind === 'trig' && G.rules ? (G.tb && TRIG_OLD !== trigAll() ? { tb: [...trigList(), { u: a.uid, p: q }], tbd: G.tbd } : { tb: [{ u: a.uid, p: q }] }) : null;
   G.players[q].z.stack.push(a); (G.stk = G.stk || []).push(a.uid);
   onStackPush(q);
+  if (tb) {                                             // it joins the triggers that happened since a player last had priority, in turn order
+    G.tb = tb.tb; if (tb.tbd) G.tbd = tb.tbd; trigSort();
+    const top = stackItems().slice(-1)[0]; if (top && top.p !== q && tb.tb.some(t => t.u === top.x.uid)) { G.passed = [top.p]; G.pstart = top.p; }      // whoever has the top one has passed, as with one trigger
+  }
   if (a.abil.fromDraw && q === G.active && G.rules && (phase() === 'upkeep' || phase() === 'draw')) { G.passed = []; G.pstart = q; }      // your own draw trigger in your own upkeep or draw step: you have priority first, as in the rules, so you can answer it
   log(`${sc.name} (${G.players[q].name}): ${what} goes on the stack — ${oneLine(nameIt(text, sc), 150)}`, 't');
   if (extra.kind === 'trig' && !extra.again) for (const by of extraTriggers(src, q)) { log(`${by}: that ability triggers an additional time`, 't'); pushAbility(src, q, text, { ...extra, again: true }); }
@@ -15034,6 +15099,7 @@ async function resolveTop(counter) {
   const s = stackItems(), f = s[s.length - 1]; if (!f) return;
   const gk = gameKey(G);
   resolving = gk;
+  trigClose();
   try {
     const x = f.x, c = x.card, uid = x.uid, type = (c.type || '').split(' // ')[0];
     const away = x.fb ? 'exile' : 'graveyard';
@@ -15111,7 +15177,7 @@ async function resolveTop(counter) {
       }
     }
     if (gameKey(G) !== gk) return;                                // the table moved on to another game while this was waiting for an answer
-    G.passed = []; G.pstart = G.active;
+    G.passed = []; G.pstart = G.active; delete G.epass; delete G.eok;
     if (G.blkGo && G.rules && phase() === 'block' && !stackItems().length && seatMine(G.active)) { delete G.blkGo; resolving = false; nextPhase(); }
     else if (G.endGo && G.rules && phase() === 'end' && !stackItems().length) { delete G.endGo; resolving = false; endTurn(); }
   } finally { if (resolving === gk) resolving = false; }
@@ -15122,10 +15188,11 @@ async function resolveTop(counter) {
 // of the stack once everyone has passed, and walks through upkeep and draw when nothing is happening.
 let tickBusy = false;      // false, or the id of the game whose top of stack the tick is resolving
 async function priorityTick() {
-  dropStaleQuestion();
+  dropStaleQuestion(); trigStale();
   if (!G || !G.rules || G.over || busyHere(tickBusy) || busyHere(resolving) || mullPending() || gateUp()) return;
   if (G.online && (!NET || NET.busy || NET.dirty)) return;
   if (asking()) return;                                           // someone is answering a question
+  if (trigTick()) return;                                         // someone is putting their triggers in order
   if (cmdPending()) { await cmdOffers(); return; }                // a commander was sent away: its owner is asked about the command zone before anything else goes on
   const stk = stackItems();
   if (!stk.length) {
@@ -15133,9 +15200,10 @@ async function priorityTick() {
     const ph = phase();
     if (G.blkGo && ph === 'block' && seatMine(G.active)) { delete G.blkGo; nextPhase(); return; }
     dmgGoTick();
+    ewGoTick();
     autoStepTick();
-    if ((ph === 'upkeep' || ph === 'draw') && seatMine(G.active) && !G.players[G.active].lost && !($('#stopUD').checked && canControl(G.active))) {
-      nextPhase(); if (phase() === 'draw' && !stackItems().length) nextPhase();
+    if ((ph === 'upkeep' || ph === 'draw') && seatMine(G.active) && !G.players[G.active].lost && !(canControl(G.active) && ($('#stopUD').checked || stopHas(G.active, 'mine', ph)))) {
+      nextPhase(); if (phase() === 'draw' && !stackItems().length && !(canControl(G.active) && stopHas(G.active, 'mine', 'draw'))) nextPhase();
     }
     return;
   }
@@ -15165,7 +15233,7 @@ async function priorityTick() {
 }
 setInterval(priorityTick, 450);
 // Skipping steps with nothing to do is checked more often than the rest, so it feels immediate
-setInterval(() => { try { if (!G || !G.rules || G.over || busyHere(tickBusy) || busyHere(resolving) || mullPending() || gateUp() || (G.online && (!NET || NET.busy || NET.dirty)) || asking() || cmdPending() || stackItems().length) return; autoStepTick(); } catch (e) { console.warn(e); } }, 110);
+setInterval(() => { try { if (!G || !G.rules || G.over || busyHere(tickBusy) || busyHere(resolving) || mullPending() || gateUp() || (G.online && (!NET || NET.busy || NET.dirty)) || asking() || cmdPending()) return; if (stackItems().length) { trigTick(); return; } autoStepTick(); } catch (e) { console.warn(e); } }, 110);
 /* Resolve all: priority is passed for this player until the stack is empty. Another player adding something stops it,
    so they can answer it themselves. */
 let RESALL = null;
@@ -15177,7 +15245,7 @@ function resAllFor(s) {
   return true;
 }
 async function doAct2(act) {
-  if (act === 'resall') { const s = prioSeat(); if (s < 0 || !canControl(s) || !stackItems().length) return false; RESALL = { p: s, seen: new Set(stackItems().map(f => f.x.uid)) }; log(`${G.players[s].name} passes until the stack has resolved (Resolve all)`); passPriority(s); return true; }
+  if (act === 'resall') { const s = prioSeat(); if (s < 0 || !canControl(s) || !stackItems().length || trigSeat() >= 0) return false; RESALL = { p: s, seen: new Set(stackItems().map(f => f.x.uid)) }; log(`${G.players[s].name} passes until the stack has resolved (Resolve all)`); passPriority(s); return true; }
   if (act === 'lobby') {
     if (!G || !G.online || !NET) return false;
     if (!G.over && !isHost()) { toast('Only the host can end the game for everyone before it is over', 3500); return false; }
@@ -15189,7 +15257,8 @@ async function doAct2(act) {
     if (t) toast(watchReport('player', t, true) ? 'Sent to the error log. Thanks!' : 'This game is not connected to a game server, so it could not be sent', 3600);
     return true;
   }
-  if (act === 'pass') { const s = prioSeat(); if (s < 0 || !canControl(s)) return false; log(`${G.players[s].name} passes priority`); passPriority(s); return true; }
+  if (act === 'pass') { const s = prioSeat(); if (s < 0 || !canControl(s) || trigSeat() >= 0) return false; log(`${G.players[s].name} passes priority`); passPriority(s); return true; }
+  if (act === 'ewpass') { const s = ewSeat(); if (s < 0 || !canControl(s)) return false; log(`${G.players[s].name} passes`); ewPass(s); return true; }
   return false;
 }
 
@@ -16500,6 +16569,7 @@ function nextPhase() {
   if (!G.rules) return;
   const cur = phase();
   if (stackItems().length) { if (!G.players[G.active].bot) toast('The stack has to empty first: everyone passes, then the top item resolves (rule 500.2)', 3600); return; }
+  if (!ewClear()) return;                                   // somebody else gets a say before this step ends
   // A block is checked as it is declared, once. What happens to a blocker afterwards does not take the block back: only
   // defenders who have not confirmed their blocks (bots are confirmed as they block) are checked here
   if (cur === 'block' && !G.blkDone) {
@@ -16657,6 +16727,7 @@ function endTurn() {
       endStepBegins();
       if (stackItems().length) { G.endGo = true; render(); return; }
     }
+    if (!ewClear()) { G.endGo = true; return; }               // somebody else acts in the end step first: the turn ends by itself once they have passed
     delete G.endGo;
     // Cleanup step (rule 514.1): the active player discards down to their maximum hand size before the turn can end
     const cur = G.players[G.active], hs = cur.z.hand.length;
@@ -16968,7 +17039,9 @@ function combatDamageStep() {
 function renderRulesUI() {
   const on = !!G.rules, ph = phase();
   $('#rulesOn').checked = on;
-  $('#phases').innerHTML = on ? PHASES.map(([k, l]) => `<span class="${k === ph ? 'on' : ''}">${l}</span>`).join('') + (G.day === 'day' ? '<span title="It is day. If the player whose turn it is casts no spells, it becomes night next turn.">☀ day</span>' : G.day === 'night' ? '<span title="It is night. If the player whose turn it is casts two or more spells, it becomes day next turn.">🌙 night</span>' : '') : '';
+  $('#phases').innerHTML = on ? phasesHTML() + (G.day === 'day' ? '<span title="It is day. If the player whose turn it is casts no spells, it becomes night next turn.">☀ day</span>' : G.day === 'night' ? '<span title="It is night. If the player whose turn it is casts two or more spells, it becomes day next turn.">🌙 night</span>' : '') : '';
+  { const st = $('#stepTrack'); if (st) { st.innerHTML = on && !G.over ? phasesHTML(true) : ''; st.classList.toggle('theirs', !(G.players[G.active] && !G.players[G.active].bot && canControl(G.active))); } }
+  { const sb = $('#stopsBox'); if (sb) sb.innerHTML = on ? stopsHTML() : ''; }
   const nb = $('#nextBtn'); nb.style.display = on ? '' : 'none';
   $('#atkBox').innerHTML = on ? attackBoxHTML() : '';
   { const ub = $('#undoBtn'), s = mySeat(); if (ub) ub.style.display = on && s >= 0 && !G.over && undoableMana(s) ? '' : 'none'; }
@@ -16978,18 +17051,22 @@ function renderRulesUI() {
   // When the button is not yours to press it turns grey and says what is going on instead: whose step it is, or who has priority
   const apN = G.players[G.active], myTurn = !!apN && !apN.bot && canControl(G.active);
   const blockingBot = !!apN && apN.bot && ph === 'block' && attackers().some(a => { const d = G.players[a.x.atkP]; return d && !d.bot && !d.lost && canControl(a.x.atkP); });
-  const stkN = stackItems().length, prio = prioSeat();
+  const stkN = stackItems().length, prio = prioSeat(), trg = stkN ? trigSeat() : -1;      // trg: the seat putting its triggers in order
   const bw = ph === 'block' ? blockWaiters() : [], bwMine = bw.find(d => canControl(d));
   const dp = ph === 'block' && !bw.length && !G.blkDone ? dmgPeople() : [], dw = dp.length ? dmgWaiters() : [], dwMine = dw.find(d => canControl(d));
-  const passMine = !!stkN && prio >= 0 && canControl(prio) && !G.over;      // something on the stack and the priority is yours: this button passes it
-  const usable = passMine || ((bw.length ? bwMine != null : dp.length ? (G.atkPass ? dwMine != null : myTurn) : (myTurn || blockingBot)) && !stkN && !G.over);
+  const passMine = !!stkN && prio >= 0 && canControl(prio) && !G.over && trg < 0;      // something on the stack and the priority is yours: this button passes it
+  const ew = !stkN && !G.over ? ewWaiters() : [], ewMine = ew.length && canControl(ew[0]) ? ew[0] : null;      // the active player has passed and somebody else acts before the step ends
+  const usable = passMine || ewMine != null || (!ew.length && (bw.length ? bwMine != null : dp.length ? (G.atkPass ? dwMine != null : myTurn) : (myTurn || blockingBot)) && !stkN && !G.over);
   nb.disabled = !usable; nb.classList.toggle('waiting', !usable);
-  nb.dataset.act = passMine ? 'pass' : 'nextphase';
+  nb.dataset.act = passMine ? 'pass' : ewMine != null ? 'ewpass' : 'nextphase';
   { const lb = $('#lobbyBtn'); if (lb) lb.style.display = G.online && NET && (G.over || isHost()) ? '' : 'none'; }
   { const rb = $('#resAllBtn'); if (rb) rb.style.display = passMine && !RESALL ? '' : 'none'; }
   if (passMine) {
     nb.textContent = `${!G.online && G.players.filter(q => !q.bot && !q.lost).length > 1 ? G.players[prio].name + ': ' : ''}Pass priority ▶`;
     nb.title = 'Nothing to respond with: let it resolve. Or cast an instant or use an ability first.';
+  } else if (ew.length) {
+    if (ewMine != null) { nb.textContent = `${!G.online && G.players.filter(q => !q.bot && !q.lost).length > 1 ? G.players[ewMine].name + ': ' : ''}Pass ▶`; nb.title = `${apN ? apN.name : 'The other player'} is about to leave the ${STEP_NAME[ph] || ph}. Cast an instant or use an ability first, or pass.`; }
+    else { nb.textContent = `Waiting for ${G.players[ew[0]].name}`; nb.title = `${G.players[ew[0]].name} may act before the ${STEP_NAME[ph] || ph} ends`; }
   } else if (bw.length && !stkN && !G.over) {
     if (bwMine != null) { nb.textContent = `${G.players.filter(q => !q.bot).length > 1 ? G.players[bwMine].name + ': ' : ''}Done blocking ▶`; nb.title = 'Press once you have chosen your blockers (or none). Combat damage comes after every defending player has.'; }
     else { nb.textContent = `Waiting for ${bw.map(d => G.players[d].name).join(' and ')} to block`; nb.title = 'The defending players choose their blockers and pass first'; }
@@ -17000,8 +17077,8 @@ function renderRulesUI() {
   } else
   if (!usable) {
     const STEP = { upkeep: 'Upkeep', draw: 'Draw step', main1: 'Main phase', attack: 'Attacking', block: 'Blocking', damage: 'Combat damage', main2: 'Second main', end: 'End step' };
-    nb.textContent = G.over ? 'Game over' : stkN ? (prio >= 0 ? `${G.players[prio].name} has priority` : 'Resolving…') : `${apN ? apN.name : ''} · ${STEP[ph] || ph}`;
-    nb.title = G.over ? '' : stkN ? 'Something is on the stack: it has to resolve before the game moves on' : `It is ${apN ? apN.name : 'another player'}'s turn`;
+    nb.textContent = G.over ? 'Game over' : trg >= 0 ? `${G.players[trg].name}: ordering triggers` : stkN ? (prio >= 0 ? `${G.players[prio].name} has priority` : 'Resolving…') : `${apN ? apN.name : ''} · ${STEP[ph] || ph}`;
+    nb.title = G.over ? '' : trg >= 0 ? `Several of ${G.players[trg].name}'s triggers happened at the same time: they choose which happens first` : stkN ? 'Something is on the stack: it has to resolve before the game moves on' : `It is ${apN ? apN.name : 'another player'}'s turn`;
   } else nb.title = 'Go on to the next step';
   $('#phaseHint').textContent = {
     upkeep: 'Upkeep. Instants and abilities can be used here.', draw: 'Draw step.',
@@ -17015,7 +17092,7 @@ function renderRulesUI() {
   if (ap && ap.bot) $('#phaseHint').textContent = ph === 'block' && humansDefending()
     ? `${ap.name} (bot) is attacking. Choose your blockers, then press "Done blocking".`
     : `${ap.name} (bot) is playing…`;
-  // The stack sits at the top right of the table, as cards: oldest on the left, the one that resolves next in
+  // The stack sits at the top of the column at the right of the table, as cards: oldest on the left, the one that resolves next in
   // front on the right. What it targets and who has priority are written under it, and the buttons under that.
   const stk = stackItems(), s = prioSeat(), box = $('#stackBox');
   box.classList.toggle('on', !!stk.length);
@@ -17028,9 +17105,9 @@ function renderRulesUI() {
     (tg.some(Boolean) ? `<br><span style="color:var(--gold)">→ ${esc(tg.filter(Boolean).map(tgName).join(', '))}</span>` : '') +
     (tx.paid ? `<br><small class="dim">paid ${esc(tx.paid)}</small>` : '') +
     (stk.length > 1 ? `<br><small class="dim">Stack: ${stk.length} — this one resolves first</small>` : '') +
-    `<br>${s >= 0 ? `Priority: <b>${esc(G.players[s].name)}</b>` : '<span class="dim">Everyone has passed: resolving…</span>'}</div>`;
+    `<br>${trigSeat() >= 0 ? `<b>${esc(G.players[trigSeat()].name)}</b> is putting their triggers in order` : s >= 0 ? `Priority: <b>${esc(G.players[s].name)}</b>` : '<span class="dim">Everyone has passed: resolving…</span>'}</div>`;
   const btns = '';      // passing priority is the button beside the stack (the next-step button)
-  box.innerHTML = `<div class="stkcards">${cards}</div>${info}${btns}`;
+  box.innerHTML = `<div class="stkcards" style="--n:${Math.max(1, stk.length - 1)}">${cards}</div>${info}${btns}`;
 }
 function attackBoxHTML() {
   const p = G.active, pl = G.players[p];
@@ -17105,12 +17182,13 @@ function canDoSomething(p) {
     if (zone === 'hand' && abilitiesOf(x.card).some(a => a.zone === 'hand')) return true;
   }
   try { const tc = topCard(p); if (tc && tc.play && playableNow(tc.x, p, 'library')) return true; } catch (e) { return true; }
-  if (pl.z.battlefield.some(x => { try { return usableNow(x, p) || manaAbReady(x, p); } catch (e) { return true; } })) return true;
+  if (pl.z.battlefield.some(x => { try { return usableNow(x, p) || manaByHand(x, p); } catch (e) { return true; } })) return true;
   return pl.z.graveyard.some(x => flashbackCost(x.card) || flashbackWords(x.card) || beamCost(x.card) || abilitiesOf(x.card).some(a => a.zone === 'graveyard') || (/\bLand\b/.test(x.card.type || '') && gyLands(p)));
 }
 const AS = { key: '', at: 0 };
 function autoStepTick() {
   if (!$('#autoStep') || !$('#autoStep').checked || !G || G.over || mullPending() || cmdPending() || gateUp() || atkSel != null || stackItems().length) return;
+  if (ewOpen() && ewWaiters().length) return;                 // the others are having their say
   const p = G.active, pl = G.players[p], ph = phase(); if (!pl || pl.lost) return;
   let idle = false;
   if (pl.bot) {                                               // a bot is attacking people who have nothing to block with
@@ -17124,6 +17202,7 @@ function autoStepTick() {
     else if (ph === 'damage') idle = true;
     else if (ph === 'end') idle = pl.z.hand.length <= (G.rules ? maxHand(p) : 7);
     if (idle && !/^main/.test(ph) && couldAct(p)) idle = false;      // something you could cast or use: the game stops for you
+    if (idle && stopHas(p, 'mine', ph)) idle = false;         // a stop you set on this step
   }
   const key = `${G.gid}|${G.turn}|${p}|${ph}|${G.seq || 0}`;
   if (!idle) { AS.key = ''; return; }
@@ -17815,7 +17894,32 @@ setInterval(() => { try { chatRender(); chatBubbles(); } catch (e) { } }, 800);
 setInterval(() => { try { if (NET && NET.data && $('#play').classList.contains('on')) { const cids = G && G.online ? G.players.map(pl => pl.cid) : ((NET.data.lobby && NET.data.lobby.seats) || []).map(s => s.cid), sig = cids.map(c => isAway(c) ? 1 : 0).join(''); if (NET.awaySig != null && NET.awaySig !== sig) { if (G && G.online) render(); else if (!G) renderLobby(); } NET.awaySig = sig; } } catch (e) { } }, 5000);
 /* ---------- Like Arena: what you can play glows, arrows show targets and attacks ---------- */
 const mySeat = () => !G ? -1 : G.online ? (NET ? NET.me : -1) : (G.players[G.viewHand] && !G.players[G.viewHand].bot ? G.viewHand : -1);
-const hasPrio = p => { const s = prioSeat(); return s === p || (s === -1 && p === G.active && !stackItems().length); };
+// Who may cast or activate right now. With something on the stack: whoever is being asked. With nothing on it: the player
+// whose turn it is, or, once they have passed, whoever is asked before the step ends; in combat also the defending players
+// while they block and while they pass to damage.
+/* Casting a spell, playing a land or using an ability takes priority (rule 117.1). This is asked where a player's own
+   double-click, drag or menu choice starts one; what a card effect casts for you, and what a bot does, does not come
+   through here. With "Allow changes by hand" ticked the table decides for itself. Says why not, and returns false. */
+function prioGate(p, what) {
+  if (!G || !G.rules || G.over || !G.players[p] || hasPrio(p)) return true;
+  if ($('#byHand') && $('#byHand').checked) return true;
+  const stk = stackItems().length, q = prioSeat(), ap = G.players[G.active], w = ewOpen() ? ewSeat() : -1, st = STEP_NAME[phase()] || phase(), ts = trigSeat();
+  const why = ts >= 0 ? `${G.players[ts].name} is putting their triggers in order`
+    : stk ? (q >= 0 ? `${G.players[q].name} has priority. Wait until they have passed` : 'what is on the stack is resolving')
+    : w >= 0 ? (p === G.active ? `you have passed, and ${G.players[w].name} acts before the ${st} ends` : `${G.players[w].name} acts first`)
+    : p === G.active ? 'you have passed to combat damage, and the other players pass first'
+    : `it is ${ap ? ap.name : 'another player'}'s ${st} and nothing is on the stack. You get to act when a spell or ability is on the stack, in their end step, before combat damage, and in any step you put a stop on (Game menu)`;
+  toast(`${G.players[p].name} can't ${what || 'do that'} now: ${why}`, 4600);
+  return false;
+}
+const hasPrio = p => {
+  if (PRIO_AS === p) return true;
+  if (G.tb && trigSeat() >= 0) return false;              // triggers are still being put in order
+  if (stackItems().length) return prioSeat() === p;
+  if (ewOpen() && ewWaiters().length) return ewSeat() === p;
+  if (phase() === 'block' && !G.blkDone) { const dw = dmgWaiters(); if (blockWaiters().includes(p) || dw.includes(p)) return true; if (G.atkPass && dw.length) return false; }
+  return p === G.active;
+};
 function playableNow(x, p, zone) {
   const c = x.card, type = (c.type || '').split(' // ')[0], pl = G.players[p];
   const myMain = p === G.active && /^main/.test(phase()) && !stackItems().length;
@@ -17887,8 +17991,6 @@ const HINT = { sig: '', play: new Set(), act: new Set() };
   .ci.canact{box-shadow:0 0 0 2px #ffd166cc,0 0 11px 3px #ffd16688;border-radius:6%}
   .ci.canatk{box-shadow:0 0 0 2px #ff9f43f0,0 0 13px 4px #ff9f43aa;border-radius:6%}
   .zzz{position:absolute;left:3px;bottom:3px;background:#1b2a4acc;border:1px solid #7f9bff99;color:#bcd0ff;font-size:10px;font-weight:700;font-style:italic;padding:0 4px;border-radius:6px;pointer-events:none;letter-spacing:.5px}
-  .wedge .zzz{font-size:max(7px,calc(var(--cw)*.2));padding:0 2px;border-width:1px;left:1px;bottom:1px}
-  .wedge .lcount{font-size:max(8px,calc(var(--cw)*.2));padding:0 3px}
   #arrowLayer{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:850}
   #tmrPill{position:fixed;left:50%;top:8px;transform:translateX(-50%);z-index:950;background:#3a1d1d;border:1px solid #e5484d;color:#ffd7d7;border-radius:16px;padding:4px 14px;font-size:13px;font-weight:600;display:none}
   .mullhand{--cw:150px;width:min(900px,88vw);padding:6px 4px 10px;box-sizing:border-box}`; document.head.appendChild(st); })();
@@ -18021,11 +18123,13 @@ function earnTimeout(pl) {
 }
 function waitingOn() {
   if (!G || G.over) return null;
+  { const t = trigSeat(); if (t >= 0) return { seat: t, kind: 'ord' }; }
   const s = prioSeat();
   if (s >= 0) return G.players[s].bot ? null : { seat: s, kind: 'prio' };
   if (stackItems().length) return null;
   const ap = G.players[G.active];
   if (phase() === 'block') { const d = blockWaiters()[0]; if (d != null) return { seat: d, kind: 'block' }; const d2 = dmgWaiters()[0]; if (d2 != null) return { seat: d2, kind: 'dmg' }; }
+  { const e = ewSeat(); if (e >= 0) return { seat: e, kind: 'ew' }; }
   return ap.bot ? null : { seat: G.active, kind: 'turn' };
 }
 function ropeShow(w, left) {
@@ -18055,6 +18159,8 @@ function turnTimerTick() {
     if (w.kind === 'prio') { log(`⏳ ${nm} ${why}: priority passes for them`, 't'); passPriority(w.seat); }
     else if (w.kind === 'block') { log(`⏳ ${nm} ${why}: no more blockers`, 't'); blockDone(w.seat, true); }
     else if (w.kind === 'dmg') { log(`⏳ ${nm} ${why}: they pass`, 't'); dmgDone(w.seat); }
+    else if (w.kind === 'ew') { log(`⏳ ${nm} ${why}: they pass`, 't'); ewPass(w.seat); }
+    else if (w.kind === 'ord') { log(`⏳ ${nm} ${why}: their triggers happen in the order the game found them`, 't'); trigSkip(w.seat); }
     else { log(`⏳ ${nm} ${why}: their turn ends`, 't'); endTurn(); }
   };
   if (away) { if (gone > 1500) moveOn('is away'); return; }
@@ -18289,7 +18395,7 @@ function endCard() {
   const win = G.players.find(pl => !pl.lost), me1 = mySeat();
   const rows = G.players.map((pl, i) => `<tr style="${pl === win ? 'color:var(--gold,#d9b65a);font-weight:700' : 'opacity:.75'}"><td style="text-align:left;padding:2px 10px">${pl === win ? '🏆 ' : ''}${esc(pl.name)}${pl.bot ? ' <span class="dim">(bot)</span>' : ''}${pl.forfeit ? ' <span class="dim">(forfeit)</span>' : ''}</td><td>${pl.life} life</td><td style="padding-left:10px">${pl.z.battlefield.length} permanents</td></tr>`).join('');
   b.innerHTML = `<div style="font-size:24px;font-weight:800;color:var(--gold,#d9b65a)">${win ? (me1 >= 0 && G.players[me1] === win ? 'Victory!' : me1 >= 0 && !G.players[me1].bot ? 'Defeat' : esc(win.name) + ' wins') : 'Game over'}</div>
-    <div class="dim" style="margin:4px 0 12px">${win ? esc(win.name) + ' wins' : 'Nobody is left'} · turn ${G.turn}</div>
+    <div class="dim" style="margin:4px 0 12px">${win ? esc(win.name) + ' wins' : 'Nobody is left'} · turn ${esc(G.turn)}</div>
     <table style="margin:0 auto 14px;font-size:13px;border-collapse:collapse">${rows}</table>
     <div class="row" style="justify-content:center;gap:8px"><button id="endClose">Look at the table</button>${G.online ? '<button id="endLeave">Leave room</button><button class="primary" id="endLobby">↩ Back to lobby</button>' : '<button class="primary" id="endNew">New game</button>'}</div>`;
   b.style.display = 'block';
