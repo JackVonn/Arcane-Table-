@@ -35,7 +35,9 @@ window.addEventListener('load', () => setTimeout(async () => {
     ok('no commander shown with the hand while it is on the battlefield', !document.querySelector('#handbar .ci.cmdr'));
     // it dies, goes back to the command zone, and costs 2 more
     cz.dmg = 9; render(); await settle();
-    ok('it returns to the command zone when it dies', (findInst(cz.uid) || {}).zone === 'command');
+    ok('when it dies it waits in the graveyard: its owner is asked, and the game does not send it to the command zone by itself', (findInst(cz.uid) || {}).zone === 'graveyard' && G.cmdAsk.length === 1, (findInst(cz.uid) || {}).zone);
+    confirmBox = async () => true; await cmdOffers();      // "Command zone"
+    ok('"Command zone": it returns there', (findInst(cz.uid) || {}).zone === 'command');
     ok('the hand bar shows the commander tax', !!inHand() && inHand().dataset.tax === '+2', inHand() && inHand().dataset.tax);
     inHand().dispatchEvent(new MouseEvent('dblclick', { bubbles: true })); await wait(200); await settle();
     ok('second cast costs 2 more (5 lands)', (findInst(cz.uid) || {}).zone === 'battlefield' && G.players[0].z.battlefield.filter(x => x.tapped && x.card.name === 'Mountain').length === 8);

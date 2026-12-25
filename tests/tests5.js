@@ -45,7 +45,9 @@ window.addEventListener('load', () => setTimeout(async () => {
     ok('clicking it again closes it', document.querySelectorAll('#boards .pboard').length === 0);
     const h0 = G.players[0].z.hand.length;
     document.querySelector('#bfSeats .bfseat[data-p="0"] .wslot[data-zone="library"]').click(); await wait(100);
-    ok('clicking my library draws a card', G.players[0].z.hand.length === h0 + 1);
+    ok('with the rules on, clicking my library does not draw: cards are drawn by the game', G.players[0].z.hand.length === h0);
+    $('#byHand').checked = true; document.querySelector('#bfSeats .bfseat[data-p="0"] .wslot[data-zone="library"]').click(); await wait(100); $('#byHand').checked = false;
+    ok('…with "Allow changes by hand" ticked, clicking my library draws a card', G.players[0].z.hand.length === h0 + 1);
     const land = G.players[0].z.battlefield.find(x => x.card.name === 'Forest' && !x.tapped);
     document.querySelector(`#bfSeats .ci[data-uid="${land.uid}"]`).click(); await wait(100);
     ok('clicking a land taps it for mana', land.tapped && G.players[0].pool && G.players[0].pool.G === 1);

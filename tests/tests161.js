@@ -14,7 +14,7 @@ window.addEventListener('load', () => setTimeout(async () => {
     // eval / w.eval below only run strings written in this test (the second tab is driven that way, as in tests41.js): no outside data goes in
     const MK = (name) => `(() => { const c = { id: 'tst-forest', name: 'Forest', mana: '', cmc: 0, type: 'Basic Land — Forest', text: '({T}: Add {G}.)', pt: '', loy: '', img: '', sm: '', back: '' };
       Cards.add([c]); for (const nm of ${JSON.stringify(name)}) if (!decks.some(d => d.name === nm)) { const d = newDeck(nm, 'casual'); d.cards = [{ id: c.id, n: 40, cmdr: false }]; if (!decks.includes(d)) decks.push(d); } })()`;
-    const DECKS_MIKE = MK(['Test deck', 'Second deck']), DECKS_HELDA = MK(['Test deck']);       // Helda has no "Second deck"
+    const DECKS_MIKE = MK(['Test deck', 'Second deck']), DECKS_HELDA = MK(['Test deck']) + '; (() => { for (let i = decks.length - 1; i >= 0; i--) if (decks[i].name !== "Test deck") decks.splice(i, 1); })()';       // Helda has no "Second deck" (the two windows share one browser's storage here, so she can pick up Mike's deck from it: take it off her list)
     const MAKE = n => `(async () => { confirmBox = async () => true; const pr = profEdit(null); $('#peName').value = '${n}'; $('#peOk').click(); await pr; })()`;
 
     // ---- Mike makes a room ----
@@ -104,6 +104,8 @@ window.addEventListener('load', () => setTimeout(async () => {
     ok('Mike leaves the room', await until(() => !NET), String(!!NET));
     ok('Helda is the host now (never a bot) and the bots are still there', await until(() => W(`NET.data.lobby.host === clientId() && NET.data.lobby.seats.filter(s => s.bot).length === 2 && NET.data.lobby.seats.length === 3`)), W(`JSON.stringify(NET.data.lobby.seats.map(s => [s.name, !!s.bot])) + ' host ' + NET.data.lobby.host`));
     ok('Helda gets the Add bot button and the Remove buttons', await until(() => W(`!!$('#jAddBot') && !!$('#jBotDeck') && document.querySelectorAll('[data-rmbot]').length === 2`)));
+    // the two windows share one browser's storage: her page can read Mike's "Second deck" back from it a moment late. Take it off her list first, as the earlier line did
+    W(`for (let i = decks.length - 1; i >= 0; i--) if (decks[i].name !== 'Test deck') decks.splice(i, 1); renderLobby()`); await wait(300);
     ok('her dropdown lists only her own decks', W(`[...$('#jBotDeck').options].map(o => o.textContent).join('|')`) === 'a random deck of mine|Test deck (40) · G', W(`[...$('#jBotDeck').options].map(o => o.textContent).join('|')`));
     await wait(1200);
     ok('Helda\'s deck is in her seat again', await until(() => W(`NET.data.lobby.seats.filter(s => !s.bot).every(s => Array.isArray(s.entries))`)));

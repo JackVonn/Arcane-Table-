@@ -143,7 +143,8 @@ window.addEventListener('load', () => setTimeout(async () => {
     start(); put(anaf, 0); a = put(bear, 1); moveInst(a.uid, 1, 'graveyard'); x = give(bear, 1); moveInst(x.uid, 1, 'graveyard'); y = give(shock, 1); moveInst(y.uid, 1, 'graveyard'); b = put(bear, 0); moveInst(b.uid, 0, 'graveyard'); await settle();
     ok('Anafenza: an opponent\'s creature that dies and creature cards from elsewhere, nothing else', where(a) === 'exile' && where(x) === 'exile' && where(y) === 'graveyard' && where(b) === 'graveyard', `${where(a)} ${where(x)} ${where(y)} ${where(b)}`);
     start(); put(rip, 0); a = put(bear, 1); a.cmdr = true; moveInst(a.uid, 1, 'graveyard'); await settle();
-    ok('…a commander goes to the command zone instead', where(a) === 'command', where(a));
+    ok('…a commander is exiled, and its owner may put it into the command zone instead (asked, "yes")', where(a) === 'exile' && (G.cmdAsk || []).length === 1, where(a)); await cmdOffers();
+    ok('…which it does', where(a) === 'command', where(a));
     start(); a = put(bear, 1); want = [{ uid: a.uid }]; await cast(flame, 0, 'RCC');
     ok('"If a creature dealt damage this way would die this turn, exile it instead"', where(a) === 'exile', where(a));
     start(); a = put(bear, 1); b = put(goblin, 0); y = put(beast, 1); await cast(sweep, 0, 'RCC');

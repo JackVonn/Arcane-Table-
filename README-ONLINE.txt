@@ -604,8 +604,12 @@ YOUR COMMANDER
   like in Arena. Double-click it (or drag it onto your battlefield) to cast
   it. It is still in the command zone: it is not a card in your hand, so it
   never counts towards the 7-card hand size and is never discarded.
-- When it dies or is exiled it goes back there, and a "tax +2" tag shows how
-  much more it costs each time.
+- When it dies, is exiled, or goes to a hand or a library, you are asked
+  whether it goes back to the command zone instead: "Command zone" or "Leave
+  it in your graveyard" (or exile, hand, library). Whatever you pick, a "tax +2"
+  tag shows how much more it costs each time it is cast from the command zone.
+  A bot always puts its commander back. Cards you move yourself (right-click,
+  dragging) are not asked about.
 - It is also in the COMMAND slot at the left of your battlefield.
 
 YOUR COMPANION
@@ -633,8 +637,9 @@ BATTLEFIELD TABLE VIEW
   jumps to any player; the gold dot is whose turn it is.
 - Each seat: lands nearest the player, artifacts / enchantments /
   planeswalkers in the middle, creatures in front. Library and graveyard on
-  the right, command zone and exile on the left. Click the library to draw,
-  the graveyard or exile to look through it.
+  the right, command zone and exile on the left. The game draws your cards
+  (draw step, card effects); to draw one yourself, tick "Allow changes by hand"
+  and click the library. Click the graveyard or exile to look through it.
 - Click a life total to open that player's full board beside the table
   (life buttons, mulligan, search library). Click it again to close it.
 - With 2 players both boards are always on screen.

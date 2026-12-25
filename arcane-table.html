@@ -75,7 +75,6 @@ label{color:var(--dim)}
 .tile{position:relative;cursor:pointer;border-radius:5%;transition:transform .12s}
 .tile:hover{transform:translateY(-3px)}
 .tile img,.tile .frame{width:100%;display:block;border-radius:4.75%;box-shadow:0 4px 14px #0009}
-.tile .rank{position:absolute;top:6px;left:6px;background:#000c;color:var(--gold);font-size:11px;padding:1px 6px;border-radius:9px;border:1px solid #d8b35a66}
 .tile .indeck{position:absolute;top:6px;right:6px;background:var(--green);color:#03140a;font-weight:700;font-size:12px;padding:1px 7px;border-radius:9px}
 #gridWrap{position:relative;flex:1;display:flex;min-height:0}
 .pgArrow{position:absolute;top:50%;transform:translateY(-50%);z-index:5;width:46px;height:74px;border-radius:12px;font-size:24px;padding:0;background:#161a23cc;border:1px solid var(--line);color:var(--gold);opacity:.55;box-shadow:0 6px 18px #000a;transition:opacity .15s,transform .15s}
@@ -862,16 +861,16 @@ function askText(title, def = '', placeholder = '') {
     inp.onkeydown = e => { if (e.key === 'Enter') done(inp.value.trim()); if (e.key === 'Escape') no(); };
   });
 }
-function confirmBox(msg) {
-  if (actGone()) return Promise.resolve(false);
-  const undo = actAsk();
+function confirmBox(msg, yesLabel = 'OK', noLabel = 'Cancel', must = false) {
+  if (!must && actGone()) return Promise.resolve(false);
+  const undo = must ? false : actAsk();
   return new Promise(res => {
-    overlay(`<div>${esc(msg)}</div><div class="row"><button id="cNo">Cancel</button><button id="cOk" class="primary">OK</button></div>`);
+    overlay(`<div>${esc(msg)}</div><div class="row"><button id="cNo">${esc(noLabel)}</button><button id="cOk" class="primary">${esc(yesLabel)}</button></div>`, { must });
     let said = false;
     const say = v => { if (said) return; said = true; closeOverlay(); res(v); };
     const no = () => { if (said) return; if (undo && ACT) ACT.cancelled = true; say(false); };
     if (undo) $('#cNo').textContent = TAKE_BACK;
-    onDismiss(no);                          // clicked away: the same as Cancel, never a hang
+    if (!must) onDismiss(no);               // clicked away: the same as Cancel, never a hang (a question that must be answered stays until it is)
     $('#cOk').onclick = () => say(true);
     $('#cNo').onclick = no;
   });
@@ -1514,7 +1513,6 @@ function renderBrowse() {
   const from = browsePage * PAGE, page = browseResults.slice(from, from + PAGE), total = Math.max(browseTotal, browseResults.length), pages = Math.max(1, Math.ceil(total / PAGE));
   $('#grid').innerHTML = page.map((c, k) =>
     `<div class="tile" data-i="${from + k}" data-prev="${c.id}">${faceHTML(c, false)}${flipBtn(c)}` +
-    `<span class="rank">${$('#order').value === 'edhrec' && c.rank ? '#' + c.rank.toLocaleString() : from + k + 1}</span>` +
     (inDeck.get(c.id) ? `<span class="indeck">${inDeck.get(c.id)}</span>` : '') + `</div>`).join('');
   if (!searching) $('#bstatus').textContent = total
     ? `Cards ${(from + 1).toLocaleString()}–${(from + page.length).toLocaleString()} of ${total.toLocaleString()}${pages > 1 ? ` · page ${browsePage + 1} of ${pages}` : ''}. ${Cards.byId.size.toLocaleString()} cards cached on this computer.`
@@ -3118,14 +3116,49 @@ function draw(p, n = 1) {
 const taxName = c => ((c.band && Cards.byId.get(c.band)) || c).name;      // a card cast as its other face is still that card
 function cname(x, from, to) { return (PUBLIC.has(from) || PUBLIC.has(to)) && !x.faceDown ? x.card.name : 'a card'; }
 // Puts a permanent into its owner's graveyard. A commander dies like anything else — its own "dies" ability and
-// everyone's "whenever a creature dies" see it — and then goes to the command zone (rule 903.9a).
+// everyone's "whenever a creature dies" see it — and its owner is then asked whether it goes to the command zone instead (rule 903.9a): moveInst sets that up.
+/* ---------- A commander that changes zones (rules 903.9a and 903.9b) ----------
+   When a commander would be put into a graveyard or exile, or into a hand or library, from anywhere, its owner MAY put it into the command zone instead. The game used to do that by itself. Now
+   moveInst leaves the card where it went (so what watches it arrive or leave sees it, as before) and notes it in G.cmdAsk; cmdOffers() asks the owner at the next safe moment: after each step of a
+   spell or ability, when a spell has finished resolving, and at every tick. A bot says yes. While a question is open nothing else goes on (priorityTick and the bots wait for it).
+   Not asked: a card you moved yourself (right-click, dragging: you chose the place), a card taken out of the command zone, and a card drawn. */
+const CMD_ZONES = new Set(['hand', 'graveyard', 'exile', 'library']);
+let cmdBusy = false, CMD_QUIET = 0;
+function cmdOfferFor(x, from, to) {
+  if (!G || !G.rules || CMD_QUIET || DEALING || !x.cmdr || x.token || x.copy || x.abil || !CMD_ZONES.has(to) || from === to || from === 'command') return;
+  const own = G.players[x.owner]; if (!own || own.lost) return;
+  G.cmdAsk = (G.cmdAsk || []).filter(e => e.uid !== x.uid); G.cmdAsk.push({ uid: x.uid, p: x.owner });
+}
+const cmdPending = () => !!(G && G.cmdAsk && G.cmdAsk.length);
+function askCommander(x, zone, p) {
+  const place = { hand: 'your hand', graveyard: 'your graveyard', exile: 'exile', library: 'your library' }[zone] || ZLABEL[zone].toLowerCase();
+  const who = !G.online && G.players.filter(q => !q.bot).length > 1 ? G.players[p].name + ': ' : '';
+  return confirmBox(`${who}${x.card.name}, your commander, went to ${place}. Put it into the command zone instead?`, 'Command zone', `Leave it in ${place}`, true);
+}
+// Asks the owner of every commander waiting in G.cmdAsk, one after the other. A person at another computer is asked on their own screen (this computer leaves that one alone).
+async function cmdOffers() {
+  if (cmdBusy || !cmdPending() || !G || !G.rules || G.over) return;
+  cmdBusy = true; const gk = gameKey(G);
+  try {
+    for (let n = 0; n < 60 && G && gameKey(G) === gk && cmdPending(); n++) {
+      const e = G.cmdAsk[0], f = findInst(e.uid), pl = G.players[e.p];
+      if (!f || !pl || pl.lost || !CMD_ZONES.has(f.zone)) { G.cmdAsk.shift(); continue; }      // it has gone somewhere else since: nothing is left to ask
+      if (pl.bot ? !botDriver() : !canControl(e.p)) return;
+      const yes = pl.bot ? true : await askCommander(f.x, f.zone, e.p);
+      if (!G || gameKey(G) !== gk) return;
+      const i = G.cmdAsk.findIndex(q => q.uid === e.uid); if (i < 0) continue;
+      G.cmdAsk.splice(i, 1);
+      const cur = findInst(e.uid);
+      if (!cur || cur.zone !== f.zone) continue;
+      if (yes) { moveInst(e.uid, e.p, 'command'); log(`${pl.name} puts ${cur.x.card.name} into the command zone instead of ${ZLABEL[f.zone].toLowerCase()} (rule 903.9)`, 't'); }
+      else log(`${pl.name} leaves ${cur.x.card.name} in ${f.zone === 'exile' ? 'exile' : 'the ' + f.zone}`, 't');
+    }
+  } finally { cmdBusy = false; if (G) render(); }
+}
 function toGrave(x) {
   const dea = G && G.dieExAll && G.dieExAll.t === turnKey() ? G.dieExAll : null, deaOn = !!dea && isCreature(x) && (!dea.opp || ((findInst(x.uid) || {}).p !== dea.by));
-  if (G && ((x.dieExile && x.dieExile === turnKey()) || deaOn) && !x.token) { log(`${x.card.name} is exiled instead of dying`, 't'); moveInst(x.uid, x.owner, x.cmdr ? 'command' : 'exile'); return; }
+  if (G && ((x.dieExile && x.dieExile === turnKey()) || deaOn) && !x.token) { log(`${x.card.name} is exiled instead of dying`, 't'); moveInst(x.uid, x.owner, 'exile'); return; }
   moveInst(x.uid, x.owner, 'graveyard');
-  if (!x.cmdr || x.token) return;
-  const f = findInst(x.uid);
-  if (f && f.zone === 'graveyard') { moveInst(x.uid, x.owner, 'command'); log(`${x.card.name} is a commander: from the graveyard it goes to the command zone (rule 903.9a)`, 't'); }
 }
 // Regeneration (rule 701.15): instead of being destroyed it is tapped, leaves combat and loses its damage
 function regenerate(x, p) {
@@ -3265,7 +3298,7 @@ function moveInst(uid, toP, toZone, pos = 'top') {
   }
   if (G.rules && fromZone === 'battlefield' && toZone !== 'battlefield' && toZone !== 'exile' && x.exLv && !x.abil) { toZone = 'exile'; toP = x.owner; log(`${x.card.name} is exiled instead (it would have left the battlefield)`, 't'); }      // Whip of Erebos, unearth
   let gyRep = null;                                     // "If a card would be put into a graveyard from anywhere, exile it instead." (Rest in Peace)
-  if (G.rules && toZone === 'graveyard' && !x.abil && (gyRep = gyGlobal(x, fromP, fromZone))) toZone = x.cmdr && !x.token ? 'command' : 'exile';
+  if (G.rules && toZone === 'graveyard' && !x.abil && (gyRep = gyGlobal(x, fromP, fromZone))) toZone = 'exile';
   const gyPow = gyRep && fromZone === 'battlefield' && isCreature(x) ? pt(x, fromP)[0] : 0;
   if (fromZone === 'battlefield' && toZone !== 'battlefield') x.lkKw = G.rules && !x.faceDown ? [...kws(x, fromP)] : undefined;      // its keywords as it left (persist, undying)
   if (fromZone === 'battlefield' && toZone !== 'battlefield') x.lkPT = G.rules && isCreature(x) ? pt(x, fromP) : undefined;      // its power and toughness as it left (Shirei, Massacre Girl, Known Killer)
@@ -3303,6 +3336,7 @@ function moveInst(uid, toP, toZone, pos = 'top') {
   }
   const dest = G.players[toP].z[toZone];
   if (toZone === 'library' && pos === 'top') dest.unshift(x); else dest.push(x);
+  cmdOfferFor(x, fromZone, toZone);                      // a commander: its owner is asked whether it goes to the command zone instead
   if (mutRest) mutScatter(mutRest, toZone, pos);
   const nm = mutRest ? mutLabel + ' (mutated)' : cname(x, fromZone, toZone);
   log(fromP !== toP && toZone === 'battlefield' && fromZone === 'battlefield'
@@ -3310,7 +3344,7 @@ function moveInst(uid, toP, toZone, pos = 'top') {
     : `${G.players[fromP].name}: ${nm} ${ZLABEL[fromZone]} → ${ZLABEL[toZone]}${toZone === 'library' ? ' (' + pos + ')' : ''}`);
   if (toZone === 'stack') (G.stk = G.stk || []).push(uid);
   if (gyRep) {
-    log(`${gyRep.y.card.name}: ${nm} is ${toZone === 'command' ? 'put into the command zone' : 'exiled'} instead of going to the graveyard`, 't');
+    log(`${gyRep.y.card.name}: ${nm} is exiled instead of going to the graveyard`, 't');
     if (gyRep.ctr && toZone === 'exile' && !x.token) x.counters = { [gyRep.ctr.toLowerCase()]: 1 };
     if (gyRep.then && toZone === 'exile') pushAbility(gyRep.y, gyRep.i, gyRep.then.replace(/\bthat creature's power\b/gi, String(Math.max(0, gyPow))), { ctx: {}, kind: 'trig' });
   }
@@ -3746,7 +3780,7 @@ function stageHTML(focus) {
       ${pockets
         ? band(other, i, dIn, dOut) + box(lg.slice(0, lh).flat(), i, -pockX - pockW, pockW, dOut, pockH) + box(lg.slice(lh).flat(), i, pockX, pockW, dOut, pockH)
         : band(other, i, dIn, dMid) + band(lands, i, dMid, dOut)}
-      ${slot('library', -1, pl.z.library.length ? '<div class="ci" style="cursor:pointer"><div class="cback"></div></div>' : '', pl.z.library.length, `${esc(pl.name)}: library. Click to draw.`)}
+      ${slot('library', -1, pl.z.library.length ? '<div class="ci" style="cursor:pointer"><div class="cback"></div></div>' : '', pl.z.library.length, `${esc(pl.name)}: library.${!G.rules || handOK() ? ' Click to draw.' : ''}`)}
       ${slot('graveyard', 1, gy.length ? ciHTML(gy[gy.length - 1]) : '', gy.length, `${esc(pl.name)}: graveyard. Click to look.`)}
       <div class="wlife ${i === focus ? 'focus' : ''}" data-life="${i}" data-act="focus" title="${esc(pl.name)}: click to show or hide the full board" style="left:${UU(-a.lr)};top:${UU(a.ld - a.lr)};width:${UU(2 * a.lr)};height:${UU(2 * a.lr)};font-size:${UU(a.lr * .8)}"><div style="transform:rotate(${(-rot).toFixed(2)}deg)">${pl.life}${pl.poison ? `<small>☠${pl.poison}</small>` : ''}</div></div>
       <div class="wname" style="left:0;top:${UU(a.ld)}"><span style="transform:rotate(${(-rot).toFixed(2)}deg) translate(-50%,calc(-50% ${Math.cos(rot * Math.PI / 180) < -.5 ? '+' : '-'} ${UU(a.lr + 12)}))">${esc(pl.name)}${pl.bot ? ' 🤖' : ''} · ✋${pl.z.hand.length}${G.rules ? ' · ⛰' + manaReady(i).join('/') : ''}</span></div>
@@ -3897,7 +3931,7 @@ function bfSeatsHTML(focus) {
       <div class="bfzone drop" data-zone="battlefield" style="left:${(-s.halfAt(0)).toFixed(1)}px;top:${-DEPTH}px;width:${(2 * s.halfAt(0)).toFixed(1)}px;height:${DEPTH}px;clip-path:polygon(${((1 - r0) * 50).toFixed(1)}% 0,${((1 + r0) * 50).toFixed(1)}% 0,100% 100%,0 100%)"></div>
       ${rows}
       ${box(lg.slice(0, half).flat(), -100 - landW, landW, -168, 136, 92)}${box(lg.slice(half).flat(), 100, landW, -168, 136, 92)}
-      ${slot('library', pl.z.library.length ? '<div class="ci" style="cursor:pointer"><div class="cback"></div></div>' : '', pl.z.library.length, `${esc(pl.name)}: library. Click to draw.`, true)}
+      ${slot('library', pl.z.library.length ? '<div class="ci" style="cursor:pointer"><div class="cback"></div></div>' : '', pl.z.library.length, `${esc(pl.name)}: library.${!G.rules || handOK() ? ' Click to draw.' : ''}`, true)}
       ${slot('graveyard', gy.length ? ciHTML(gy[gy.length - 1]) : '', gy.length, `${esc(pl.name)}: graveyard. Click to look.`, true)}
       ${slot('exile', ex.length ? ciHTML(ex[ex.length - 1]) : '', ex.length, `${esc(pl.name)}: exile. Click to look.`, true)}
       ${slot('command', pl.z.command.map(x => ciHTML(x)).join('') + (pl.z.companion || []).map(x => ciHTML(x).replace('<div class="ci ', '<div class="ci comp ')).join(''), null, `${esc(pl.name)}: command zone${(pl.z.companion || []).length ? ' and, in teal, the companion waiting outside the game (its owner pays {3}, once per game, to put it into their hand)' : ''}. Double-click a commander to cast it.`, false)}
@@ -4075,7 +4109,7 @@ async function doAct(act, p, el, ev) {
   switch (act) {
     case 'life': { const d = +el.dataset.d * (ev.shiftKey ? 5 : 1); pl.life += d; log(`${pl.name} life ${d > 0 ? '+' : ''}${d} → ${pl.life}`); break; }
     case 'poison': pl.poison = Math.max(0, pl.poison + +el.dataset.d); log(`${pl.name} poison → ${pl.poison}`); break;
-    case 'draw': draw(p, 1); break;
+    case 'draw': if (G.rules && !handOK()) return toast(DRAW_NO, 4200); draw(p, 1); break;
     case 'untap':
       if (G.rules) return toast('Your permanents untap by themselves at the start of your turn', 3000);
       pl.z.battlefield.forEach(x => x.tapped = false); log(`${pl.name} untaps everything by hand`, 't'); break;
@@ -4088,7 +4122,7 @@ async function doAct(act, p, el, ev) {
     }
     case 'viewlib': log(`${pl.name} searches their library`); openViewer(p, 'library'); break;
     case 'look': { const n = parseInt(await askText('Look at how many cards from the top?', '3'), 10); if (n > 0) { log(`${pl.name} looks at the top ${n}`); openViewer(p, 'library', n); } break; }
-    case 'view': { const z = el.dataset.zone; if (z === 'library') { draw(p, 1); } else openViewer(p, z); break; }
+    case 'view': { const z = el.dataset.zone; if (z === 'library') { if (G.rules && !handOK()) return toast(DRAW_NO, 4200); draw(p, 1); } else openViewer(p, z); break; }
     // Looking at another player's hand on a shared screen is a handover like any other: the pass
     // screen asks for it. These used to just blank the hand and wait for a "Show hand" button.
     case 'seehand': passHandTo(p); break;
@@ -7838,13 +7872,14 @@ function mutOthers(x) {
   if (own && !own.tok && x.token && x.base) { const y = inst(x.base, own.o); y.uid = own.u; y.sick = false; out.push(y); }
   return out;
 }
-// …and where they go: the same zone as the permanent (rule 730.3), a commander to the command zone (rule 903.9)
+// …and where they go: the same zone as the permanent (rule 730.3); a commander in the pile is asked about the command zone like any other (rule 903.9)
 function mutScatter(list, toZone, pos) {
   for (const y of list) {
     const o = G.players[y.owner]; if (!o) continue;
-    let zone = y.cmdr && ['graveyard', 'exile', 'hand', 'library'].includes(toZone) ? 'command' : toZone;
+    let zone = toZone;
     if (zone === 'graveyard' && G.rules && gyInstead(y.card) === 'exile') zone = 'exile';
     if (zone === 'library' && pos === 'top') o.z.library.unshift(y); else o.z[zone].push(y);
+    cmdOfferFor(y, 'battlefield', zone);                  // a commander among them: its owner is asked about the command zone
     if (zone === 'graveyard') { const tk = turnKey(); o.gyInT = { k: tk, n: (o.gyInT && o.gyInT.k === tk ? o.gyInT.n : 0) + 1 }; if (G.rules) watchGraveCard(y, 'battlefield'); }
   }
 }
@@ -9212,10 +9247,11 @@ document.addEventListener('drop', e => {
   const toP = +holder.dataset.p, toZone = d.dataset.zone;
   if (G.rules && toZone === 'hand' && moving.zone !== 'hand' && document.querySelector(`.hand .ci[data-uid="${uid}"]`)) return;
   if (G.rules && toZone === 'battlefield' && moving.zone !== 'battlefield') {
-    // dragging a card into play is the same as playing it: it has to be paid for
-    if ((moving.zone === 'hand' || moving.zone === 'command' || (moving.zone === 'exile' && mayPlay(moving.x, moving.p)) || (moving.zone === 'library' && topPlay(moving.x, moving.p))) && toP === moving.p) return playAny(moving);
-    if (moving.zone === 'graveyard' && toP === moving.p && gyCasts(moving.x, moving.p).length) return castFromGy(moving);
-    return toast(moving.zone === 'hand' || moving.zone === 'command' ? 'Play your cards onto your own battlefield' : moving.zone === 'companion' ? 'A companion comes into your hand first, for {3}, once per game: double-click it' : 'Cards only come back from there through a card effect: right-click it to move it', 3200);
+    // dragging a card into play is the same as playing it: it has to be paid for. It does not matter whose battlefield it is let go on (a drag that ends a little too
+    // high lands on an opponent's): the card is yours, so it is cast and comes down on your own side
+    if (moving.zone === 'hand' || moving.zone === 'command' || (moving.zone === 'exile' && mayPlay(moving.x, moving.p)) || (moving.zone === 'library' && topPlay(moving.x, moving.p))) return playAny(moving);
+    if (moving.zone === 'graveyard' && gyCasts(moving.x, moving.p).length) return castFromGy(moving);
+    return toast(moving.zone === 'companion' ? 'A companion comes into your hand first, for {3}, once per game: double-click it' : 'Cards only come back from there through a card effect: right-click it to move it', 3200);
   }
   // With the rules on, dragging never moves a permanent or a card somewhere else by hand (that would let a slip of the
   // mouse hand a creature to an opponent): the same switch as the right-click menu
@@ -9223,12 +9259,14 @@ document.addEventListener('drop', e => {
     if (moving.p !== toP || moving.zone !== toZone) toast('With the rules on, cards move by playing them and by what cards do. Tick "Allow changes by hand" in the side panel to move them yourself.', 3600);
     return;
   }
-  moveInst(uid, toP, toZone, 'top');
+  // rules off: a card from your hand or the command zone dropped on someone else's battlefield comes down on yours (handing it over is "Give control" in its menu)
+  CMD_QUIET++; try { moveInst(uid, toZone === 'battlefield' && toP !== moving.p && (moving.zone === 'hand' || moving.zone === 'command') ? moving.p : toP, toZone, 'top'); } finally { CMD_QUIET--; }      // you chose the place: nothing is asked
 });
 
 /* ---------- Context menu ---------- */
 // Tapping, counters, moving cards and other changes "by hand" are only offered when the rules engine is off or the
 // "Allow changes by hand" box is ticked. Otherwise things happen only by casting, attacking and using abilities.
+const DRAW_NO = 'Cards are drawn by the game: in your draw step and by what cards say. Tick "Allow changes by hand" in the side panel to draw one yourself.';
 const handOK = () => !G || !G.rules || !!($('#byHand') && $('#byHand').checked);
 const handHint = () => handOK() ? 'right-click it → Tap / untap' : 'tick "Allow changes by hand" in the side panel, then right-click it → Tap / untap';
 function hideCtx() { $('#ctx').style.display = 'none'; }
@@ -9370,7 +9408,7 @@ document.addEventListener('contextmenu', e => {
     else if (a.startsWith('mv:')) {
       const [, z, pos] = a.split(':');
       if (z === 'battlefield' && G.rules) log(`${G.players[p].name} puts ${c.name} onto the battlefield WITHOUT PAYING, by hand`, 't');
-      return moveInst(x.uid, p, z, pos || 'top');
+      CMD_QUIET++; try { return moveInst(x.uid, p, z, pos || 'top'); } finally { CMD_QUIET--; }      // you chose the place: nothing is asked
     }
     else if (a === 'reveal') log(`${G.players[p].name} reveals ${c.name}`, 't');
     render();
@@ -9772,7 +9810,7 @@ const spellOrPerm = sp => !!sp.groups && sp.groups.length > 1 && sp.groups[0].le
 function bounceSpell(uid, name) {
   const f = findInst(uid); if (!f || f.zone !== 'stack' || f.x.abil) return;
   log(`${name} returns ${f.x.card.name} from the stack to its owner's hand`, 't');
-  const to = f.x.fb ? 'exile' : f.x.cmdr ? 'command' : 'hand';
+  const to = f.x.fb ? 'exile' : 'hand';
   for (const k of ['spent', 'tg', 'xv', 'kicked', 'modes', 'fb', 'cf']) delete f.x[k];
   moveInst(uid, f.x.owner, to);
 }
@@ -12240,7 +12278,7 @@ function counterSpell(uid, name, exile) {
   if (unc) { const by = unc === f.x.card.name ? '' : ` (${unc})`; log(`${name}: ${f.x.card.name} can't be countered${by}`, 't'); toast(`${f.x.card.name} can't be countered${by}`, 2600); return; }
   log(`${name} counters ${f.x.card.name}`, 't');
   if (f.x.abil) { removeFromStack(uid); return true; }
-  const away = f.x.fb ? 'exile' : f.x.cmdr ? 'command' : exile ? 'exile' : 'graveyard';      // "If that spell is countered this way, exile it instead of putting it into its owner's graveyard."
+  const away = f.x.fb ? 'exile' : exile ? 'exile' : 'graveyard';      // "If that spell is countered this way, exile it instead of putting it into its owner's graveyard."
   for (const k of ['spent', 'tg', 'xv', 'kicked', 'modes', 'fb']) delete f.x[k];
   moveInst(uid, f.p, away);
   return true;
@@ -12492,7 +12530,7 @@ async function runProgram0(prog, c) {
   const say = msg => log(`${c.name}: ${msg}`, 't');
   let cx = c;                                                // c with X filled in for "where X is the number of…"
   const sgn = (v) => { const neg = String(v)[0] === '-'; const n = amt(String(v).slice(1), cx); return neg ? -n : n; };
-  const away = x => x.cmdr ? 'command' : null;
+  const away = x => null;                                    // a commander goes where the effect says; its owner is asked about the command zone afterwards (moveInst)
   if (c.it == null && c.hitP != null) last = { k: 'player', p: c.hitP };        // "that player" = the player the creature hit
   let gateOK = true, lastCond = null, tappedNow = [], offLeft = null, flipWon = null, lostWay = 0, moved = [], couldnt = [], rolled = 0, milled = [];
   const entPw = last && last.k === 'perm' ? last.pw[0] : lkLast ? lkLast.pw[0] : 0;      // "that creature's power": the creature that set the ability off
@@ -14087,7 +14125,7 @@ async function runProgram0(prog, c) {
         for (const f of stackItems().slice()) {
           if (f.x.abil || f.x.copy) { removeFromStack(f.x.uid); continue; }
           for (const k of ['spent', 'tg', 'xv', 'kicked', 'modes', 'fb']) delete f.x[k];
-          moveInst(f.x.uid, f.x.cmdr ? f.x.owner : f.p, f.x.cmdr ? 'command' : 'exile');
+          moveInst(f.x.uid, f.p, 'exile');
         }
         endCombat(); emptyPools(); delete G.blkDone; delete G.blkOk; delete G.atkPass; delete G.dmgOk; delete G.blkGo;
         G.phase = 'end'; G.endGo = true;                       // the turn ends by itself once this has finished
@@ -14535,7 +14573,7 @@ async function runProgram0(prog, c) {
       case 'selfShuffle': {
         const f = c.src ? findInst(c.src.uid) : null; if (!f) break;
         if (f.zone === 'stack') { f.x.toLib = true; say('is shuffled into its owner\'s library'); }
-        else if (f.zone === 'battlefield' || f.zone === 'graveyard') { const o = f.x.owner; moveInst(f.x.uid, o, f.x.cmdr && f.zone === 'battlefield' ? 'command' : 'library'); shuffle(G.players[o].z.library); say('is shuffled into its owner\'s library'); }
+        else if (f.zone === 'battlefield' || f.zone === 'graveyard') { const o = f.x.owner; moveInst(f.x.uid, o, 'library'); await cmdOffers(); shuffle(G.players[o].z.library); say('is shuffled into its owner\'s library'); }
       } break;
       case 'sacUnless': {
         const f = s.own ? selfF() : last && last.k === 'perm' ? findInst(last.uid) : null; if (!f || f.zone !== 'battlefield') break;
@@ -14682,8 +14720,7 @@ async function runProgram0(prog, c) {
         const t = live(s.tg), f = t ? findInst(t.uid) : null; if (!f || f.zone !== 'battlefield') break;
         const o = f.x.owner, ol = G.players[o], nm = cname(f.x, 'battlefield');
         if (f.x.token) { moveInst(f.x.uid, o, 'exile'); say(`${nm} is a token: it is gone`); }
-        else if (f.x.cmdr) { moveInst(f.x.uid, o, 'command'); say(`${nm} goes to the command zone instead of being shuffled into ${ol.name}'s library`); }
-        else { moveInst(f.x.uid, o, 'library'); say(`${ol.name} shuffles ${nm} into their library`); }
+        else { moveInst(f.x.uid, o, 'library'); say(`${ol.name} shuffles ${nm} into their library`); await cmdOffers(); }      // a commander: its owner may put it into the command zone instead, before the shuffle
         shuffle(ol.z.library);
         const top = ol.z.library[0]; if (!top) { say(`${ol.name}'s library is empty`); break; }
         const perm = !/\b(?:Instant|Sorcery)\b/.test((top.card.type || '').split(' // ')[0]);
@@ -14764,6 +14801,7 @@ async function runProgram0(prog, c) {
         say(`amasses ${n}: ${k} +1/+1 counter${k > 1 ? 's' : ''} on ${army.card.name}`); ctrPut(army, c.p, '+1/+1', k, c.p);
       } break;
     }
+    if (cmdPending()) await cmdOffers();                       // a commander this step sent away: its owner is asked before the next step
   } } finally { BATCH = null; }
   if (!prog.steps.length) say(`do what it says, by hand`);
   if (manual && human) toast(`${c.name}: part of it is yours to do by hand (see the log)${handOK() ? '' : '. Tick "Allow changes by hand" in the side panel to do it.'}`, 4600);
@@ -14998,7 +15036,7 @@ async function resolveTop(counter) {
   resolving = gk;
   try {
     const x = f.x, c = x.card, uid = x.uid, type = (c.type || '').split(' // ')[0];
-    const away = x.fb ? 'exile' : x.cmdr ? 'command' : 'graveyard';
+    const away = x.fb ? 'exile' : 'graveyard';
     const clean = () => { for (const k of ['spent', 'tg', 'xv', 'kicked', 'modes', 'fb', 'overload', 'unc', 'cf']) delete x[k]; };
     const finish = zone => { const cur = findInst(uid); clean(); if (cur && cur.zone === 'stack') { if (x.toExile && zone === 'graveyard' && !x.copy) { delete x.toExile; moveInst(uid, f.p, 'exile'); } else if (x.toHand && zone === 'graveyard' && !x.copy) { delete x.toHand; moveInst(uid, f.p, 'hand'); } else if (x.toLib && zone === 'graveyard') { const how = x.toLib; delete x.toLib; moveInst(uid, f.p, 'library', how === 'bottom' ? 'bottom' : 'top'); if (how === true) shuffle(G.players[x.owner].z.library); } else moveInst(uid, f.p, zone); } delete x.toLib; delete x.toHand; delete x.toExile; };
     if (x.abil) {
@@ -15078,6 +15116,7 @@ async function resolveTop(counter) {
     else if (G.endGo && G.rules && phase() === 'end' && !stackItems().length) { delete G.endGo; resolving = false; endTurn(); }
   } finally { if (resolving === gk) resolving = false; }
   render();
+  await cmdOffers();                                           // a commander that went away while this resolved
 }
 // Runs a few times a second: passes for bots and for people with nothing to respond with, resolves the top
 // of the stack once everyone has passed, and walks through upkeep and draw when nothing is happening.
@@ -15087,6 +15126,7 @@ async function priorityTick() {
   if (!G || !G.rules || G.over || busyHere(tickBusy) || busyHere(resolving) || mullPending() || gateUp()) return;
   if (G.online && (!NET || NET.busy || NET.dirty)) return;
   if (asking()) return;                                           // someone is answering a question
+  if (cmdPending()) { await cmdOffers(); return; }                // a commander was sent away: its owner is asked about the command zone before anything else goes on
   const stk = stackItems();
   if (!stk.length) {
     if (RESALL) { RESALL = null; render(); }
@@ -15125,7 +15165,7 @@ async function priorityTick() {
 }
 setInterval(priorityTick, 450);
 // Skipping steps with nothing to do is checked more often than the rest, so it feels immediate
-setInterval(() => { try { if (!G || !G.rules || G.over || busyHere(tickBusy) || busyHere(resolving) || mullPending() || gateUp() || (G.online && (!NET || NET.busy || NET.dirty)) || asking() || stackItems().length) return; autoStepTick(); } catch (e) { console.warn(e); } }, 110);
+setInterval(() => { try { if (!G || !G.rules || G.over || busyHere(tickBusy) || busyHere(resolving) || mullPending() || gateUp() || (G.online && (!NET || NET.busy || NET.dirty)) || asking() || cmdPending() || stackItems().length) return; autoStepTick(); } catch (e) { console.warn(e); } }, 110);
 /* Resolve all: priority is passed for this player until the stack is empty. Another player adding something stops it,
    so they can answer it themselves. */
 let RESALL = null;
@@ -15501,7 +15541,7 @@ async function playCard(f0, opt = {}) {
       const opts = pl0.z.battlefield.filter(y => isCreature(y));
       if (!opts.length) { toast(`${c.name}: you have no creature to return to its owner's hand (beam me up)`, 3400); return; }
       const y = await pick1(`${c.name}: return which creature to its owner's hand? (beam me up)`, opts); if (!y) return;
-      note += `, ${y.card.name} returned to hand`; pays.push(() => { const cur = findInst(y.uid); if (cur && cur.zone === 'battlefield') moveInst(y.uid, y.owner, y.cmdr ? 'command' : 'hand'); });
+      note += `, ${y.card.name} returned to hand`; pays.push(() => { const cur = findInst(y.uid); if (cur && cur.zone === 'battlefield') moveInst(y.uid, y.owner, 'hand'); });
     }
     if (hasKwLine(c, 'bargain') && opt.alt == null) {
       const opts = pl0.z.battlefield.filter(y => !y.faceDown && (y.token || /\b(Artifact|Enchantment)\b/.test(typeOf(y)))).sort((a, b) => (a.token ? 0 : 1) - (b.token ? 0 : 1) || cmcOf(a) - cmcOf(b));
@@ -15620,7 +15660,7 @@ async function playCard(f0, opt = {}) {
       const y = await pickOne(`${c.name}: return which ${sn ? 'unblocked attacker' : 'tapped creature'} to its owner's hand?`, opts);
       if (!y) return;
       if (sn) cf.sneakDef = y.atkP;
-      pays.push(() => { log(`${name} returns ${y.card.name} to its owner's hand (${sn ? 'sneak' : 'web-slinging'})`, 't'); moveInst(y.uid, y.owner, y.cmdr ? 'command' : 'hand'); });
+      pays.push(() => { log(`${name} returns ${y.card.name} to its owner's hand (${sn ? 'sneak' : 'web-slinging'})`, 't'); moveInst(y.uid, y.owner, 'hand'); });
     }
     const cn = (kwText(c).match(/(?:^|\n)casualty (\d+)/i) || [])[1];
     if (cn && opt.alt == null) {
@@ -16174,7 +16214,7 @@ async function activate(f0, ab, by) {
     if (!bot && opts.length > 1) { const i = await pickOption(`${c.name}: return which unblocked attacker to its owner's hand?`, opts.map(o => `<span data-prev="${esc(o.card.id)}">${esc(o.card.name)}</span>`)); if (i == null) return false; y = opts[i]; }
     if (!here()) return false;
     const def = y.atkP, paid = applyPlan(p, plan) || 'mana from the pool';
-    moveInst(y.uid, y.owner, y.cmdr ? 'command' : 'hand');
+    moveInst(y.uid, y.owner, 'hand');
     putOnto(x0, p, true);
     const cur = findInst(uid);
     if (cur && cur.zone === 'battlefield') { cur.x.atkP = def; cur.x.atkTapped = true; cur.x.unbl = turnKey(); }
@@ -16548,10 +16588,10 @@ function laterDo(kind) {
     if (d.act === 'back') { const e = findInst(u); if (e && e.zone === 'exile') { log(`${d.name}: ${e.x.card.name} returns to the battlefield`, 't'); putOnto(e.x, e.x.owner, d.tapped); } continue; }
     const f = findInst(u); if (!f || f.zone !== 'battlefield') continue;
     if (d.act === 'sac') { log(`${d.name}: ${G.players[f.p].name} sacrifices ${f.x.card.name}`, 't'); watchSac(f.x, f.p); toGrave(f.x); }
-    else if (d.act === 'warp') { log(`${d.name} is exiled (warp): its owner may cast it from exile on a later turn`, 't'); moveInst(u, f.x.owner, f.x.cmdr ? 'command' : 'exile'); const e = findInst(u); if (e && e.zone === 'exile') e.x.warpX = turnKey(); }
-    else if (d.act === 'exile') { log(`${d.name}: ${f.x.card.name} is exiled`, 't'); moveInst(u, f.x.owner, f.x.cmdr ? 'command' : 'exile'); }
+    else if (d.act === 'warp') { log(`${d.name} is exiled (warp): its owner may cast it from exile on a later turn`, 't'); moveInst(u, f.x.owner, 'exile'); const e = findInst(u); if (e && e.zone === 'exile') e.x.warpX = turnKey(); }
+    else if (d.act === 'exile') { log(`${d.name}: ${f.x.card.name} is exiled`, 't'); moveInst(u, f.x.owner, 'exile'); }
     else if (d.act === 'destroy') { if (!f.x.faceDown && kws(f.x, f.p).has('indestructible')) log(`${d.name}: ${f.x.card.name} is indestructible`, 't'); else if (!spared(f.x, f.p)) { log(`${d.name}: ${f.x.card.name} is destroyed`, 't'); toGrave(f.x); } }
-    else { log(`${d.name}: ${f.x.card.name} returns to its owner's hand`, 't'); moveInst(u, f.x.owner, f.x.cmdr ? 'command' : 'hand'); }
+    else { log(`${d.name}: ${f.x.card.name} returns to its owner's hand`, 't'); moveInst(u, f.x.owner, 'hand'); }
   } });
 }
 // The end step begins (rule 513): what waits for it, "at the beginning of the end step" abilities, the monarch's card
@@ -17070,7 +17110,7 @@ function canDoSomething(p) {
 }
 const AS = { key: '', at: 0 };
 function autoStepTick() {
-  if (!$('#autoStep') || !$('#autoStep').checked || !G || G.over || mullPending() || gateUp() || atkSel != null || stackItems().length) return;
+  if (!$('#autoStep') || !$('#autoStep').checked || !G || G.over || mullPending() || cmdPending() || gateUp() || atkSel != null || stackItems().length) return;
   const p = G.active, pl = G.players[p], ph = phase(); if (!pl || pl.lost) return;
   let idle = false;
   if (pl.bot) {                                               // a bot is attacking people who have nothing to block with
@@ -17215,7 +17255,7 @@ async function botStep(p, pl, key) {
   nextPhase();
 }
 function botTick() {
-  if (!G || !G.rules || G.over || !botDriver() || botBusy || busyHere(resolving) || mullPending() || gateUp()) return;
+  if (!G || !G.rules || G.over || !botDriver() || botBusy || busyHere(resolving) || mullPending() || cmdPending() || gateUp()) return;
   if (G.online && (!NET || NET.busy || NET.dirty)) return;
   const p = G.active, pl = G.players[p];
   if (!pl || !pl.bot) return;
