@@ -145,7 +145,7 @@ window.addEventListener('load', () => setTimeout(async () => {
     G.phase = 'attack'; render(); await wait(30); const t1 = nb2.textContent; G.phase = 'end'; render(); await wait(30);
     ok('…and it follows them from step to step', t1 === 'Ana · Attacking' && nb2.textContent === 'Ana · End step', `${t1} | ${nb2.textContent}`);
     const p0 = phase(); nb2.click(); await wait(100);
-    ok('…pressing it does nothing', phase() === p0 && G.active === 1);
+    ok('…pressing it does nothing', phase() === p0 && G.active === 1, `${p0} -> ${phase()} ${G.active} :: ${G.log.slice(-4).map(l => l.msg).join(' | ')}`);
     G.active = 0; G.phase = 'main1'; render(); await wait(50);
     ok('back on my turn it is gold again', !nb2.disabled && getComputedStyle(nb2).backgroundColor !== greyBg && /Go to combat/.test(nb2.textContent));
     const sp = inst(mk('Zap', 'Instant'), 0); G.players[0].z.stack.push(sp); (G.stk = G.stk || []).push(sp.uid); render(); await wait(50);

@@ -160,7 +160,7 @@ window.addEventListener('load', () => setTimeout(async () => {
       ok('…with a token doubler: FOUR Elementals, all with haste', toks(0, /Elemental/) === 4 && P(0).z.battlefield.filter(q => q.token).every(q => kwOf(q).has('haste')), toks(0, /Elemental/) + '');
       reset(); start(); b = wk(wSpark); give(wrath, 0, 'graveyard'); give(beast, 0, 'graveyard'); l = await use(b, /You may cast target instant or sorcery card with mana value 3 or less/i);
       ok('−2 with no instant or sorcery of mana value 3 or less in my graveyard (a 4-drop sorcery and a creature only): it can not be activated, loyalty stays 4', l === 'refused' && loyOf(b) === 4, l + ' ' + loyOf(b));
-      reset(); start(); b = wk(wSpark); a = give(bolt, 0, 'graveyard'); want = [{ p: 1 }]; await use(b, /You may cast target instant or sorcery card with mana value 3 or less/i, 'R'); await settle();
+      reset(); start(); b = wk(wSpark); a = give(bolt, 0, 'graveyard'); want = [{ uid: a.uid }, { p: 1 }]; await use(b, /You may cast target instant or sorcery card with mana value 3 or less/i, 'R'); await settle();
       ok('…with a Bolt in the graveyard it works: the Bolt is cast, 3 damage to Bob (37), and it is exiled afterwards; loyalty 4 -> 2', life(1) === 37 && where(a) === 'exile' && loyOf(b) === 2, life(1) + ' ' + where(a) + ' ' + loyOf(b) + ' ' + tell(4));
     });
 

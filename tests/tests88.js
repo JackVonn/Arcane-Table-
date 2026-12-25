@@ -173,7 +173,7 @@ window.addEventListener('load', () => setTimeout(async () => {
 
     // ---------- Whip of Erebos, unearth ----------
     start(); a = put(whip, 0); g = give(bear, 0, 'graveyard'); optPick = 0; await use(a, /Return target creature card/i, 'BBCC'); await drain();
-    ok('Whip of Erebos: the creature returns with haste', where(g) === 'battlefield' && kws(g, 0).has('haste') && g.exLv === true, `${where(g)} ${g.exLv} ${tail()}`);
+    ok('Whip of Erebos: the creature returns with haste', where(g) === 'battlefield' && kws(g, 0).has('haste') && !!g.exLv, `${where(g)} ${g.exLv} ${tail()}`);
     toGrave(g); checkState(); await drain();
     ok('…and is exiled if it would leave the battlefield', where(g) === 'exile', `${where(g)} ${tail()}`);
     start(); a = put(whip, 0); g = give(bear, 0, 'graveyard'); optPick = 0; await use(a, /Return target creature card/i, 'BBCC'); await drain(); moveInst(g.uid, 0, 'hand'); await drain();

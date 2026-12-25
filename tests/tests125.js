@@ -177,7 +177,7 @@ window.addEventListener('load', () => setTimeout(async () => {
     r = await use(x, /You may cast target instant or sorcery card/, '');
     ok('Jace −3: loyalty 2, the Shock in the graveyard may be cast this turn', findInst(x.uid).x.counters.loyalty === 2 && /Cast from your graveyard/.test(items(sk)), `${findInst(x.uid).x.counters.loyalty} :: ${items(sk)}`);
     ok('…nothing is left by hand', !byHand(g), byHand(g));
-    want = [{ p: 1 }]; await menu(sk, 'x:gyc', 'R');
+    want = [{ p: 1 }]; await menu(sk, (items(sk).match(/Cast from your graveyard[^|]*→(x:\w+)/) || [])[1], 'R');
     ok('…cast from the graveyard, the Shock hits (38) and is exiled instead of going back', P(1).life === 38 && where(sk) === 'exile', `life ${P(1).life} ${where(sk)}`);
     start(); lib(0, 8); x = put(jace3, 0, { counters: { loyalty: 5 } }); const sk2 = give(shock, 0, 'graveyard');
     ok('(before Jace\'s ability the Shock in the graveyard has no cast option)', !/Cast from your graveyard/.test(items(sk2)), items(sk2));
@@ -195,7 +195,7 @@ window.addEventListener('load', () => setTimeout(async () => {
     r = await use(x, /Choose one|Double the number/, 'CCCC'); many = [];
     ok('Aetheric Amplifier, first mode: every kind of counter on the creature doubles', y.counters['+1/+1'] === 4 && y.counters.charge === 6, JSON.stringify(y.counters) + ' :: ' + G.log.slice(g).map(l => l.msg).join(' / '));
     ok('…and nothing is left by hand', !byHand(g), byHand(g));
-    start(); lib(0, 8); x = put(amp, 0); P(0).energy = 3; P(0).poison = 2; many = [1]; r = await use(x, /Choose one|Double the number/, 'CCCC'); many = [];
+    start(); lib(0, 8); x = put(amp, 0); P(0).energy = 3; P(0).poison = 2; many = [1]; optPick = 1; r = await use(x, /Choose one|Double the number/, 'CCCC'); many = []; optPick = 0;
     ok('…second mode: your own counters double (energy 6, poison 4)', P(0).energy === 6 && P(0).poison === 4, `${P(0).energy} ${P(0).poison}`);
 
     // ---------- Steel Hellkite ----------

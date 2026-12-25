@@ -72,11 +72,11 @@ window.addEventListener('load', () => setTimeout(async () => {
     G.active = 0; G.phase = 'attack'; toggleAttack(x, 0, 1); toggleAttack(b, 0, 1); await settle(); nextPhase(); await settle(); await wait(80); await settle();
     ok('Lightning Runner: two energy make eight, and eight are paid', (P(0).energy || 0) === 0, `energy ${P(0).energy}`);
     ok('…every creature is untapped again', !findInst(x.uid).x.tapped && !findInst(b.uid).x.tapped, `runner tapped ${findInst(x.uid).x.tapped}, bear tapped ${findInst(b.uid).x.tapped}`);
-    ok('…and there is one more combat phase coming', G.extraCombat === 1, `extraCombat ${G.extraCombat}`);
+    ok('…and there is one more combat phase coming', ((G.extraCombat || 0) + (G.e3Q ? G.e3Q.l.filter(q => q.ph === 'attack').length : 0)) === 1, `extraCombat ${G.extraCombat} ${JSON.stringify(G.e3Q || null)}`);
     ok('…nothing is left by hand', !byHand(g), byHand(g));
     start(); lib(0, 8); lib(1, 8); x = put(runner, 0); P(0).energy = 0; yes = true; g = G.log.length;
     G.active = 0; G.phase = 'attack'; toggleAttack(x, 0, 1); await settle(); nextPhase(); await settle(); await wait(80); await settle();
-    ok('with no energy to start: it gets two, cannot pay eight, and nothing else happens', (P(0).energy || 0) === 2 && !G.extraCombat && findInst(x.uid).x.tapped, `energy ${P(0).energy}, extra ${G.extraCombat}, tapped ${findInst(x.uid).x.tapped}`);
+    ok('with no energy to start: it gets two, cannot pay eight, and nothing else happens', (P(0).energy || 0) === 2 && !((G.extraCombat || 0) + (G.e3Q ? G.e3Q.l.filter(q => q.ph === 'attack').length : 0)) && findInst(x.uid).x.tapped, `energy ${P(0).energy}, extra ${G.extraCombat}, tapped ${findInst(x.uid).x.tapped}`);
     ok('…and nothing is left by hand', !byHand(g), byHand(g));
     start(); lib(0, 8); lib(1, 8); x = put(runner, 0); P(0).energy = 6; yes = false; g = G.log.length;
     G.active = 0; G.phase = 'attack'; toggleAttack(x, 0, 1); await settle(); nextPhase(); await settle(); await wait(80); await settle(); yes = true;

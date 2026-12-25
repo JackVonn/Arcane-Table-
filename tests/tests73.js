@@ -97,12 +97,12 @@ window.addEventListener('load', () => setTimeout(async () => {
     ok('…it blocks both', b.blk === a.uid && JSON.stringify(b.blkX) === JSON.stringify([a2.uid]) && blockersOf(a2.uid).length === 1 && blockersOf(a.uid).length === 1, `${b.blk} ${JSON.stringify(b.blkX)}`);
     clickBlock(findInst(b.uid)); t = toastsNow();
     ok('…a third click takes the blocks back (it is full)', b.blk == null && !b.blkX, `${b.blk} ${JSON.stringify(b.blkX)} ${t}`);
-    sel(b, a); clickBlock(findInst(b.uid)); clickBlock(findInst(a2.uid)); l1 = P(1).life; await combat();
+    sel(b, a); clickBlock(findInst(b.uid)); clickBlock(findInst(a2.uid)); l1 = P(1).life; text = '2'; await combat(); text = '0';      // the defending player says how its damage is divided
     ok('…both attackers are blocked: no damage to the player, 2 + 3 damage kills the 2/5, and it deals its 2 to the first', P(1).life === l1 && where(b) === 'graveyard' && where(a) === 'graveyard' && where(a2) === 'battlefield', `${P(1).life - l1} ${where(b)} ${where(a)} ${where(a2)}`);
     start(); a = put(bear, 0); a2 = put(ogre, 0); a3 = put(goblin, 0); b = put(trio, 1); G.phase = 'attack'; for (const q of [a, a2, a3]) await toggleAttack(q, 0, 1); nextPhase(); await settle();
     sel(b, a); clickBlock(findInst(b.uid)); clickBlock(findInst(a2.uid)); clickBlock(findInst(b.uid)); clickBlock(findInst(a3.uid)); l1 = P(1).life;
     ok('"can block any number of creatures": three', blocksOf(b).length === 3, JSON.stringify(blocksOf(b)));
-    await combat();
+    { const at0 = askText; askText = async (t, d) => d; await combat(); askText = at0; }      // what is offered: enough to kill each in turn
     ok('…no damage gets through', P(1).life === l1 && where(b) === 'battlefield', `${P(1).life - l1} ${where(b)}`);
     start(); put(sands, 1); a = put(bear, 0); a2 = put(ogre, 0); b = put(wall, 1); G.phase = 'attack'; await toggleAttack(a, 0, 1); await toggleAttack(a2, 0, 1); nextPhase(); await settle();
     ok('"Each creature you control can block an additional creature"', blockCap(b, 1) === 2 && blockCap(a, 0) === 1, `${blockCap(b, 1)} ${blockCap(a, 0)}`);

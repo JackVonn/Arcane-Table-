@@ -175,6 +175,7 @@ window.addEventListener('load', () => setTimeout(async () => {
     const opt = give(mk('Opt-ish', 'Instant', '{U}', 'Draw two cards.', '', 1), 0, 'graveyard');
     const hulk = put(mk('Torrential Gearhulk', 'Artifact Creature — Construct', '{4}{U}{U}', 'Flash\nWhen this creature enters, you may cast target instant card from your graveyard without paying its mana cost. If that spell would be put into your graveyard, exile it instead.', '5/6'), 0);
     h0 = hand(0);
+    pickTarget = async (t, c) => c[0]; pickCards = async (t, items) => items.map(i => i.uid);      // "target instant card" is asked for as a target
     fire(hulk, 0, 'etb'); await wait(700); await settle();
     ok('Torrential Gearhulk casts an instant from the graveyard for free, and it is exiled afterwards', hand(0) === h0 + 2 && zoneOf(opt) === 'exile' && G.players[0].z.battlefield.filter(x => /Forest/.test(x.card.name) && x.tapped).length === 0, `${hand(0) - h0} ${zoneOf(opt)} ${byHand()}`);
     game();
