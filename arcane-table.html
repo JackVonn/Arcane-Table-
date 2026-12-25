@@ -722,6 +722,8 @@ const API = LOCAL ? '/api' : 'https://api.scryfall.com';
 const imgSrc = u => (LOCAL && u && /^https:\/\/(cards|svgs)\.scryfall\.io\//.test(u)) ? '/img?u=' + encodeURIComponent(u) : u;
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+// An address inside url('…'): it can come from an imported file or from another player's browser, so nothing in it may end the string
+const cssUrl = u => String(u ?? '').replace(/[\s'"()\\<>]/g, ch => '%' + ch.charCodeAt(0).toString(16).padStart(2, '0'));
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const uidGen = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -835,7 +837,7 @@ function slim(c) {
 /* ====================== Card rendering ====================== */
 function frameHTML(c) {
   return `<div class="frame"><div class="fn"><span>${esc(c.name)}</span><span class="fm">${esc(c.mana)}</span></div>` +
-    `<div class="fa" ${c.art ? `style="background-image:url('${c.art}')"` : ''}></div>` +
+    `<div class="fa" ${c.art ? `style="background-image:url('${esc(cssUrl(c.art))}')"` : ''}></div>` +
     `<div class="ft">${esc(c.type)}</div><div class="fx">${esc(c.text).replace(/\n/g, '<br>')}</div>` +
     (c.pt || c.loy ? `<div class="fp">${esc(c.pt || c.loy)}</div>` : '') + `</div>`;
 }

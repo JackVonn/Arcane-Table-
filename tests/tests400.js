@@ -1,7 +1,7 @@
 // @memory-storage
 // Cards found by playing the whole library: "Tap those creatures" after damage to each creature (Thundermaw Hellkite), "Those creatures are Vampires" (Shilgengar),
 // a fused split card whose second half names itself (Toil // Trouble), a sorcery with nothing but keywords (Throes of Chaos), a flashback cost with X cards (Conflagrate), and a creature that takes a
-// name (Tenth District Hero). Real Oracle text. Nothing may be left to do by hand. Expected: 13 checks.
+// name (Tenth District Hero). Real Oracle text. Nothing may be left to do by hand. A picture address is escaped. Expected: 15 checks.
 window.addEventListener('load', () => setTimeout(async () => {
   const out = [];
   const ok = (name, cond, extra = '') => out.push((cond ? 'PASS ' : 'FAIL ') + name + (extra !== '' ? ' :: ' + extra : ''));
@@ -82,6 +82,11 @@ window.addEventListener('load', () => setTimeout(async () => {
 
     start(); x = put(hero); const be = s => effectProgram(s), pr = be('it becomes a legendary creature named Mileva, the Stalwart, it has base power and toughness 5/5, and it gains "Other creatures you control have indestructible."');
     ok('Tenth District Hero: its second change is read in full', !!pr && pr.steps.length > 0 && !(pr.manual || []).length, JSON.stringify((pr || {}).manual));
+    // a card's picture address can come from another player's browser: it must stay an address
+    { const box = document.createElement('div'); box.innerHTML = frameHTML({ name: 'X', mana: '', type: '', text: '', pt: '', art: `x')"><img src=x onerror="window.__hacked=1"><i a="` }); await wait(100);
+      ok('a picture address cannot add anything to the page', !window.__hacked && !box.querySelector('img, i') && box.querySelectorAll('.fa').length === 1, box.innerHTML.slice(0, 200));
+      box.innerHTML = frameHTML({ name: 'X', mana: '', type: '', text: '', pt: '', art: 'https://example.com/a%20b.jpg?x=1&y=2' });
+      ok('…and an ordinary one still shows', box.querySelector('.fa').style.backgroundImage === 'url("https://example.com/a%20b.jpg?x=1&y=2")', box.querySelector('.fa').style.backgroundImage); }
     ok('no error while all of this was played', !window.__errs.length, window.__errs.join(' | ').slice(0, 200));
   } catch (e) { out.push('EXCEPTION ' + e.message + '\n' + (e.stack || '')); }
   document.body.insertAdjacentHTML('beforeend', '<pre id="testout">' + esc(out.concat(window.__errs.map(e => 'ERROR ' + e)).join('\n')) + '\nEND</pre>');
