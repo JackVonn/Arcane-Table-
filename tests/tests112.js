@@ -92,7 +92,7 @@ window.addEventListener('load', () => setTimeout(async () => {
     let got = null; const q = boardTarget('Pick one', [{ k: 'perm', uid: a.uid, p: 0 }, { k: 'perm', uid: b.uid, p: 1 }, { k: 'player', p: 1 }], null, false).then(x => got = x);
     await wait(80);
     const st = y => getComputedStyle(el(y));
-    ok('nothing glows while a target is being asked for', st(a).outlineStyle === 'none' && st(b).outlineStyle === 'none' && st(a).boxShadow === st(r).boxShadow, `${st(a).outlineStyle} ${st(a).boxShadow}`);
+    ok('nothing glows while a target is being asked for: what may be chosen has a thin ring, no glow', [a, b].every(y => st(y).outlineStyle === 'solid' && st(y).outlineWidth === '2px') && st(r).outlineStyle === 'none' && st(a).boxShadow === st(r).boxShadow, `${st(a).outlineStyle} ${st(a).outlineWidth} ${st(a).boxShadow} / ${st(r).outlineStyle}`);
     ok('…what may be chosen stays lit and the rest dims', st(a).filter === 'none' && /brightness/.test(st(r).filter), `${st(a).filter} / ${st(r).filter}`);
     el(b).click(); await q; await wait(60);
     ok('clicking a card chooses it', got && got.uid === b.uid, JSON.stringify(got));

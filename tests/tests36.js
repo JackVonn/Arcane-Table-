@@ -21,7 +21,7 @@ window.addEventListener('load', () => setTimeout(async () => {
     const hand = p => G.players[p].z.hand.length, life = p => G.players[p].life, zoneOf = x => (findInst(x.uid) || {}).zone;
     const bear = () => mk('Bear', 'Creature — Bear', '{1}{G}', '', '2/2', 2);
     const ench = (name, text) => mk(name, 'Enchantment', '{1}', text);
-    showTab('play'); $('#tableView').checked = false; await wait(300);
+    showTab('play'); await wait(300);
 
     // --- dies / leaves the battlefield ---
     game();

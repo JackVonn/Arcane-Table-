@@ -74,7 +74,7 @@ window.addEventListener('load', () => setTimeout(async () => {
     ok('Kemba, Kha Enduring: a Cat entering gets an Equipment attached', eq.att === kit.uid, `${eq.att} ${kit.uid} ${byHand().join('|')}`);
 
     // the hints still follow the game state
-    showTab('play'); $('#tableView').checked = false;
+    showTab('play');
     fresh(2);
     const sp = give(mk('Two Drop', 'Creature — Elf', '{1}{G}', '', '2/2')); render();
     const el = () => document.querySelector(`#table .ci[data-uid="${sp.uid}"]`);

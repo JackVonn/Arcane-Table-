@@ -42,7 +42,7 @@ window.addEventListener('load', () => setTimeout(async () => {
     const forest = mk('Forest', 'Basic Land — Forest', '', '({T}: Add {G}.)');
     Cards.add([forest]);
     if (!decks.length) { const d = newDeck('Test deck', 'casual'); d.cards = [{ id: forest.id, n: 40, cmdr: false }]; decks.push(d); }
-    $('#tvKind').value = 'bf'; G = null; showTab('play'); await wait(100);
+    G = null; showTab('play'); await wait(100);
     ok('Play tab leads with a Create room button', !!$('#onCreate') && /Create room/.test($('#onCreate').textContent) && $('#onCreate').classList.contains('primary'));
     ok('and a place to type a room code', !!$('#joinCode') && !!$('#joinBtn'));
     ok('seat 1 on this computer is named after the profile', $('#seats .seat input').value === 'Ana', $('#seats .seat input').value);
@@ -89,7 +89,7 @@ window.addEventListener('load', () => setTimeout(async () => {
       await wait(600);
       $('#jStart').click();
       ok('Start game deals the game to both players', await until(() => G && G.online && G.players.length === 2 && NET.me === 0), G ? G.players.length : 'no game');
-      ok('profile pictures show on the table', /Ana/.test($('#bfSeats').textContent) && G.players[0].av === me().av);
+      ok('profile pictures show on the table', /Ana/.test($('#boards').textContent) && G.players[0].av === me().av);
       const room = NET.room; await wait(800);
       await netForfeitLeave();
       ok('leaving a game that is going on forfeits it', !NET && !G);

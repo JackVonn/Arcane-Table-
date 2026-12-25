@@ -9,7 +9,7 @@ cd "$WORK" || exit 1
 [ -s bulk/all-cards.js ] || { echo "Run  bash trig-audit.sh  once first: it downloads the card list."; exit 1; }
 { cat bulk/all-cards.js; echo; cat "$HERE/brute.js"; } > brute-all.js
 awk '
-/^<script>$/ && !d { print "<script>addEventListener(\"DOMContentLoaded\",function(){var c=document.getElementById(\"autoStep\");if(c)c.checked=false;});window.__errs=[];window.__listTargets=true;addEventListener(\"error\",e=>__errs.push(e.message+\" @\"+e.lineno));addEventListener(\"unhandledrejection\",e=>__errs.push(\"rejection: \"+(e.reason&&(e.reason.message||e.reason))));</script>"; d=1 }
+/^<script>$/ && !d { print "<script>addEventListener(\"DOMContentLoaded\",function(){var c=document.getElementById(\"autoStep\");if(c)c.checked=false;var o=document.getElementById(\"oppStop\");if(o)o.checked=false;var t=document.getElementById(\"trigAsk\");if(t)t.checked=false;});window.__errs=[];window.__listTargets=true;addEventListener(\"error\",e=>__errs.push(e.message+\" @\"+e.lineno));addEventListener(\"unhandledrejection\",e=>__errs.push(\"rejection: \"+(e.reason&&(e.reason.message||e.reason))));</script>"; d=1 }
 /^<\/body>/ { print "<script src=\"brute-all.js\"></script>" }
 { print }' "$HERE/../arcane-table.html" > brute.html
 EDGE="/c/Program Files (x86)/Microsoft/Edge/Application/msedge.exe"

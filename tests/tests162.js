@@ -195,7 +195,7 @@ window.addEventListener('load', () => setTimeout(async () => {
     ok('each companion waits in its owner\'s own companion zone', !!comp && comp.card.name === 'Test Kaheera' && !!bcomp && bcomp.card.name === 'Test Beast Companion' && P(0).z.companion.length === 1 && P(1).z.companion.length === 1);
     ok('…outside the game: not in the library, not in the hand, not in the command zone', ![...P(0).z.library, ...P(0).z.hand, ...P(0).z.command].some(y => y.card.name === 'Test Kaheera') && names(0, 'command') === 'Test Okinec' && !P(1).z.library.some(y => y.card.name === 'Test Beast Companion'));
     ok('…and it is no commander: only the commander has the mark', !comp.cmdr && P(0).z.command[0].cmdr === true);
-    ok('the zone has a name and is open to everyone, like the command zone', ZLABEL.companion === 'Companion' && PUBLIC.has('companion') && /Companion \(1\)/.test(pileHTML(P(0), 'companion')));
+    ok('the zone has a name and is open to everyone, like the command zone', ZLABEL.companion === 'Companion' && PUBLIC.has('companion') && /Companion \(1\)/.test(pileHTML(P(0), 'companion').replace(/<[^>]+>/g, '')));
     ok('the Companion line is not an unread ability', unread(kah) === '', unread(kah));
     ok('a game built from the 100-card deck: 99 cards to draw from, the commander in the command zone, the companion aside', gdInfo.lib + gdInfo.hand === 99 && gdInfo.cmd === 1 && gdInfo.comp === 1, JSON.stringify(gdInfo));
     ok('a deck without a companion has an empty companion zone', gnInfo.comp === 0 && gnInfo.cmd === 1, JSON.stringify(gnInfo));
@@ -294,22 +294,12 @@ window.addEventListener('load', () => setTimeout(async () => {
     if (el2) el2.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })); await wait(100);
     ok('with the rules off, double-clicking it just puts it into the hand', where(comp) === 'hand', where(comp));
 
-    // how the others see it, in each way of showing the table
+    // how the others see it
     start(2, { bobComp: true }); G.viewHand = 0; render();
     const strip = () => document.querySelector('.oppHand .ci.cmdr.comp');
-    ok('split view (the default): an opponent\'s companion stands in the strip above their hand', !!strip() && strip().dataset.prev === bcomp.card.id && document.querySelectorAll('.oppHand .ci.comp').length === 1, strip() ? strip().dataset.prev : 'none');
-    $('#tvKind').value = 'bf'; render();
-    const slotComp = p => document.querySelector('.bfseat[data-p="' + p + '"] .bfcmd .ci.comp');
-    ok('look-around table: each seat shows its own companion beside its commander, in teal', !!slotComp(0) && !!slotComp(1) && slotComp(0).dataset.uid === String(P(0).z.companion[0].uid) && slotComp(1).dataset.uid === String(P(1).z.companion[0].uid)
-      && document.querySelectorAll('.bfseat[data-p="0"] .bfcmd .ci').length === 2 && document.querySelectorAll('.bfseat[data-p="1"] .bfcmd .ci').length === 1, document.querySelectorAll('.bfseat').length + ' seats');
-    ok('…and the seat\'s tip says what the teal card is', /companion waiting outside the game/.test((document.querySelector('.bfseat[data-p="1"] .wslot.bfcmd') || {}).title || ''), (document.querySelector('.bfseat[data-p="1"] .wslot.bfcmd') || {}).title);
-    $('#tvKind').value = 'split'; $('#tableView').checked = false; render();
-    ok('a plain full board has a Companion pile with the card in it', document.querySelectorAll('.pile[data-zone="companion"]').length === 2 && /Companion \(1\)/.test(document.querySelector('.pile[data-zone="companion"]').textContent), document.querySelectorAll('.pile[data-zone="companion"]').length + ' piles');
-    $('#tableView').checked = true; render();
-    start(2); G.viewHand = 0; $('#tvKind').value = 'bf'; render();
-    ok('a seat with no companion shows none', !!slotComp(0) && !slotComp(1) && !document.querySelector('.bfseat[data-p="1"] .wslot.bfcmd .ci'));
-    $('#tvKind').value = 'split'; render();
-    ok('(back to the split view) nothing in the strip above Bob', !strip());
+    ok('an opponent\'s companion stands in the strip above their hand', !!strip() && strip().dataset.prev === bcomp.card.id && document.querySelectorAll('.oppHand .ci.comp').length === 1, strip() ? strip().dataset.prev : 'none');
+    start(2); G.viewHand = 0; render();
+    ok('with no companion there is nothing in the strip above Bob', !strip());
 
     // a bot takes its companion when what is left could cast it too ({3} to bring it in and its own cost), and not before
     start(2, { bobComp: true }); P(1).bot = true; G.active = 1; G.phase = 'main1'; botSkip.clear();

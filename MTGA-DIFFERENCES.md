@@ -18,7 +18,13 @@ card) are not listed again below.
 
 ## 1. Priority and the stack
 
-### 1.1 You cannot act on an opponent's turn unless something is on the stack — **Gap, the biggest one**
+### 1.1 You cannot act on an opponent's turn unless something is on the stack — **Was the biggest gap, mostly closed 24 December 2026**
+
+Now: with an empty stack the other players are asked, in turn order, before another player's end
+step ends and before combat damage, when they have something they could cast or use, and in any
+step they have put a stop on (`ewClear`, `ewPeople`, `dmgPeople`, `STOPS`; tests `tests301.js`
+to `tests303.js`). Not every step by default: a stop makes the game ask you in any step. What this
+section said before:
 
 `prioSeat()` returns `-1` whenever the stack is empty (line ~5814), and `hasPrio(p)` then gives
 priority to the active player alone:
@@ -41,7 +47,12 @@ non-active players a priority window per step, which is a real piece of work: th
 the bots and the online sync all assume the active player is the only one who acts at an empty
 stack.
 
-### 1.2 Simultaneous triggers are not ordered — **Gap**
+### 1.2 Simultaneous triggers are not ordered — **Was a gap, closed 25 December 2026**
+
+Now: the triggers of one moment go on the stack in turn order (the active player's lowest, then the
+others as they sit), and a player with two or more different ones is asked which happens first
+(`trigSort`, `trigSeat`, `trigAsk`; the Game menu box "Ask the order of my triggers"; tests
+`tests312.js` and `tests313.js`). What this section said before:
 
 When several abilities trigger at once they go on the stack in the order the code happens to walk
 the battlefield. Arena asks you to order your own triggers (rule 603.3b, APNAP). It matters for

@@ -8,8 +8,8 @@ window.addEventListener('load', () => setTimeout(async () => {
     for (let p = 0; p < 4; p++) { for (let i = 0; i < 9; i++) { const x = inst(forest, p); G.players[p].z.battlefield.push(x); } for (let i = 0; i < 8; i++) { const x = inst(mk('Bear ' + i, 'Creature — Bear', '{1}{G}', '{1}{G}: This creature gets +1/+1 until end of turn.', '2/2'), p); delete x.sick; G.players[p].z.battlefield.push(x); } }
     for (let i = 0; i < 6; i++) G.players[0].z.hand.push(inst(mk('Spell ' + i, 'Creature — Elf', '{2}{G}', '', '2/2'), 0));
     const time = (label, fn, n = 30) => { const t = performance.now(); for (let i = 0; i < n; i++) fn(); out.push(`${label}: ${((performance.now() - t) / n).toFixed(1)} ms`); };
-    for (const view of [false, true]) {
-      $('#tableView').checked = view; render();
+    for (const view of [true]) {
+      render();
       time(`view=${view ? 'table' : 'boards'} render (everything)`, () => render());
       time('  plain redraw only', () => renderPlain());
       time('  hintPlayable', () => hintPlayable());

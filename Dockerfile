@@ -10,7 +10,6 @@ LABEL org.opencontainers.image.description="Arcane Table: the game pages and the
 
 WORKDIR /app
 COPY server.ps1 arcane-table.html card-finder.html magic-rules.html ./
-COPY battlefields ./battlefields
 
 # Card data, card pictures and saved rooms are written here while people play. Mount something that
 # outlives the container on /app/cache (CACHE_DIR points elsewhere) and games survive a new deployment.

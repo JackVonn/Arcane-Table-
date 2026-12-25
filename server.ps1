@@ -495,12 +495,6 @@ function Invoke-Tunnel($req, $res) {
 function Invoke-Static($req, $res) {
   $rel = [Uri]::UnescapeDataString($req.Url.AbsolutePath).TrimStart('/')
   if (-not $rel) { $rel = 'arcane-table.html' }
-  if ($rel -match '^battlefields/[\w-]+\.jpg$') {            # table backgrounds
-    $pic = Join-Path (Join-Path $Root 'battlefields') ($rel -replace '^battlefields/', '')
-    if (Test-Path $pic -PathType Leaf) { Send-Bytes $res ([IO.File]::ReadAllBytes($pic)) $Mime['.jpg'] 200 'max-age=86400' }
-    else { Send-Text $res 'Not found' -status 404 }
-    return
-  }
   if ($rel -notmatch '^[\w .-]+\.html$') { Send-Text $res 'Not found' -status 404; return }
   $full = Join-Path $Root $rel
   if (-not (Test-Path $full -PathType Leaf)) { Send-Text $res 'Not found' -status 404; return }

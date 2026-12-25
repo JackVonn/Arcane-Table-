@@ -10,7 +10,7 @@ cd "$WORK" || exit 1
 TAG=$(basename "$1" .js)
 { cat bulk/all-cards.js; echo; cat "$HERE/$1"; } > "wc-$TAG-all.js"
 awk -v js="wc-$TAG-all.js" '
-/^<script>$/ && !d { print "<script>addEventListener(\"DOMContentLoaded\",function(){var c=document.getElementById(\"autoStep\");if(c)c.checked=false;});window.__errs=[];window.__listTargets=true;addEventListener(\"error\",e=>__errs.push(e.message+\" @\"+e.lineno));addEventListener(\"unhandledrejection\",e=>__errs.push(\"rejection: \"+(e.reason&&(e.reason.stack||e.reason.message||e.reason))));</script>"; d=1 }
+/^<script>$/ && !d { print "<script>addEventListener(\"DOMContentLoaded\",function(){var c=document.getElementById(\"autoStep\");if(c)c.checked=false;var o=document.getElementById(\"oppStop\");if(o)o.checked=false;var t=document.getElementById(\"trigAsk\");if(t)t.checked=false;});window.__errs=[];window.__listTargets=true;addEventListener(\"error\",e=>__errs.push(e.message+\" @\"+e.lineno));addEventListener(\"unhandledrejection\",e=>__errs.push(\"rejection: \"+(e.reason&&(e.reason.stack||e.reason.message||e.reason))));</script>"; d=1 }
 /^<\/body>/ { print "<script src=\"" js "\"></script>" }
 { print }' "$HERE/../arcane-table.html" > "wc-$TAG.html"
 EDGE="/c/Program Files (x86)/Microsoft/Edge/Application/msedge.exe"

@@ -11,8 +11,8 @@
     }
     for (let i = 0; i < 6; i++) G.players[0].z.hand.push(inst(mk('Spell ' + i, 'Creature — Elf', '{2}{G}', '', '2/2'), 0));
     const time = (label, fn, n = 20) => { const t = performance.now(); for (let i = 0; i < n; i++) fn(); out.push(`${label}: ${((performance.now() - t) / n).toFixed(2)} ms`); };
-    for (const view of [false, true]) {
-      $('#tableView').checked = view; render();
+    for (const view of [true]) {
+      render();
       out.push(`--- ${view ? 'table view' : 'boards view'}: 4 players, 17 permanents each`);
       time('whole screen update', () => render());
       time('  the old redraw alone', () => renderPlain());

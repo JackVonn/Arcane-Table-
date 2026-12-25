@@ -12,7 +12,7 @@ window.addEventListener('load', () => setTimeout(async () => {
     earnTimeout(p0); earnTimeout(p0); ok('two turns earn nothing yet', timeoutsOf(p0) === 1);
     earnTimeout(p0); ok('the third turn banks a second timeout', timeoutsOf(p0) === 2);
     for (let i = 0; i < 12; i++) earnTimeout(p0); ok('three is the most you can hold', timeoutsOf(p0) === 3 && TIMEOUT_MAX === 3);
-    ok('the side panel offers the Arena timer, not a 90-second turn timer', /Arena timer/.test($('#turnTimer').parentElement.textContent) && !/90/.test($('#turnTimer').parentElement.textContent) && typeof TURN_LIMIT === 'undefined');
+    ok('the side panel offers the rope-and-timeouts timer, not a 90-second turn timer', /Turn timer \(online: rope \+ timeouts\)/.test($('#turnTimer').parentElement.textContent) && !/90/.test($('#turnTimer').parentElement.textContent) && typeof TURN_LIMIT === 'undefined');
 
     if (!location.protocol.startsWith('http')) { out.push('PASS (room parts need the server: bash run-server.sh tests33.js)'); }
     else {

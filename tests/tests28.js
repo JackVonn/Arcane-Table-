@@ -22,7 +22,7 @@ window.addEventListener('load', () => setTimeout(async () => {
     const combat = async (...atk) => { G.phase = 'attack'; for (const a of atk) await toggleAttack(a, 0, 1); nextPhase(); await wait(300); await settle(); nextPhase(); await wait(300); await settle(); nextPhase(); await wait(200); await settle(); };
     const bear = () => mk('Bear', 'Creature — Bear', '{1}{G}', '', '2/2', 2);
     const byHand = () => G.log.filter(l => /by hand/.test(l.msg)).map(l => l.msg).join(' | ');
-    showTab('play'); $('#tableView').checked = false; await wait(300);
+    showTab('play'); await wait(300);
 
     // --- combat damage to a player ---
     game();

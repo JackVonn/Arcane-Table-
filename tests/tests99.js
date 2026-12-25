@@ -60,9 +60,7 @@ window.addEventListener('load', () => setTimeout(async () => {
     const round = async () => { await turn(); await toMain(); await turn(); await toMain(); };      // the other player's turn, then back to this one's main phase
     const el = x => document.querySelector(`#boards [data-uid="${x.uid}"]`);
     const grp = x => { const e = el(x); return e && e.parentElement && e.parentElement.classList.contains('attg') ? e.parentElement : null; };
-    const views = [['full boards', () => { $('#tableView').checked = false; }], ['table picture', () => { $('#tableView').checked = true; $('#tvKind').value = 'pic'; }],
-      ['look-around battlefield', () => { $('#tableView').checked = true; $('#tvKind').value = 'bf'; }], ['split table', () => { $('#tableView').checked = true; $('#tvKind').value = 'split'; }]];
-    const tv0 = $('#tableView').checked, tk0 = $('#tvKind').value;
+    const views = [['split table', () => { }]];
     let a, bb, e1, e2, f1, f2, s1;
 
     start(); a = put(bear, 0); e1 = put(torch, 0, { att: a.uid }); bb = put(beast, 1); e2 = put(pacify, 1, { att: a.uid }); s1 = put(sprawl, 0); f1 = put(forest, 0); s1.att = f1.uid; f2 = put(forest, 0); put(forest, 0); put(relic, 0);
@@ -77,12 +75,11 @@ window.addEventListener('load', () => setTimeout(async () => {
       ok(`${nm}: a land with an Aura on it is not piled with the other Forests`, !!grp(f1) && grp(f1).contains(el(s1)) && !el(f1).closest('.lstack'), grp(f1) ? 'grouped' : 'not grouped');
       ok(`${nm}: unattached cards are drawn as before`, !grp(bb) && !!el(bb) && !grp(f2), `${!!grp(bb)} ${!!grp(f2)}`);
     }
-    $('#tableView').checked = false; render(); await wait(20);
+    render(); await wait(20);
     const ra = el(a).getBoundingClientRect(), r1 = el(e1).getBoundingClientRect();
     ok('the tucked card peeks out above the creature by a strip', r1.top < ra.top && ra.top - r1.top > 4 && ra.top - r1.top < r1.height * .4 && Math.abs(r1.left - ra.left) < 2, `${r1.top} ${ra.top} ${r1.height} ${r1.left} ${ra.left}`);
     delete e1.att; G.seq++; render(); await wait(20);
     ok('unattached, the Equipment is back in the row on its own', !grp(e1) && !!el(e1) && !el(e1).classList.contains('under') && !!grp(a) && grp(a).contains(el(e2)), `${!!grp(e1)}`);
-    $('#tableView').checked = tv0; $('#tvKind').value = tk0; render();
   } catch (e) { out.push('THREW ' + (e && e.stack || e)); }
   const pre = document.createElement('pre'); pre.id = 'testout';
   pre.textContent = out.join('\n') + '\n' + (window.__errs || []).map(e => 'ERROR ' + e).join('\n') + '\nEND';

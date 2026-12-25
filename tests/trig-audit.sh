@@ -16,7 +16,7 @@ if [ ! -s bulk/all-cards.js ]; then
 fi
 { cat bulk/all-cards.js; echo; cat "$HERE/trig-audit.js"; } > trig-all.js
 awk -v t="$WORK/trig-all.js" '
-/^<script>$/ && !d { print "<script>addEventListener(\"DOMContentLoaded\",function(){var c=document.getElementById(\"autoStep\");if(c&&!window.__autoStep)c.checked=false;});</script>"; d=1 }
+/^<script>$/ && !d { print "<script>addEventListener(\"DOMContentLoaded\",function(){var c=document.getElementById(\"autoStep\");if(c&&!window.__autoStep)c.checked=false;var o=document.getElementById(\"oppStop\");if(o&&!window.__oppStop)o.checked=false;var t=document.getElementById(\"trigAsk\");if(t&&!window.__trigAsk)t.checked=false;});</script>"; d=1 }
 /^<\/body>/ { print "<script src=\"trig-all.js\"></script>" }
 { print }' "$HERE/../arcane-table.html" > trig.html
 EDGE="/c/Program Files (x86)/Microsoft/Edge/Application/msedge.exe"
