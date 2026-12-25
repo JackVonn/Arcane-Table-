@@ -3412,7 +3412,7 @@ function passGate(seat, why) {
     <div class="pgName">${esc(pl.name)}</div>
     <div class="pgWhy">${esc(why || `It is ${pl.name}'s turn.`)}</div>
     <button class="primary pgGo" id="pgGo">I'm ${esc(pl.name)} — show my hand</button>
-    <div class="pgNote">Everyone else: look away until this screen has gone. Turn ${G.turn}. The game waits here, so take as long as you like handing it over.</div>`;
+    <div class="pgNote">Everyone else: look away until this screen has gone. Turn ${esc(G.turn)}. The game waits here, so take as long as you like handing it over.</div>`;
   g.style.display = 'flex';
   return new Promise(res => {
     gateWait = res;
@@ -3629,9 +3629,9 @@ function render() {
     return `<div class="pboard ${i === G.active ? 'active' : ''}" data-p="${i}">
       <div class="phead">${avOf(pl) ? avHTML(avOf(pl), 24) + ' ' : ''}${presenceDot(pl.cid)}<b>${esc(pl.name)}</b>${i === G.active ? '<span class="tag">TURN</span>' : ''}${pl.bot ? '<span class="tag" style="background:var(--accent)">BOT</span>' : ''}${pl.lost ? `<span class="tag" style="background:var(--red);color:#fff">${pl.forfeit ? 'FORFEIT' : 'OUT'}</span>` : ''}
         ${G.rules ? poolHTML(pl) : ''}
-        <span class="life ${pl.life <= 5 ? 'low' : ''}" title="Shift-click for ±5"><button class="bh" data-act="life" data-d="-1">−</button><span class="lv" data-life="${i}">${pl.life}</span><button class="bh" data-act="life" data-d="1">+</button></span>
-        <span class="poison ${pl.poison ? '' : 'bh'}" title="Poison counters: 10 and that player loses">☠<button class="bh" data-act="poison" data-d="-1">−</button>${pl.poison}<button class="bh" data-act="poison" data-d="1">+</button></span>
-        ${G.online && !pl.bot ? `<span class="tos" title="Timeouts: when this player's rope burns out, one is used and they get more time. One more is earned every third turn, up to ${TIMEOUT_MAX}.">⌛${timeoutsOf(pl)}</span>` : ''}
+        <span class="life ${pl.life <= 5 ? 'low' : ''}" title="Shift-click for ±5"><button class="bh" data-act="life" data-d="-1">−</button><span class="lv" data-life="${i}">${esc(pl.life)}</span><button class="bh" data-act="life" data-d="1">+</button></span>
+        <span class="poison ${pl.poison ? '' : 'bh'}" title="Poison counters: 10 and that player loses">☠<button class="bh" data-act="poison" data-d="-1">−</button>${esc(pl.poison)}<button class="bh" data-act="poison" data-d="1">+</button></span>
+        ${G.online && !pl.bot ? `<span class="tos" title="Timeouts: when this player's rope burns out, one is used and they get more time. One more is earned every third turn, up to ${TIMEOUT_MAX}.">⌛${esc(timeoutsOf(pl))}</span>` : ''}
         <span class="cnt drop" data-zone="hand" title="Drop here to put into this player's hand">Hand ${pl.z.hand.length}</span>
         <button class="bh" data-act="draw">Draw</button><button class="bh" data-act="untap">Untap all</button><button class="bh" data-act="shuffle">Shuffle</button>
         <button class="bh" data-act="mull">Mulligan</button><button class="bh" data-act="viewlib">Search library</button><button class="bh" data-act="look">Top N…</button>
@@ -3747,7 +3747,7 @@ function splitRender(boardHTML) {
   // drawn first the way it last looked, then moved to how it should be now, so a change of turn glides instead of jumping
   const was = SPLIT.shown === undefined || !opps.includes(SPLIT.shown === null ? opps[0] : SPLIT.shown) || opps.length < 2 ? f : SPLIT.shown;
   $('#boards').innerHTML = `<div class="splitTop">${opps.map(i => { const pl = G.players[i]; return `<div class="opp ${was == null ? '' : was === i ? 'big' : 'mini'}" data-opp="${i}">` +
-    `<div class="oppTab ${i === G.active ? 'turn' : ''} ${pl.lost ? 'out' : ''}" title="Point here to see ${esc(pl.name)}'s board">${esc(pl.name)}${pl.bot ? ' 🤖' : ''}${i === G.active ? ' · TURN' : ''}<span class="ol ${pl.life <= 5 ? 'low' : ''}">${pl.lost ? (pl.forfeit ? 'FORFEIT' : 'OUT') : '♥ ' + pl.life}</span></div>` +
+    `<div class="oppTab ${i === G.active ? 'turn' : ''} ${pl.lost ? 'out' : ''}" title="Point here to see ${esc(pl.name)}'s board">${esc(pl.name)}${pl.bot ? ' 🤖' : ''}${i === G.active ? ' · TURN' : ''}<span class="ol ${pl.life <= 5 ? 'low' : ''}">${pl.lost ? (pl.forfeit ? 'FORFEIT' : 'OUT') : '♥ ' + esc(pl.life)}</span></div>` +
     oppTopHTML(i) + boardHTML(pl, i) + `</div>`; }).join('')}</div><div class="splitBot">${G.players[me] ? myLifeHTML(me) + boardHTML(G.players[me], me) : ''}</div>`;
   fitBoards();
   if (was !== f) { void $('#boards').offsetWidth; splitApply(); } else SPLIT.shown = f;
@@ -3755,8 +3755,8 @@ function splitRender(boardHTML) {
 // Your own life at the bottom middle, with poison, commander damage and floating mana beside it only when there is any
 function myLifeHTML(me) {
   const pl = G.players[me], floating = Object.values(pl.pool || {}).some(v => v > 0) || !!(pl.rpool && pl.rpool.length);
-  return `<div id="myLife" data-p="${me}" class="${pl.life <= 5 ? 'low' : ''}" title="${esc(pl.name)}: your life total"><span class="lv" data-life="${me}">${pl.life}</span>` +
-    (pl.poison ? `<span class="mp" title="Poison counters: 10 and you lose">☠ ${pl.poison}</span>` : '') + extrasHTML(pl, me) + (G.rules && floating ? poolHTML(pl) : '') + cmdDmgHTML(pl) + `</div>`;
+  return `<div id="myLife" data-p="${me}" class="${pl.life <= 5 ? 'low' : ''}" title="${esc(pl.name)}: your life total"><span class="lv" data-life="${me}">${esc(pl.life)}</span>` +
+    (pl.poison ? `<span class="mp" title="Poison counters: 10 and you lose">☠ ${esc(pl.poison)}</span>` : '') + extrasHTML(pl, me) + (G.rules && floating ? poolHTML(pl) : '') + cmdDmgHTML(pl) + `</div>`;
 }
 // An opponent's hand (card backs in a curve, hanging in from the top) and life total, like your own turned around
 function oppTopHTML(i) {
@@ -3767,8 +3767,8 @@ function oppTopHTML(i) {
   const comps = (pl.z.companion || []).map(x => `<div class="ci cmdr comp" data-prev="${esc(x.card.id)}" title="${esc(pl.name)}'s companion, waiting outside the game">${faceHTML(x.card, false)}</div>`).join('');
   const fanw = (pl.z.command.length + (pl.z.companion || []).length) * 68 + (shown ? 58 + (shown - 1) * step : 0);      // how wide the hand is drawn: a lone opponent's life total stands beside it
   return `<div class="oppHand" style="--ostep:${step.toFixed(1)}px" title="${esc(pl.name)} has ${n} card${n === 1 ? '' : 's'} in hand">${cmds}${comps}${backs}</div>` +
-    `<div class="oppLife ${i === G.active ? 'turn' : ''} ${pl.life <= 5 ? 'low' : ''}" data-p="${i}" style="--fanw:${fanw.toFixed(0)}px"><span class="on">${esc(pl.name)}${pl.bot ? ' 🤖' : ''}</span><span class="lv" data-life="${i}" title="${esc(pl.name)}'s life total${i === G.active ? ' · their turn' : ''}">${pl.lost ? (pl.forfeit ? 'FORFEIT' : 'OUT') : pl.life}</span>` +
-    (pl.poison ? `<span class="mp" title="Poison counters">☠ ${pl.poison}</span>` : '') + extrasHTML(pl, i) + cmdDmgHTML(pl) + `</div>`;
+    `<div class="oppLife ${i === G.active ? 'turn' : ''} ${pl.life <= 5 ? 'low' : ''}" data-p="${i}" style="--fanw:${fanw.toFixed(0)}px"><span class="on">${esc(pl.name)}${pl.bot ? ' 🤖' : ''}</span><span class="lv" data-life="${i}" title="${esc(pl.name)}'s life total${i === G.active ? ' · their turn' : ''}">${pl.lost ? (pl.forfeit ? 'FORFEIT' : 'OUT') : esc(pl.life)}</span>` +
+    (pl.poison ? `<span class="mp" title="Poison counters">☠ ${esc(pl.poison)}</span>` : '') + extrasHTML(pl, i) + cmdDmgHTML(pl) + `</div>`;
 }
 /* Cards are drawn as big as the board they lie on has room for: full size while everything fits, smaller as a board
    fills up, so that no row runs under a life total, the hand or the edge of the table. An opponent's cards are as big as
@@ -3969,7 +3969,7 @@ const hasMyriad = (x, p) => !x.faceDown && kws(x, p).has('myriad');
 
 function cmdDmgHTML(pl) {
   const ent = Object.entries(pl.cmdDmg || {}).filter(([, v]) => v > 0);
-  return ent.map(([k, v]) => `<span class="cmddmg" title="Commander damage taken">⚔ ${esc(k)} ${v}${v >= 21 ? ' ☠' : ''}</span>`).join('');
+  return ent.map(([k, v]) => `<span class="cmddmg" title="Commander damage taken">⚔ ${esc(k)} ${esc(v)}${v >= 21 ? ' ☠' : ''}</span>`).join('');
 }
 
 function pickPlayer(title, choices, def) {
@@ -9251,7 +9251,12 @@ function unpackGame(p) {
   for (const pl of g.players) for (const z in pl.z) pl.z[z].forEach(x => { if (typeof x.base === 'string') { if (cards[x.base]) x.base = cards[x.base]; else delete x.base; } });
   for (const pl of g.players) for (const z in pl.z) pl.z[z].forEach(x => { x.card = cards[x.card] || { id: x.card, name: '?', mana: '', type: '', text: '', pt: '', loy: '', img: '', sm: '', back: '' }; });
   for (const pl of g.players) if (pl.rpool != null) pl.rpool = Array.isArray(pl.rpool) ? pl.rpool.filter(e => e && /^[WUBRGC]$/.test(e.c) && spendPhrase(e.only)).slice(0, 60).map(e => ({ c: e.c, only: String(e.only) })) : null;      // restricted mana: only real mana of a known kind
-  for (const pl of g.players) for (const k of ['speed', 'energy', 'exp', 'ring', 'poison']) if (pl[k] != null && typeof pl[k] !== 'number') pl[k] = +pl[k] || 0;      // what another browser sent is never trusted to be a number
+  for (const pl of g.players) for (const k of ['speed', 'energy', 'exp', 'ring', 'poison', 'to']) if (pl[k] != null && typeof pl[k] !== 'number') pl[k] = +pl[k] || 0;      // what another browser sent is never trusted to be a number
+  for (const pl of g.players) {                         // the same for what every screen shows of a player: life, and commander damage by commander
+    if (typeof pl.life !== 'number') pl.life = +pl.life || 0;
+    if (pl.cmdDmg != null) { if (typeof pl.cmdDmg !== 'object' || Array.isArray(pl.cmdDmg)) delete pl.cmdDmg; else for (const k of Object.keys(pl.cmdDmg)) if (typeof pl.cmdDmg[k] !== 'number') pl.cmdDmg[k] = +pl.cmdDmg[k] || 0; }
+  }
+  if (typeof g.turn !== 'number') g.turn = +g.turn || 1;
   for (const pl of g.players) for (const z in pl.z) for (const x of pl.z[z]) {
     for (const k of ['bonP', 'bonT']) if (Array.isArray(x[k])) x[k] = [+x[k][0] || 0, +x[k][1] || 0];
     if (x.bonN != null) x.bonN = Array.isArray(x.bonN) ? x.bonN.slice(0, 30).map(e => ({ p: +(e && e.p) || 0, a: +(e && e.a) || 0, b: +(e && e.b) || 0 })) : undefined;
@@ -9732,7 +9737,7 @@ document.addEventListener('click', e => {
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && TGT) TGT.cancel(); });
 function listTarget(title, cands, noneLabel, must) {
   const label = t => {
-    if (t.k === 'player') return `👤 ${esc(G.players[t.p].name)} <span class="dim">(${G.players[t.p].life} life)</span>`;
+    if (t.k === 'player') return `👤 ${esc(G.players[t.p].name)} <span class="dim">(${esc(G.players[t.p].life)} life)</span>`;
     const f = findInst(t.uid), x = f.x;
     if (x.faceDown) return `Face-down card <span class="dim">(${esc(G.players[f.p].name)})</span>`;
     return `<span data-prev="${esc(x.card.id)}">${esc(x.card.name)}${t.k === 'perm' && isCreature(x) ? ' ' + pt(x, f.p).join('/') : ''}</span> <span class="dim">(${esc(G.players[f.p].name)}${t.k === 'spell' ? ', on the stack' : ''})</span>`;
@@ -18350,7 +18355,7 @@ function endCard() {
   const win = G.players.find(pl => !pl.lost), me1 = mySeat();
   const rows = G.players.map((pl, i) => `<tr style="${pl === win ? 'color:var(--gold,#d9b65a);font-weight:700' : 'opacity:.75'}"><td style="text-align:left;padding:2px 10px">${pl === win ? '🏆 ' : ''}${esc(pl.name)}${pl.bot ? ' <span class="dim">(bot)</span>' : ''}${pl.forfeit ? ' <span class="dim">(forfeit)</span>' : ''}</td><td>${pl.life} life</td><td style="padding-left:10px">${pl.z.battlefield.length} permanents</td></tr>`).join('');
   b.innerHTML = `<div style="font-size:24px;font-weight:800;color:var(--gold,#d9b65a)">${win ? (me1 >= 0 && G.players[me1] === win ? 'Victory!' : me1 >= 0 && !G.players[me1].bot ? 'Defeat' : esc(win.name) + ' wins') : 'Game over'}</div>
-    <div class="dim" style="margin:4px 0 12px">${win ? esc(win.name) + ' wins' : 'Nobody is left'} · turn ${G.turn}</div>
+    <div class="dim" style="margin:4px 0 12px">${win ? esc(win.name) + ' wins' : 'Nobody is left'} · turn ${esc(G.turn)}</div>
     <table style="margin:0 auto 14px;font-size:13px;border-collapse:collapse">${rows}</table>
     <div class="row" style="justify-content:center;gap:8px"><button id="endClose">Look at the table</button>${G.online ? '<button id="endLeave">Leave room</button><button class="primary" id="endLobby">↩ Back to lobby</button>' : '<button class="primary" id="endNew">New game</button>'}</div>`;
   b.style.display = 'block';

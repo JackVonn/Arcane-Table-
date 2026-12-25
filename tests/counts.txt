@@ -44,6 +44,7 @@ tests310.js 11
 tests311.js 26
 tests312.js 62
 tests313.js 1
+tests314.js 14
 tests32.js 74
 tests33.js 6
 tests34.js 54
