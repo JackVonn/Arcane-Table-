@@ -70,6 +70,9 @@ window.addEventListener('load', () => setTimeout(async () => {
       await wait(400);
     }
     ok('both keep their opening hands', await until(() => !mullPending() && !W('mullPending()')), 'tab1 ' + mullPending() + ' tab2 ' + W('mullPending()'));
+    // Both tabs pressed Keep in the same instant above, which no two people manage: one of the presses can come back as "moved at the same
+    // moment". That is this test's doing, so the message is taken off here: the check at the end is about what follows.
+    await wait(600); $('#toast').textContent = ''; W("$('#toast').textContent = ''");
 
     // ---- the server hands out the pages and nothing else: the table pictures are gone ----
     { const st = async u => { try { return (await fetch(u)).status; } catch (e) { return String(e); } };

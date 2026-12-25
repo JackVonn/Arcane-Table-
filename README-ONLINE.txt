@@ -444,7 +444,19 @@ THE TABLE
 - Steps where there is nothing you could do are skipped by themselves, as
   in Arena and practically at once: with nothing to play, use or attack with, the game walks on
   and passes the turn. "Skip steps where I can't do anything" in the game
-  menu turns this off.
+  menu turns this off. A card with cycling or flashback that you cannot
+  pay for, an Aura with nothing to enchant, a Treasure with nothing to
+  spend its mana on: none of these keeps the game waiting in your main
+  phase any more.
+- When you are attacked you are asked to block only if you have a creature
+  that could block one of the attackers (untapped, and not shut out by
+  flying and the like), and to pass before damage only if you have
+  something you could cast or use. With neither, the combat goes on by
+  itself, as in Arena, after a short beat so that you see what is coming.
+  The attacking player is not kept waiting either: once the blocks are
+  in and nobody could do anything, the damage is dealt without a press.
+  If you want to be asked every time, set a stop on the block step (click
+  "Block" on the step track during another player's turn).
 - The hand is only redrawn when a card in it changes, so it no longer
   twitches as the steps pass.
 - Cards on the battlefield are as big as there is room for. "Card size"
@@ -632,9 +644,13 @@ SPELLS, TARGETS AND THE STACK (plays like Arena)
   cards. The game stops for you when you hold something you could really
   cast now: also for another cost (pay life, a free cost), with a cost
   reducer, with flash given by a permanent, a commander with flash, a
-  card with cycling, or flashback in your graveyard. It no longer stops
-  just because you have an untapped mana rock or mana creature. A
-  Treasure, which you would have to give up for its mana, still stops it.
+  card with cycling, or flashback in your graveyard. Mana alone never
+  stops it: not a mana rock or a mana creature, and not a Treasure or a
+  Signet either, unless its mana would pay for something you hold. A
+  spell or an ability that needs a target is not something you could cast
+  while there is nothing to aim it at (a counterspell with nothing it
+  may counter, "destroy target creature" on an empty table): it does not
+  glow and it does not stop the game.
 - Other players get a say before a step ends, also with nothing on the
   stack. To keep a game of four moving you are only stopped where it
   matters: in another player's end step, and before combat damage is

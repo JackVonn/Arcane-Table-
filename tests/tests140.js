@@ -11,9 +11,9 @@ window.addEventListener('load', () => setTimeout(async () => {
     if (!LOCAL) { ok('this suite needs the server: bash run-server.sh tests140.js', true); throw 0; }
     try { localStorage.removeItem('at-profiles'); sessionStorage.clear(); } catch { }
     PROF = { list: [], cur: null }; PROF_SEEN.clear(); renderProfChip();
-    // a deck of Forests and an instant that costs {G}: whoever has a land out and the instant in hand could always cast something
+    // a deck of Forests and an instant that costs {G} and needs no target: whoever has a land out and the instant in hand could always cast something
     const DECK = `(() => { const c = { id: 'tst-forest', name: 'Forest', mana: '', cmc: 0, type: 'Basic Land — Forest', text: '({T}: Add {G}.)', pt: '', loy: '', img: '', sm: '', back: '' };
-      const g = { id: 'tst-growth', name: 'Test Growth', mana: '{G}', cmc: 1, type: 'Instant', text: 'Target creature gets +3/+3 until end of turn.', pt: '', loy: '', img: '', sm: '', back: '' };
+      const g = { id: 'tst-growth', name: 'Test Growth', mana: '{G}', cmc: 1, type: 'Instant', text: 'You gain 3 life.', pt: '', loy: '', img: '', sm: '', back: '' };
       Cards.add([c, g]); if (!decks.some(d => d.name === 'Test deck')) { const d = newDeck('Test deck', 'casual'); d.cards = [{ id: c.id, n: 24, cmdr: false }, { id: g.id, n: 16, cmdr: false }]; if (!decks.includes(d)) decks.push(d); } })()`;
     const MAKE = n => `(async () => { confirmBox = async () => true; const pr = profEdit(null); $('#peName').value = '${n}'; $('#peOk').click(); await pr; })()`;
 

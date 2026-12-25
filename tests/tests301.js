@@ -137,9 +137,9 @@ window.addEventListener('load', () => setTimeout(async () => {
     start(3, [1]); const atk3 = put(bear, 0); put(forest, 2); G.phase = 'attack'; render();
     await toggleAttack(atk3, 0, 1); nextPhase(); await wait(60); await settle();
     ok('a person with nothing to do is not asked in combat', phase() === 'block' && dmgPeople().length === 0, dmgPeople().join());
-    start(); const atk4 = put(bear, 0); G.phase = 'attack'; render();
+    start(); const atk4 = put(bear, 0); arm(1); G.phase = 'attack'; render();      // with nothing to block with and nothing to cast they would not be asked (tests315.js)
     await toggleAttack(atk4, 0, 1); nextPhase(); await wait(60); await settle();
-    ok('the defending player blocks and passes as before, and may cast while doing so', blockWaiters().join() === '1' && hasPrio(1), blockWaiters().join());
+    ok('a defending player who could cast something is asked in the block step, and may cast while there', blockWaiters().join() === '1' && hasPrio(1), blockWaiters().join());
   } catch (e) { out.push('THREW ' + (e && e.stack || e)); }
   const pre = document.createElement('pre'); pre.id = 'testout';
   pre.textContent = out.join('\n') + '\n' + (window.__errs || []).map(e => 'ERROR ' + e).join('\n') + '\nEND';

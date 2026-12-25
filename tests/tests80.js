@@ -108,7 +108,7 @@ window.addEventListener('load', () => setTimeout(async () => {
     start(); G.active = 1; z = await onStack(ogre, 1, 'RCC'); y = give(fow, 0); g1 = give(ponder, 0); g2 = give(drake, 0); await pitch(y, 0, /instead|Test Drake/, [{ uid: z.uid }]);
     ok('…with two blue cards the player picks which one', where(g2) === 'exile' && where(g1) === 'hand' && /which one/.test(offered(/exile a blue card/)), `${where(g1)} ${where(g2)} ${asked.join(' ## ')}`);
     clear();
-    start(); y = give(fow, 0); g2 = give(bolt, 0);
+    start(); G.active = 1; z = await onStack(ogre, 1, 'RCC'); y = give(fow, 0); g2 = give(bolt, 0);      // a spell to counter is on the stack: with nothing to counter it could not be cast at all
     ok('…with no mana and no blue card the card does not glow as castable', playableNow(y, 0, 'hand') === false, String(playableNow(y, 0, 'hand')));
     g1 = give(ponder, 0);
     ok('…with a blue card in hand it does', playableNow(y, 0, 'hand') === true, String(playableNow(y, 0, 'hand')));
@@ -116,6 +116,9 @@ window.addEventListener('load', () => setTimeout(async () => {
     ok('…and not once the blue card is gone', playableNow(y, 0, 'hand') === false, String(playableNow(y, 0, 'hand')));
     g1 = give(ponder, 0); P(0).life = 0.5;
     ok('…nor without the life to pay', playableNow(y, 0, 'hand') === false, String(playableNow(y, 0, 'hand')));
+    P(0).life = 40; await settle();
+    ok('…nor, with the cost payable again, once there is no spell left to counter', !stackItems().length && playableNow(y, 0, 'hand') === false, `${stackItems().length} ${playableNow(y, 0, 'hand')}`);
+    clear();
 
     // ---------- Force of Negation ----------
     start(); G.active = 1; z = await onStack(bolt, 1, 'R', [{ p: 0 }]); y = give(fon, 0); g1 = give(ponder, 0); l = P(0).life; await pitch(y, 0, /instead/, [{ uid: z.uid }]);

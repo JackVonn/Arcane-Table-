@@ -6,7 +6,9 @@
 HERE=$(cygpath -m "$(cd "$(dirname "$0")" && pwd)")
 ROOT=$(cygpath -m "$(cd "$(dirname "$0")/.." && pwd)")
 WORK=$(cygpath -m "${TEMP:-/tmp}")/arcane-table-tests
-T="$HERE/${1:-tests9.js}"; PORT=8799
+# PORT=8811 bash run-server.sh tests9.js   uses another port. Two sessions that test rooms on one PC at the same moment
+# would otherwise load each other's test page, and each would stop the other's server when it tidies up.
+T="$HERE/${1:-tests9.js}"; PORT="${PORT:-8799}"
 mkdir -p "$WORK" && cd "$WORK" || exit 1
 awk -v t="$T" '
 /^<script>$/ && !d { print "<script>addEventListener(\"DOMContentLoaded\",function(){var c=document.getElementById(\"autoStep\");if(c&&!window.__autoStep)c.checked=false;var o=document.getElementById(\"oppStop\");if(o&&!window.__oppStop)o.checked=false;var t=document.getElementById(\"trigAsk\");if(t&&!window.__trigAsk)t.checked=false;});window.__errs=[];window.__listTargets=true;addEventListener(\"error\",e=>__errs.push(e.message+\" @\"+e.lineno));addEventListener(\"unhandledrejection\",e=>__errs.push(\"rejection: \"+(e.reason&&(e.reason.stack||e.reason.message))));</script>"; d=1 }

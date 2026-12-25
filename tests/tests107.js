@@ -1,5 +1,5 @@
-// An ability you could use stops auto-pass (a Treasure's mana ability too); after the blocks the attacking player passes to damage,
-// then each defending player; Leave room by Start game for the host and at the bottom for the others; the internet link shows once it works, and a dropped link is said
+// An ability you could use stops auto-pass (a Treasure's mana too, when it would pay for something; mana alone does not, as in
+// Arena); after the blocks the attacking player passes to damage, then each defending player who could cast or use something; Leave room by Start game for the host and at the bottom for the others; the internet link shows once it works, and a dropped link is said
 //   bash run.sh tests107.js
 window.addEventListener('load', () => setTimeout(async () => {
   const out = [];
@@ -15,7 +15,7 @@ window.addEventListener('load', () => setTimeout(async () => {
     const shock = mk('Test Shock', 'Instant', '{R}', 'Test Shock deals 2 damage to any target.', '', 1);
     const tre = mk('Treasure', 'Token Artifact — Treasure', '', '{T}, Sacrifice this artifact: Add one mana of any color.');
     const forest = mk('Forest', 'Basic Land — Forest', '', '({T}: Add {G}.)');
-    const all = [tre, forest, bear, beast];
+    const all = [tre, forest, bear, beast, shock];
     Cards.add(all);
     showTab('play'); await wait(200);
     const P = i => G.players[i];
@@ -61,30 +61,36 @@ window.addEventListener('load', () => setTimeout(async () => {
     const seatAs = me => { if (me == null) { G.online = false; NET = null; return; } G.online = true; NET = { me, room: 'TEST', cid: 'tst', v: 0, data: null, busy: true, dirty: false }; };
     const press = async () => { nb().click(); await wait(80); await settle(); render(); await wait(30); };
 
-    // ---------- an ability you could use stops auto-pass, a Treasure's too ----------
+    // ---------- mana alone is no reason to stop; a Treasure whose mana would pay for something is ----------
+    const armed = p => { give(shock, p); P(p).pool = { W: 0, U: 0, B: 0, R: 1, G: 0, C: 0 }; render(); };      // an instant and the mana for it
     start(); put(forest, 0);
     ok('lands alone: nothing to do', !couldAct(0));
     let t = put(tre, 0);
-    ok('an untapped Treasure: there is something you could do', couldAct(0) && canDoSomething(0));
+    ok('an untapped Treasure and nothing to spend its mana on: still nothing to do', !couldAct(0) && !canDoSomething(0));
+    give(shock, 0);
+    ok('…with an instant only the Treasure could pay for, there is something you could do', couldAct(0) && canDoSomething(0));
     t.tapped = true;
     ok('…not once it is tapped', !couldAct(0) && !canDoSomething(0));
     t.tapped = false;
     $('#autoStep').checked = true;
     G.phase = 'end'; render(); await wait(900);
-    ok('auto-pass stops in the end step for an untapped Treasure', phase() === 'end' && G.active === 0, `${phase()} ${G.active}`);
+    ok('auto-pass stops in the end step for an untapped Treasure that could pay for an instant', phase() === 'end' && G.active === 0, `${phase()} ${G.active}`);
     G.phase = 'main1'; render(); await wait(900);
     ok('…and in the main phase', phase() === 'main1', phase());
     moveInst(t.uid, 0, 'graveyard'); G.phase = 'end'; render(); await wait(900);
     ok('without it, auto-pass goes on', !(phase() === 'end' && G.active === 0), `${phase()} ${G.active}`);
     $('#autoStep').checked = false;
     start(); t = put(tre, 0); $('#autoPass').checked = true;
-    ok('with something on the stack, a Treasure counts as a way to respond', canRespond(0));
+    ok('with something on the stack, a Treasure alone is no way to respond', !canRespond(0));
+    give(shock, 0);
+    ok('…with an instant it could pay for, it is', canRespond(0));
     t.tapped = true;
-    ok('…a tapped one does not', !canRespond(0));
+    ok('…a tapped one is not', !canRespond(0));
 
     // ---------- after the blocks, the attacking player passes to damage, then the defender ----------
     start(); let a = put(bear, 0), d = put(beast, 1);
     G.phase = 'attack'; toggleAttack(a, 0, 1); nextPhase(); await settle(); render();
+    armed(1);                                                   // the defender could cast something: they pass before damage
     await press();
     ok('the defender is done blocking: the attacker\'s button deals damage', /Deal combat damage/.test(nb().textContent) && phase() === 'block', nb().textContent);
     seatAs(1); render();
@@ -100,9 +106,14 @@ window.addEventListener('load', () => setTimeout(async () => {
     ok('…combat damage', P(1).life === 38 && phase() !== 'block', `${P(1).life} ${phase()}`);
     ok('…and the log says who passed', G.log.some(e => /Ann passes to combat damage/.test(e.msg)) && G.log.some(e => /Bob passes to combat damage/.test(e.msg)));
 
-    // a bot attacks: it passes by itself, the person defending still passes
+    // a bot attacks: it passes by itself; the person defending passes when they could cast something, and is not asked otherwise
     start(); a = put(bear, 0); d = put(beast, 1); P(0).bot = true; G.viewHand = 1;
     G.phase = 'attack'; toggleAttack(a, 0, 1); nextPhase(); await settle(); render();
+    blockDone(1); await wait(1500); await settle();
+    ok('a bot attacks, the defender is done blocking and has nothing to cast: the damage comes by itself (the "Skip steps" box is unticked here)', P(1).life === 38 && phase() !== 'block' && !G.log.some(e => /passes to combat damage/.test(e.msg)), `${P(1).life} ${phase()}`);
+    start(); a = put(bear, 0); d = put(beast, 1); P(0).bot = true; G.viewHand = 1;
+    G.phase = 'attack'; toggleAttack(a, 0, 1); nextPhase(); await settle(); render();
+    armed(1);
     blockDone(1); await wait(1500); render();
     ok('a bot attacking passes to damage by itself, then the defender has to pass', G.atkPass && phase() === 'block' && /Pass to damage/.test(nb().textContent) && !nb().disabled, `${phase()} ${nb().textContent}`);
     await press(); await wait(1200); await settle();

@@ -1,13 +1,13 @@
 tests.js 48
 tests10.js 16
 tests100.js 18
-tests101.js 30
+tests101.js 34
 tests102.js 8
 tests103.js 17
 tests104.js 6
 tests105.js 1
 tests106.js 1
-tests107.js 37
+tests107.js 40
 tests11.js 26
 tests12.js 10
 tests13.js 18
@@ -29,7 +29,7 @@ tests27.js 17
 tests28.js 67
 tests29.js 46
 tests30.js 56
-tests300.js 35
+tests300.js 37
 tests301.js 42
 tests302.js 23
 tests303.js 27
@@ -45,6 +45,8 @@ tests311.js 26
 tests312.js 62
 tests313.js 1
 tests314.js 14
+tests315.js 84
+tests316.js 1
 tests32.js 74
 tests33.js 6
 tests34.js 54
@@ -97,7 +99,7 @@ tests77.js 109
 tests78.js 43
 tests79.js 154
 tests8.js 10
-tests80.js 42
+tests80.js 43
 tests81.js 28
 tests82.js 25
 tests83.js 54

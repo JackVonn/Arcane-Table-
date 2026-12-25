@@ -64,6 +64,17 @@ wants.
 Arena lets you hold priority (Ctrl) to cast a second spell before the first resolves. Here each
 cast goes on the stack and priority passes normally. Rarely decisive outside tight combos.
 
+### 1.3a Being asked with nothing you could do — **Was a gap, closed 25 December 2026**
+
+Arena passes for you whenever "pass" is the only thing you could do. Here a person was still asked
+in these cases: attacked with no creature that could block ("Done blocking", then "Pass to
+damage"); holding a Treasure or a Signet with nothing to spend the mana on; holding a spell with no
+legal target (a counterspell with nothing to counter); and in their own main phase with a cycling
+or flashback card they could not pay for. The attacking player also had to press once more after
+the blocks. **Now:** none of these stops the game. What is still different: Arena shows each attack
+and block with an animation; here the combat keeps a beat of about two thirds of a second before
+the damage when nobody pressed anything.
+
 ### 1.4 Mana is auto-tapped, and can be tapped by hand — **Fine**
 
 `planPayment` / `applyPlan` (lines ~3170–3207) choose lands and tap them, preferring sources that
@@ -127,8 +138,9 @@ Found and fixed: a blocker now deals its damage back to the creature it blocked;
 no longer moves it to the opponent's side; clicking after "Done blocking" no longer takes a block
 away; menace is checked again when damage is dealt; an attacker whose blockers left the battlefield
 stays blocked (no damage goes through unless it has trample); "becomes blocked" and "isn't
-blocked" triggers fire on the right creatures; whoever is attacked always says when they are done
-blocking and passes before damage; an attacker blocked by several creatures gets a window to divide
+blocked" triggers fire on the right creatures; whoever is attacked is asked to block only with a
+creature that could, and to pass before damage only with something they could cast or use (since 25
+December 2026; before that every defender was always asked twice); an attacker blocked by several creatures gets a window to divide
 its damage (also when something in the fight has first strike); the online game continues a block
 trigger on the right screen.
 

@@ -26,9 +26,10 @@ window.addEventListener('load', () => setTimeout(async () => {
     reset(0); ok('my end step, nothing at all: nothing to stop for', couldAct(0) === false);
     reset(0); put(rock, 0); ok('my end step, only an untapped mana rock: nothing to stop for', couldAct(0) === false);
     reset(0); put(elf, 0); ok('my end step, only an untapped mana creature: nothing to stop for', couldAct(0) === false);
-    reset(0); put(tre, 0); ok('my end step, an untapped Treasure: the game stops (the payment never sacrifices one for me)', couldAct(0) === true);
+    reset(0); put(tre, 0); ok('my end step, an untapped Treasure and nothing to spend it on: nothing to stop for', couldAct(0) === false);
+    reset(0); put(tre, 0); into('hand', mk('Test Sip', 'Instant', '{G}', 'You gain 2 life.'), 0); ok('my end step, a Treasure and a {G} instant only it could pay for: the game stops for me', couldAct(0) === true);
     G.phase = 'main1'; reset(0); put(rock, 0); ok('my main phase, only a mana rock: nothing I could do', canDoSomething(0) === false);
-    reset(0); put(tre, 0); ok('my main phase, a Treasure: something I could do', canDoSomething(0) === true); G.phase = 'end';
+    reset(0); put(tre, 0); ok('my main phase, a Treasure and nothing to spend it on: nothing I could do', canDoSomething(0) === false); G.phase = 'end';
     reset(0); lands(0, 1); into('hand', mk('Test Sip', 'Instant', '{G}', 'You gain 2 life.'), 0); ok('my end step, a land and a {G} instant: the game stops for me', couldAct(0) === true);
     reset(0); lands(0, 4, true); into('hand', lifecost, 0); ok('my end step, tapped out with an instant I can pay life for: the game stops for me', couldAct(0) === true);
     reset(0); put(car, 0); put(bear, 0); ok('my end step, a Vehicle I could crew: the game stops for me, as before', couldAct(0) === true);
@@ -46,7 +47,8 @@ window.addEventListener('load', () => setTimeout(async () => {
     reset(1); lands(1, 3); ok('three untapped lands and no cards: passed for me', asks() === false);
     reset(1); put(rock, 1); ok('only an untapped mana rock: passed for me (there is nothing to spend the mana on)', asks() === false);
     reset(1); put(elf, 1); ok('only an untapped mana creature: passed for me', asks() === false);
-    reset(1); put(tre, 1); ok('an untapped Treasure: I am asked, as before', asks() === true);
+    reset(1); put(tre, 1); ok('an untapped Treasure and nothing to spend it on: passed for me', asks() === false);
+    reset(1); put(tre, 1); into('hand', mk('Test Sip', 'Instant', '{G}', 'You gain 2 life.'), 1); ok('a Treasure and a {G} instant only it could pay for: I am asked', asks() === true);
     reset(1); lands(1, 2); into('hand', bear, 1); ok('lands and a creature spell with no flash: passed for me', asks() === false);
     reset(1); lands(1, 1); { const x = into('hand', mk('Test Sip', 'Instant', '{G}', 'You gain 2 life.'), 1); ok('a land and a {G} instant: I am asked', asks() === true && playableNow(x, 1, 'hand')); }
     reset(1); { const x = into('hand', mk('Test Sip', 'Instant', '{G}', 'You gain 2 life.'), 1); ok('the same instant with no mana: passed for me', asks() === false && !playableNow(x, 1, 'hand')); }

@@ -208,6 +208,7 @@ window.addEventListener('load', () => setTimeout(async () => {
     roomGet = async (room, v) => (ROOM.v > v ? { v: ROOM.v, data: JSON.parse(JSON.stringify(ROOM.data)) } : { v: ROOM.v });
     getInfo = async () => (serverInfo = { lan: [], isHost: true, build: 'b1' });
     start(); const on1 = put(menacer, 0), on2 = put(bear, 1), on3 = put(beast, 1);
+    put(pinger, 1); put(land, 1);      // an ability the defender could use and the mana for it: they pass before damage (with nothing they could do they are not asked)
     G.online = true; G.players[0].cid = 'c-ann'; G.players[1].cid = 'c-bob';
     ROOM = { v: 1, data: { lobby: { host: 'c-ann', life: 40, seats: [{ cid: 'c-ann', name: 'Ann' }, { cid: 'c-bob', name: 'Bob' }] }, game: packGame(G), gv: 1 } };
     netStart('ROOMBLK'); clearInterval(NET.timer);

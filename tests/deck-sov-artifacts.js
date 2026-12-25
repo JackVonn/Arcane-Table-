@@ -409,7 +409,7 @@ window.addEventListener('load', () => setTimeout(async () => {
       ok('Pride Sovereign: {W}, {T}, exert: two 1/1 white Cat tokens with lifelink, it is tapped (cost paid, no mana left)', l === 0 && tp(a) && toks(0, /Cat/) === 2 && P(0).z.battlefield.filter(q => q.token).every(q => pw(q).join('/') === '3/3' || (/Cat/.test(q.card.type) && kwOf(q).has('lifelink'))), l + ' ' + tp(a) + ' ' + toks(0, /Cat/));
       ok('…the tokens are Cats, so Pride Sovereign counts them: 6/6 (four other Cats)', P2(a) === '6/6', P2(a));
       await turn(); await turn();
-      ok('…exerted: it does NOT untap in my next untap step', tp(a) && phase() === 'upkeep' && G.active === 0, tp(a) + ' ' + phase());
+      ok('…exerted: it does NOT untap in my next untap step', tp(a) && /^(upkeep|draw|main1)$/.test(phase()) && G.active === 0, tp(a) + ' ' + phase());      // the game walks on from the upkeep by itself (a 450 ms clock), so which of these steps the check lands in is timing, not the card
       await turn(); await turn();
       ok('…and untaps the turn after', !tp(a), String(tp(a)));
       reset(); start(2); a = put(C['Pride Sovereign'], 0, { sick: true });

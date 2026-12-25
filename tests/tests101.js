@@ -1,5 +1,6 @@
 // The declare blockers step: every defending player passes before the attacking player can go on to combat damage,
-// and nobody sees another player's blocks until they all have; after the attacker passes to damage, the defenders pass too
+// and nobody sees another player's blocks until they all have; after the attacker passes to damage, the defenders who could
+// cast or use something pass too. A defender with no creature that could block and nothing to cast is not asked at all
 //   bash run.sh tests101.js
 window.addEventListener('load', () => setTimeout(async () => {
   const out = [];
@@ -64,8 +65,9 @@ window.addEventListener('load', () => setTimeout(async () => {
     const seatAs = me => { if (me == null) { G.online = false; NET = null; return; } G.online = true; NET = { me, room: 'TEST', cid: 'tst', v: 0, data: null, busy: true, dirty: false }; };      // as if on that player's screen in an online room (busy: nothing is sent)
     $('#autoStep').checked = false;
 
+    const armed = p => { give(shock, p); mana(p, 'R'); render(); };      // an instant and the mana for it: somebody who could do something before damage
     start(); a = put(bear, 0); d1 = put(beast, 1);
-    await toBlock([a]);
+    await toBlock([a]); armed(1);
     ok('combat: the attack is declared and it is the declare blockers step', phase() === 'block' && a.atkP === 1, `${phase()} ${a.atkP}`);
     ok('the defender has not passed yet: the game waits for them', blockWaiters().join() === '1', blockWaiters().join());
     ok('…the button is the defender\'s: "Done blocking"', /Done blocking/.test(nb().textContent) && !nb().disabled, nb().textContent);
@@ -76,6 +78,12 @@ window.addEventListener('load', () => setTimeout(async () => {
     ok('…the attacking player passes to damage: now the defender passes too', phase() === 'block' && P(1).life === 40 && G.atkPass && /Bob: Pass to damage/.test(nb().textContent) && !nb().disabled, `${phase()} ${nb().textContent}`);
     await press();
     ok('…and combat damage is dealt', P(1).life === 38 && phase() !== 'block', `${P(1).life} ${phase()}`);
+    // the same with nothing the defender could cast: they say they are done blocking, and are not asked a second time
+    start(); a = put(bear, 0); d1 = put(beast, 1);
+    await toBlock([a]); await press();
+    ok('a defender with nothing to cast is done after "Done blocking": nobody is left to pass before damage', (G.blkOk || []).includes(1) && !dmgPeople().length && /Deal combat damage/.test(nb().textContent), nb().textContent);
+    await press();
+    ok('…the attacking player\'s press deals the damage at once', P(1).life === 38 && phase() !== 'block' && !said(/passes to combat damage/), `${P(1).life} ${phase()}`);
 
     // on another screen: the attacker waits for the defender
     start(); a = put(bear, 0); d1 = put(beast, 1);
@@ -90,10 +98,15 @@ window.addEventListener('load', () => setTimeout(async () => {
     blockDone(1); await press(); await press();
     ok('…and damage is dealt', P(1).life === 38, P(1).life);
 
-    // every defending person passes, even one who can't block; bots block at once
+    // a person who can't block and has nothing to cast is not asked (as in Arena); with something to cast they are; bots block at once
     start(); a = put(bear, 0); d1 = put(beast, 1, { tapped: true });
     await toBlock([a]);
-    ok('a defender who can\'t block still has to pass', blockWaiters().join() === '1' && /Done blocking/.test(nb().textContent), `${blockWaiters()} ${nb().textContent}`);
+    ok('a defender who can\'t block and has nothing to cast is not asked', !blockWaiters().length && /Deal combat damage/.test(nb().textContent), `${blockWaiters()} ${nb().textContent}`);
+    await press();
+    ok('…the attacking player goes straight on to damage', P(1).life === 38 && !said(/is done blocking|passes to combat damage/), P(1).life);
+    start(); a = put(bear, 0); d1 = put(beast, 1, { tapped: true });
+    await toBlock([a]); armed(1);
+    ok('a defender who can\'t block but could cast something is asked', blockWaiters().join() === '1' && /Done blocking/.test(nb().textContent), `${blockWaiters()} ${nb().textContent}`);
     await press(); await press(); await press();
     ok('…then damage', P(1).life === 38, P(1).life);
     start(); a = put(bear, 0); d1 = put(beast, 1); P(1).bot = true;
@@ -104,6 +117,7 @@ window.addEventListener('load', () => setTimeout(async () => {
     // three players: both defenders pass, and nobody sees the other's blocks until then
     start(3); a = put(bear, 0); const a2 = put(bear, 0); d1 = put(beast, 1); const d2 = put(beast, 2);
     G.phase = 'attack'; toggleAttack(a, 0, 1); toggleAttack(a2, 0, 2); nextPhase(); await settle(); render();
+    armed(1); armed(2);                                         // both could cast something: both pass before damage
     ok('two defenders: the game waits for both', blockWaiters().join() === '1,2', blockWaiters().join());
     seatAs(1); d1.blk = a.uid; G.seq++; render();
     ok('Bob sees his own block', el0(d1).classList.contains('blking') && /🛡/.test(el0(d1).textContent));

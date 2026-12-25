@@ -89,14 +89,14 @@ window.addEventListener('load', () => setTimeout(async () => {
       const moved = await until(() => phase() === 'damage' || phase() === 'main2', 2000);
       ok(label, moved === shouldMoveOn, `ended at ${phase()}`);
     };
-    // every defending person says they are done blocking, even with nothing to block with
-    await combat(bear, [], 'the block step waits for the defender even when they have nothing to block with', false);
-    await combat(bear, [[island, {}]], 'and when the defender has only a land', false);
-    await combat(bear, [[bear, { tapped: true }]], 'and when their only creature is tapped', false);
-    await combat(flyer, [[bear, {}]], 'and when a flyer attacks into ground creatures (no legal block)', false);
-    blockDone(1); atkPassDmg(); dmgDone(1); await until(() => phase() === 'damage' || phase() === 'main2', 2000);
-    ok('…once the defender is done blocking and both players have passed to damage, it moves on by itself', phase() === 'damage' || phase() === 'main2', phase());
+    // a defending person with no creature that could block, and nothing to cast, is not asked: the combat goes on by itself, as in Arena
+    await combat(bear, [], 'the block step does not wait for a defender with nothing to block with', true);
+    await combat(bear, [[island, {}]], 'nor when the defender has only a land', true);
+    await combat(bear, [[bear, { tapped: true }]], 'nor when their only creature is tapped', true);
+    await combat(flyer, [[bear, {}]], 'nor when a flyer attacks into ground creatures (no legal block)', true);
     await combat(bear, [[bear, {}]], 'but it waits when the defender really could block', false);
+    blockDone(1); await until(() => phase() === 'damage' || phase() === 'main2', 2000);
+    ok('…once that defender is done blocking, with nobody able to cast anything, it moves on by itself', phase() === 'damage' || phase() === 'main2', phase());
     await combat(flyer, [[flyer, {}]], 'and waits when the blocker can reach it', false);
     // against a bot there is nobody at this screen to ask: the bot driver does the blocking
     start([{ card: island, n: 40, cmdr: false }], { phase: 'attack' });

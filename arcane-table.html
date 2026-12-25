@@ -681,7 +681,7 @@ body.atkpick .opp,body.atkpick .opp .ci{cursor:crosshair}
       <input type="checkbox" id="autoUD" checked hidden>
       <label title="Normally the game walks through your upkeep and draw steps by itself. Tick this to stop there, so you can cast instants or use abilities before your main phase. Without it the game still stops if something triggers from drawing a card."><input type="checkbox" id="stopUD" autocomplete="off"> Stop at upkeep + draw</label>
       <label title="When something is on the stack and you have nothing you could respond with, you pass by yourself. Untick to always be asked."><input type="checkbox" id="autoPass" checked> Auto-pass when I can't respond</label>
-      <label title="When it is your turn and there is nothing you could play, use or attack with, the game goes on to the next step by itself. (Whoever is attacked always says when they are done blocking, and passes before damage.)"><input type="checkbox" id="autoStep" checked> Skip steps where I can't do anything</label>
+      <label title="When it is your turn and there is nothing you could play, use or attack with, the game goes on to the next step by itself. (Whoever is attacked is asked to block only when they have a creature that could, and to pass before damage only when they could cast or use something. A stop on the block step asks every time.)"><input type="checkbox" id="autoStep" checked> Skip steps where I can't do anything</label>
       <label title="On another player's turn the game stops for you when you have something you could cast or use: in their end step, and before combat damage. Untick it and you are only asked when a spell or ability is on the stack."><input type="checkbox" id="oppStop" checked> Stop on others' turns when I can act</label>
       <label title="When two or more of your triggered abilities happen at the same time, you choose which of them happens first. Untick it and they happen in the order the game found them."><input type="checkbox" id="trigAsk" checked> Ask the order of my triggers</label>
       <label title="In an online room there is no fixed turn clock. A player who takes a long time on a decision gets the rope, a burning fuse across the screen. When it burns out one of their timeouts is used and the rope starts again; with no timeouts left the game moves on for them. Everyone starts with one timeout and earns another every third turn, up to three. The host's screen keeps the time."><input type="checkbox" id="turnTimer" checked> Turn timer (online: rope + timeouts)</label>
@@ -5336,7 +5336,7 @@ let MTN = 0;      // counts the taps for mana, so "undo" takes back the last one
 // The last permanent p tapped for mana whose mana is still floating (not spent yet), or null
 function undoableMana(p) {
   const pl = G && G.players[p]; if (!pl || !G.rules || G.over) return null;
-  const po = poolOf(pl); let best = null;
+  const po = pl.pool || {}; let best = null;                // only looked at: this runs on every redraw, and making an empty pool here was a change to the game that a room sent as a move
   for (const x of pl.z.battlefield) {
     if (!x.tapped || !x.mt) continue;
     const need = {}; for (const ch of x.mt.o) need[ch] = (need[ch] || 0) + 1;
@@ -5436,6 +5436,7 @@ function xColorsOf(text) {
 // X added to a cost: any mana, unless the card says which
 function addX(cost, n, text) { const only = xColorsOf(text); if (only) for (let i = 0; i < n; i++) cost.colored.push(only); else cost.generic += n; }
 // Finds a way to pay: mana already in the pool first, then untapped lands and rocks (least flexible first)
+let PAY_HAND = null;                                    // a seat, only while respondable asks "and if they tapped their Treasures and Signets themselves?"
 function planPayment(p, cost) {
   const phy = cost.colored.filter(c => c.phy);
   if (!phy.length) return planPayment0(p, cost);
@@ -5453,7 +5454,11 @@ function planPayment0(p, cost) {
   const take = c => { if (rp[c] > 0) { rp[c]--; rpUsed.push(c); } else pool[c]--; };
   const sources = pl.z.battlefield.filter(x => !x.faceDown && canUseTap(x, p)).map(x => {
     const best = new Map();                                   // each kind of mana it can make, at its lowest damage
-    for (const a of manaNow(x)) if (!a.extra && !a.vary && !(a.only && abOnlyWhy(a, x, p)) && (!a.spend || (cost.type && spendOK(a.spend, cost.type)))) for (const o of a.opts) if (!best.has(o) || best.get(o) > a.pain) best.set(o, a.pain);
+    // A source that costs more than a tap, or makes an amount that varies, is never tapped for the player. It is counted only
+    // for the question above (never for a land): the rest of its cost is left out and an amount that varies is taken as plenty,
+    // so that question can say "yes" once too often and never "no" when the answer is yes
+    const hand = PAY_HAND === p && !/\bLand\b/.test(cardNow(x).type || '');
+    for (const a of manaNow(x)) if (((!a.extra && !a.vary) || hand) && !(a.only && abOnlyWhy(a, x, p)) && (!a.spend || (cost.type && spendOK(a.spend, cost.type)))) for (const o0 of a.opts) { const o = hand && (a.vary || /varies|any mix/.test(a.extra || '')) ? o0.repeat(12) : o0, pain = a.pain || 0; if (!best.has(o) || best.get(o) > pain) best.set(o, pain); }
     return { x, opts: [...best].map(([o, pain]) => ({ o: o + tapBonus(x, p, o, true), pain })).sort((a, b) => a.pain - b.pain) };      // with what Wild Growth and the like add
   }).filter(s => s.opts.length).sort((a, b) => a.opts.length - b.opts.length || a.opts[0].o.length - b.opts[0].o.length);
   const use = [];
@@ -8764,20 +8769,22 @@ $('#rulesOn').onchange = e => {
    further down), and equip their equipment. They never respond on other players' turns.
    In an online room the host's browser moves the bots. */
 const humansDefending = () => attackers().some(a => { const d = G.players[a.x.atkP]; return d && !d.bot && !d.lost; });
-// Could a player at this screen actually block? Not just "do they have a creature", but is there a
-// creature of theirs that is allowed to block one of the attackers — untapped, not already blocking,
-// and not shut out by flying, menace, protection and the rest. When the answer is no, the block step
-// has nothing to ask anybody, so auto-pass walks through it as Arena does.
-const blocksPossible = () => attackers().some(a => {
-  const d = G.players[a.x.atkP];
-  return d && !d.bot && !d.lost && d.z.battlefield.some(y =>
-    isCreature(y) && !y.tapped && y.blk == null && !cantBlock(y, a.x.atkP, a.x, a.p));
-});
+/* Is there anything to ask this defender in the block step? A creature of theirs that may block one of the creatures
+   attacking them: untapped, and not shut out by flying, menace, protection and the rest (one that already blocks counts,
+   the block can still be changed). Or a stop they set on the step, or something they could cast or use (a creature with
+   flash, a Vehicle to crew). With none of these they are not asked at all, as in Arena: the combat goes on by itself.
+   Nothing here depends on one screen's boxes, so every screen in a room gives the same answer. */
+function blockSay(d) {
+  const q = G.players[d]; if (!q || q.bot || q.lost) return false;
+  const at = attackers().filter(a => a.x.atkP === d);
+  if (q.z.battlefield.some(y => isCreature(y) && (y.blk != null || (!y.tapped && at.some(a => { try { return !cantBlock(y, d, a.x, a.p); } catch (e) { return true; } }))))) return true;
+  return stopHas(d, 'theirs', 'block') || respondableAs(d, true);
+}
 const botDriver = () => !G.online || !!(NET && NET.data && NET.data.lobby && NET.data.lobby.host === NET.cid);
 function blockWaiters() {
   if (!G || !G.rules || phase() !== 'block' || G.blkDone) return [];
   const at = attackers(), ds = [...new Set(at.map(a => a.x.atkP).filter(d => d != null && G.players[d]))];
-  return ds.filter(d => { const q = G.players[d]; return !q.bot && !q.lost && !(G.blkOk || []).includes(d); });
+  return ds.filter(d => !(G.blkOk || []).includes(d) && blockSay(d));
 }
 // Defender d is done blocking. Once nobody is left to wait for, a bot that is attacking moves on by itself.
 // While defenders are still choosing, the blocks of a player this screen does not play for are not shown (they are
@@ -8785,10 +8792,12 @@ function blockWaiters() {
 const blkSecret = p => !!G && !!G.rules && phase() === 'block' && !G.blkDone && !canControl(p) && blockWaiters().length > 0;
 const blkSecretNow = () => !!G && !!G.rules && phase() === 'block' && !G.blkDone;      // the log waits until the step closes
 function blkSay(msg) { if (blkSecretNow()) return; log(msg); }
-// The defending people (not bots) in this combat
+// The people (not bots) who pass before combat damage. A defending person is asked when they could cast or use something
+// there, or have a stop on the step: it is their combat, so their "Stop on others' turns" box does not matter. With
+// nothing they could do they are not asked, as in Arena
 function dmgPeople() {
   if (!G || !G.rules || phase() !== 'block') return [];
-  const def = [...new Set(attackers().map(a => a.x.atkP).filter(d => d != null && G.players[d]))].filter(d => !G.players[d].bot && !G.players[d].lost);
+  const def = [...new Set(attackers().map(a => a.x.atkP).filter(d => d != null && G.players[d]))].filter(d => !G.players[d].bot && !G.players[d].lost && (stopHas(d, 'theirs', 'block') || respondableAs(d)));
   // somebody who is not attacked passes before damage too, when they could do something there (or have a stop on the step)
   for (let k = 1, n = G.players.length; k < n; k++) { const s = (G.active + k) % n, pl = G.players[s]; if (pl && !pl.bot && !pl.lost && !def.includes(s) && (stopHas(s, 'theirs', 'block') || (oppStopOn(s) && respondableAs(s)))) def.push(s); }
   return def;
@@ -9242,6 +9251,9 @@ function packGame(g) {
   const cards = {};
   const out = JSON.parse(JSON.stringify(g, (k, v) => ((k === 'card' || k === 'base') && v && v.id) ? (cards[v.id] = v, v.id) : v));
   delete out.viewHand; delete out.revealed; delete out.view;
+  // An empty mana pool is no pool. One screen clears the pools when a step ends, another makes an empty one when it adds mana
+  // or looks: sent as it was, that difference counted as a move, and the move the other player made at that moment was undone
+  for (const pl of out.players || []) if (!pl.pool || !Object.values(pl.pool).some(v => v > 0)) delete pl.pool;
   return { g: out, cards };
 }
 function unpackGame(p) {
@@ -14668,7 +14680,7 @@ function stopsHTML() {
     `<div class="stoprow"><span class="dim">Stops on others' turns</span>${PHASES.filter(([key]) => STOP_THEIRS.includes(key)).map(([key, l]) => chip('t', key, l)).join('')}</div>`;
 }
 let PRIO_AS = null;                                     // "as if this seat had priority": set only while respondableAs looks
-function respondableAs(s) { const was = PRIO_AS; PRIO_AS = s; try { return respondable(s, false); } catch (e) { return true; } finally { PRIO_AS = was; } }
+function respondableAs(s, crew) { const was = PRIO_AS; PRIO_AS = s; try { return respondable(s, !!crew); } catch (e) { return true; } finally { PRIO_AS = was; } }
 const ewWants = (s, ph) => stopHas(s, 'theirs', ph) || (EW_AUTO.includes(ph) && oppStopOn(s) && respondableAs(s));
 function ewPeople() {
   if (!G || !G.rules || G.over || !EW_STEPS.includes(phase())) return [];
@@ -14732,28 +14744,35 @@ function removeFromStack(uid) {
   if (G.stk) G.stk = G.stk.filter(u => u !== uid);
 }
 // Does this person have anything they could do right now? If not, they pass by themselves, like Arena.
-// A mana ability the automatic payment never uses for you: it costs more than a tap (a Treasure is sacrificed) or the amount
-// varies. Only the player can decide to use one, so it is a reason to stop. A plain mana rock or mana creature is not: the
-// payment already counts it, and a spell it would pay for shows up as something you can cast.
+// A mana ability the automatic payment never uses for you: it costs more than a tap (a Treasure is sacrificed, a Signet
+// costs {1}) or the amount varies. Only the player can decide to use one, so a spell that needs its mana does not show up
+// as something you can cast. It is a reason to stop when its mana would pay for something (respondable looks a second time
+// with these sources counted), and no reason by itself: with nothing to spend it on you pass, as in Arena. A plain mana
+// rock or mana creature never is: the payment already counts it.
 const manaByHand = (x, p) => { try { return !x.faceDown && !/\bLand\b/.test(cardNow(x).type || '') && canUseTap(x, p) && manaNow(x).some(a => a.extra || a.vary); } catch (e) { return false; } };
 /* What a player could do if the game stopped for them now: the same test as the glow on the screen (playableNow for the cards,
    abUsable for the permanents), so a spell that is affordable for another cost, with a cost reducer, with flash from somewhere
    else, or a commander with flash counts. Two things that do not glow count as well: an ability of a card in hand (cycling)
-   and an instant with flashback in the graveyard. A mana rock or mana creature alone is no reason to stop (see manaByHand).
+   and an instant with flashback in the graveyard; in your own main phase with nothing on the stack, what only then is
+   allowed as well (gyMain, a sorcery-speed ability of a card in hand). Mana alone is no reason to stop (see manaByHand),
+   and neither is a spell or an ability that needs a target when there is none (castNoTarget, abNoTarget).
    crew = true counts crewing a Vehicle (your own steps); it is left out when answering a spell. */
 const RESP = new Map();
 function respondable(s, crew) {
   const pl = G.players[s];
-  const sig = [G.gid, s, crew ? 1 : 0, PRIO_AS === s ? 1 : 0, G.epass, (G.eok || []).join(), G.atkPass ? 1 : 0, (G.dmgOk || []).join(), (G.blkOk || []).join(), G.seq, G.turn, G.active, G.phase, (G.stk || []).length, (G.passed || []).join(), G.pstart, JSON.stringify(pl.pool || 0), pl.landsPlayed || 0, pl.life, ['hand', 'command', 'graveyard', 'exile'].map(z => (pl.z[z] || []).map(x => x.uid).join()).join('/'), pl.z.battlefield.map(x => x.uid + (x.tapped ? 't' : 'u') + (x.sick ? 's' : '')).join()].join('|');
-  const had = RESP.get(s); if (had && had.sig === sig) return had.val;
+  const sig = [G.gid, s, crew ? 1 : 0, PRIO_AS === s ? 1 : 0, G.epass, (G.eok || []).join(), G.atkPass ? 1 : 0, (G.dmgOk || []).join(), (G.blkOk || []).join(), G.seq, G.turn, G.active, G.phase, (G.stk || []).length, (G.passed || []).join(), G.pstart, JSON.stringify(pl.pool || 0), pl.landsPlayed || 0, pl.life, ['hand', 'command', 'graveyard', 'exile'].map(z => (pl.z[z] || []).map(x => x.uid).join()).join('/'), pl.z.battlefield.map(x => x.uid + (x.tapped ? 't' : 'u') + (x.sick ? 's' : '')).join(),
+    (G.stk || []).join(), G.players.map((q, i) => i === s ? '' : q.z.battlefield.map(x => x.uid).join() + ';' + q.z.graveyard.length).join('/')].join('|');      // what a target could be: the stack, and what the others have
+  const rk = s + (crew ? 'c' : '') + (PRIO_AS === s ? 'a' : ''), had = RESP.get(rk); if (had && had.sig === sig) return had.val;      // one answer kept for each way of asking: they are asked in turn while a screen is drawn
   const safe = f => { try { return !!f(); } catch (e) { return true; } };      // when in doubt the game stops for you
-  const val = ['hand', 'command', 'exile'].some(zone => (pl.z[zone] || []).some(x => safe(() => (zone !== 'exile' || mayPlay(x, s)) && playableNow(x, s, zone))))
+  const myMain = s === G.active && /^main/.test(phase()) && !stackItems().length;      // sorcery speed counts too
+  const look = () => ['hand', 'command', 'exile'].some(zone => (pl.z[zone] || []).some(x => safe(() => (zone !== 'exile' || mayPlay(x, s)) && playableNow(x, s, zone))))
     || safe(() => { const tc = topCard(s); return tc && tc.play && playableNow(tc.x, s, 'library'); })
     || pl.z.battlefield.some(x => safe(() => !x.faceDown && abilitiesOf(cardNow(x)).some(ab => !ab.mana && (crew || ab.kind !== 'crew') && abUsable(x, s, ab))))
-    || pl.z.hand.some(x => safe(() => abilitiesOf(x.card).some(ab => ab.zone === 'hand' && ab.kind !== 'ninjutsu' && !ab.sorcery && !ab.cost.other.length && !abOnlyWhy(ab, x, s) && !parseCost(ab.cost.mana).xs && !!planPayment(s, parseCost(ab.cost.mana)))))
-    || pl.z.graveyard.some(x => safe(() => gyFast(x, s)))
-    || pl.z.battlefield.some(x => manaByHand(x, s));
-  RESP.set(s, { sig, val });
+    || pl.z.hand.some(x => safe(() => abilitiesOf(x.card).some(ab => ab.zone === 'hand' && ab.kind !== 'ninjutsu' && (!ab.sorcery || myMain) && !ab.cost.other.length && !abOnlyWhy(ab, x, s) && !parseCost(ab.cost.mana).xs && !!planPayment(s, parseCost(ab.cost.mana)))))
+    || pl.z.graveyard.some(x => safe(() => gyFast(x, s) || (myMain && gyMain(x, s))));
+  let val = look();
+  if (!val && pl.z.battlefield.some(x => manaByHand(x, s))) { const was = PAY_HAND; PAY_HAND = s; try { val = look(); } finally { PAY_HAND = was; } }      // …and with the mana only they can tap?
+  RESP.set(rk, { sig, val });
   return val;
 }
 // an instant (or a card with flash) that can be cast from the graveyard with flashback, and paid for
@@ -14761,7 +14780,20 @@ function gyFast(x, s) {
   const c = x.card, t = (c.type || '').split(' // ')[0];
   if (/\bLand\b/.test(t) || !(/\bInstant\b/.test(t) || hasFlash(c, s))) return false;
   const k = flashbackCost(c) || (x.fbT === turnKey() && c.mana ? c.mana.split(' // ')[0] : '');
-  return !!k && !castLock(s, c, 'graveyard') && !!planPayment(s, castCost(c, s, 'graveyard', k));
+  return !!k && !castLock(s, c, 'graveyard') && !!planPayment(s, castCost(c, s, 'graveyard', k)) && !castNoTarget(x, s);
+}
+// Your own main phase with nothing on the stack: does this card in your graveyard offer something you can pay for? Flashback
+// (and a spell made castable from there this turn), "beam me up", an ability of the card itself, a land when something lets
+// you play lands from there. A cost that could not be read counts as one you can pay
+function gyMain(x, s) {
+  const c = x.card, pl = G.players[s];
+  if (/\bLand\b/.test((c.type || '').split(' // ')[0])) return playableNow(x, s, 'graveyard');
+  const pay = k => !castLock(s, c, 'graveyard') && !!planPayment(s, castCost(c, s, 'graveyard', k));
+  const k = flashbackCost(c) || (x.fbT === turnKey() && c.mana ? c.mana.split(' // ')[0] : '');
+  if (k && pay(k) && !castNoTarget(x, s)) return true;
+  if (!flashbackCost(c) && flashbackWords(c)) { const co = flashbackCo(c); if (!co || (extraCostOK(co, x, s) && (!co.life || pl.life >= co.life) && pay(co.mana || '{0}'))) return true; }
+  if (beamCost(c) && pl.z.battlefield.some(isCreature) && pay(beamCost(c))) return true;
+  return abilitiesOf(c).some(ab => ab.zone === 'graveyard' && (!ab.cost.life || pl.life >= ab.cost.life) && (!!parseCost(ab.cost.mana).xs || !!planPayment(s, parseCost(ab.cost.mana))));
 }
 function couldAct(p) {
   const pl = G.players[p]; if (!pl || pl.lost) return false;
@@ -17135,16 +17167,10 @@ function atkMark() {
   if (on) { const el = document.querySelector(`#table .ci[data-uid="${atkSel}"]`); if (el) el.classList.add('atksel'); }
 }
 /* ---------- Auto-pass through steps where there is nothing you could do (like Arena) ---------- */
-function canDoSomething(p) {
-  const pl = G.players[p];
-  for (const [zone, list] of [['hand', pl.z.hand], ['command', pl.z.command], ['exile', pl.z.exile.filter(x => mayPlay(x, p))]]) for (const x of list) {
-    try { if (playableNow(x, p, zone)) return true; } catch (e) { return true; }
-    if (zone === 'hand' && abilitiesOf(x.card).some(a => a.zone === 'hand')) return true;
-  }
-  try { const tc = topCard(p); if (tc && tc.play && playableNow(tc.x, p, 'library')) return true; } catch (e) { return true; }
-  if (pl.z.battlefield.some(x => { try { return usableNow(x, p) || manaByHand(x, p); } catch (e) { return true; } })) return true;
-  return pl.z.graveyard.some(x => flashbackCost(x.card) || flashbackWords(x.card) || beamCost(x.card) || abilitiesOf(x.card).some(a => a.zone === 'graveyard') || (/\bLand\b/.test(x.card.type || '') && gyLands(p)));
-}
+// Your main phase: the same question as everywhere else (respondable), which there also counts what only a main phase
+// allows. It used to be a list of its own that took every cycling card, every flashback card and every Treasure for
+// something to do, paid for or not, and the game waited in the main phase with nothing you could do
+function canDoSomething(p) { try { return respondable(p, true); } catch (e) { return true; } }
 const AS = { key: '', at: 0 };
 function autoStepTick() {
   if (!$('#autoStep') || !$('#autoStep').checked || !G || G.over || mullPending() || gateUp() || atkSel != null || stackItems().length) return;
@@ -17158,7 +17184,7 @@ function autoStepTick() {
     if (!canControl(p)) return;
     if (ph === 'main1' || ph === 'main2') idle = !canDoSomething(p);
     else if (ph === 'attack') idle = !attackers().length && !pl.z.battlefield.some(x => canAttackNow(x, p));
-    else if (ph === 'block') idle = !blocksPossible() && !busyHere(assigning) && !blockWaiters().length && !G.atkPass;      // nobody who could block: nothing to stop for
+    else if (ph === 'block') idle = !busyHere(assigning) && !blockWaiters().length && !G.atkPass;      // nobody is choosing blockers (blockWaiters): nothing to stop for
     else if (ph === 'damage') idle = true;
     else if (ph === 'end') idle = pl.z.hand.length <= (G.rules ? maxHand(p) : 7);
     if (idle && !/^main/.test(ph) && couldAct(p)) idle = false;      // something you could cast or use: the game stops for you
@@ -17167,7 +17193,10 @@ function autoStepTick() {
   const key = `${G.gid}|${G.turn}|${p}|${ph}|${G.seq || 0}`;
   if (!idle) { AS.key = ''; return; }
   if (AS.key !== key) { AS.key = key; AS.at = Date.now(); return; }
-  if (Date.now() - AS.at < 120) return;                       // practically at once, as in Arena
+  // Practically at once, as in Arena. A combat that people are in keeps a beat when it goes on by itself, so the attack
+  // (and for the attacking player the blocks) is seen before the damage: nobody pressed anything there
+  const beat = ph === 'block' && humansDefending() && (!pl.bot || attackers().some(a => { const d = G.players[a.x.atkP]; return d && !d.bot && !d.lost && !(G.blkOk || []).includes(a.x.atkP); })) ? 700 : 120;
+  if (Date.now() - AS.at < beat) return;
   AS.key = '';
   if (ph === 'block' && dmgPeople().length) { if (!G.atkPass) { atkPassDmg(); render(); } return; }      // the defenders still pass to damage
   nextPhase();
@@ -17887,10 +17916,45 @@ function playableNow(x, p, zone) {
   if (!c.mana) return false;
   if (castLock(p, c, zone)) return false; const fast = /\bInstant\b/.test(type) || hasFlash(c, p) || (!!flashFee(c) && hasPrio(p) && !myMain && !!planPayment(p, castCost(c, p, zone, (c.mana || '').split(' // ')[0] + flashFee(c))));
   if (fast ? !hasPrio(p) : !myMain) return false;
-  if (zone === 'exile' && x.mp && x.mp.free) return !!planPayment(p, castCost(c, p, zone, '{0}'));
-  if (planPayment(p, castCost(c, p, zone))) return true;
-  // or for another cost it may be cast for: Fist of Suns, Omniscience, evoke…
-  return altCosts(c, p, zone).some(a => !!planPayment(p, castCost(c, p, zone, a.mana)) && (!a.co || (extraCostOK(a.co, x, p) && (!a.co.life || pl.life >= a.co.life))));
+  const paid = zone === 'exile' && x.mp && x.mp.free ? !!planPayment(p, castCost(c, p, zone, '{0}'))
+    : !!planPayment(p, castCost(c, p, zone))
+      || altCosts(c, p, zone).some(a => !!planPayment(p, castCost(c, p, zone, a.mana)) && (!a.co || (extraCostOK(a.co, x, p) && (!a.co.life || pl.life >= a.co.life))));      // or for another cost it may be cast for: Fist of Suns, Omniscience, evoke…
+  return paid && !castNoTarget(x, p);                       // …and there is something to aim it at, when it needs a target
+}
+/* Rule 601.2c: a spell that needs a target can't be cast while there is none, so it neither glows nor stops the game for
+   you (Arena does the same: a counterspell with nothing to counter is not a play). Asked the way the cast itself asks
+   (chooseTargets): the same list of legal targets, for every target the spell must have. A modal spell needs as many modes
+   with their targets as it makes you choose. Only a plain "none" counts. A target that is optional, that depends on
+   kicker or on X, or that could not be read, a card with two halves, overload and cleave: all of those answer "it has one",
+   so in doubt the card glows and the game stops as before. */
+const tgNone = (T, p, src) => (T || []).some(sp => !sp.bad && !sp.paid && !sp.unpaid && !sp.needX && !(sp.opt && !sp.must) && !candidates(sp, p, src).length);
+function castNoTarget(x, p) {
+  try {
+    const c = x.card, type = (c.type || '').split(' // ')[0];
+    if (!G.rules || x.faceDown || /\/\//.test((c.name || '') + (c.type || '')) || /(?:^|\n)(?:overload|cleave)\b/i.test(c.text || '')) return false;
+    if (/\b(Instant|Sorcery)\b/.test(type)) {
+      const st = spellText(c), none = says => tgNone(effectProgram(says).T, p, x);
+      if (!st.modes || !st.modes.length) return none(st.pre.join('\n'));
+      const good = st.modes.filter(m => !none([...st.pre, m].join('\n'))).length;
+      return good < (st.repeat ? 1 : Math.max(1, (st.pick || [1])[0] || 0));
+    }
+    if (/\bAura\b/.test(type)) {
+      const m = faceText(c, false).match(/(?:^|\n)Enchant ([^\n(]+)/i);
+      if (!m) return false;
+      if (/^creature card in a graveyard$/i.test(m[1].trim())) return !G.players.some(q => q.z.graveyard.some(y => /\bCreature\b/.test((y.card.type || '').split(' // ')[0])));
+      return tgNone([{ ...parseSpec(m[1].trim()), opt: false }], p, x);
+    }
+    return false;
+  } catch (e) { return false; }
+}
+// The same for an ability of a permanent: "{T}: Tap target creature" with no creature to tap is nothing you could use
+function abNoTarget(x, p, ab) {
+  try {
+    if (!G.rules || ab.mana || ab.kind === 'equip' || !ab.effect) return false;
+    const prog = effectProgram(ab.effect), gc = prog.steps.find(q => q.op === 'gycast');
+    if (gc && !G.players[p].z.graveyard.some(q => fitsCard(gc.filter, q.card) && (gc.mv == null || cmcOf(q) <= gc.mv))) return true;
+    return tgNone(prog.T, p, x);
+  } catch (e) { return false; }
 }
 // Loyalty abilities (rule 606.3): once each turn per planeswalker — twice with Oath of Teferi ("You may activate the loyalty abilities of planeswalkers you control twice each turn rather than only once.")
 const loyMax = p => 1 + (G.players[p] && G.players[p].z.battlefield.some(y => !y.faceDown && linesOf(y).some(l => /^you may activate the loyalty abilities of planeswalkers you control twice each turn rather than only once\.?$/i.test(l))) ? 1 : 0) + ((G.players[p] && G.players[p].loyPlus && G.players[p].loyPlus.k === turnKey()) ? G.players[p].loyPlus.n : 0);      // The Chain Veil: one more each time it resolves
@@ -17904,7 +17968,8 @@ function abUsable(x, p, ab) {
     && (!ab.cost.tap || canUseTap(x, p)) && (!ab.cost.untap || x.tapped) && (!ab.cost.life || pl.life >= ab.cost.life)
     && (ab.cost.loyalty == null || (loyDone(x) < loyMax(p) && (x.counters.loyalty || 0) + ab.cost.loyalty + loyExtra(p) >= 0))
     && (!ab.cost.ctr || (x.counters[ab.cost.ctr.kind] || 0) >= ab.cost.ctr.n) && (!ab.cost.discard || pl.z.hand.length)
-    && (ab.kind !== 'equip' || pl.z.battlefield.some(isCreature)) && !parseCost(ab.cost.mana).xs && !!planPayment(p, parseCost(ab.cost.mana));
+    && (ab.kind !== 'equip' || pl.z.battlefield.some(isCreature)) && !parseCost(ab.cost.mana).xs && !!planPayment(p, parseCost(ab.cost.mana))
+    && !abNoTarget(x, p, ab);
 }
 function usableNow(x, p) {
   if (x.faceDown) return false;

@@ -98,7 +98,7 @@ window.addEventListener('load', () => setTimeout(async () => {
     else ok('casting from the graveyard is refused without priority (the card is offered on screen)', false, 'the graveyard card is not on screen');
 
     // ---------- combat: the defending player may act while blocking; the attacker waits after passing to damage ----------
-    start(); const at = put(bear, 0); put(forest, 0); const sA = give(sip, 0); put(forest, 1); s1 = give(sip, 1); G.phase = 'attack'; render();
+    start(); const at = put(bear, 0); put(forest, 0); const sA = give(sip, 0); put(forest, 1); s1 = give(sip, 1); put(forest, 1); give(sip, 1); G.phase = 'attack'; render();      // two of each: after casting one, P1 still has something to do before damage
     await toggleAttack(at, 0, 1); nextPhase(); await wait(60); await settle();
     ok('P1 is blocking', phase() === 'block' && blockWaiters().join() === '1');
     await show(1); await dbl(s1);
