@@ -10080,7 +10080,7 @@ function listTarget(title, cands, noneLabel, must) {
     if (x.faceDown) return `Face-down card <span class="dim">(${esc(G.players[f.p].name)})</span>`;
     return `<span data-prev="${esc(x.card.id)}">${esc(x.card.name)}${t.k === 'perm' && isCreature(x) ? ' ' + pt(x, f.p).join('/') : ''}</span> <span class="dim">(${esc(G.players[f.p].name)}${t.k === 'spell' ? ', on the stack' : ''})</span>`;
   };
-  return pickOption(title, [...cands.map(label), ...(noneLabel ? [noneLabel] : [])], { must: !!must && !noneLabel }).then(i => i == null ? (noneLabel ? TG_ABORT : null) : i >= cands.length ? null : cands[i]);
+  return pickOption(title, [...cands.map(label), ...(noneLabel ? [esc(noneLabel)] : [])], { must: !!must && !noneLabel }).then(i => i == null ? (noneLabel ? TG_ABORT : null) : i >= cands.length ? null : cands[i]);
 }
 // Picks every target a program needs. Returns one entry per target (null = an optional one left out),
 // or null when a needed target doesn't exist or the player backed out.
@@ -31234,7 +31234,7 @@ async function farShow(q) {
   if (q.k === 'num') { const v = parseInt(await askText(q.t + ' (' + q.lo + ' to ' + q.hi + ')', String(q.hi)), 10); return isNaN(v) ? q.lo : v; }
   if (q.k === 'cards') return pickCards(q.t, (q.us || []).map((u, i) => ({ uid: u, card: card(u), note: (q.nt || [])[i] || '' })), q.need ? { need: q.need } : { max: q.max });
   if (q.k === 'arr') { const r = await arrangeCards(q.t, (q.us || []).map(u => (findInst(u) || {}).x).filter(Boolean), q.rows || []); return r.map(l => l.map(x => x.uid)); }
-  if (q.k === 'tgt') { const l = q.l || [], t = await pickTarget(q.t, l.map(t => ({ ...t })), q.none || undefined, !!q.must); return !t || t === TG_ABORT ? null : l.findIndex(o => o.k === t.k && (t.k === 'player' ? o.p === t.p : o.uid === t.uid)); }
+  if (q.k === 'tgt') { const l = (Array.isArray(q.l) ? q.l : []).filter(t => t && (t.k === 'player' ? !!G.players[t.p] : !!findInst(t.uid))); if (!l.length) return null; const t = await pickTarget(q.t, l.map(t => ({ ...t })), q.none ? String(q.none).slice(0, 120) : undefined, !!q.must), at = !t || t === TG_ABORT ? -1 : q.l.findIndex(o => o && o.k === t.k && (t.k === 'player' ? o.p === t.p : o.uid === t.uid)); return at < 0 ? null : at; }
   return null;
 }
 async function farWatch() {

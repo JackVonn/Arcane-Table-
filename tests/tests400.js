@@ -1,7 +1,7 @@
 // @memory-storage
 // Cards found by playing the whole library: "Tap those creatures" after damage to each creature (Thundermaw Hellkite), "Those creatures are Vampires" (Shilgengar),
 // a fused split card whose second half names itself (Toil // Trouble), a sorcery with nothing but keywords (Throes of Chaos), a flashback cost with X cards (Conflagrate), and a creature that takes a
-// name (Tenth District Hero). Real Oracle text. Nothing may be left to do by hand. A picture address is escaped. Expected: 15 checks.
+// name (Tenth District Hero). Real Oracle text. Nothing may be left to do by hand. A picture address is escaped. So is the text of a "no target" choice. Expected: 16 checks.
 window.addEventListener('load', () => setTimeout(async () => {
   const out = [];
   const ok = (name, cond, extra = '') => out.push((cond ? 'PASS ' : 'FAIL ') + name + (extra !== '' ? ' :: ' + extra : ''));
@@ -87,6 +87,9 @@ window.addEventListener('load', () => setTimeout(async () => {
       ok('a picture address cannot add anything to the page', !window.__hacked && !box.querySelector('img, i') && box.querySelectorAll('.fa').length === 1, box.innerHTML.slice(0, 200));
       box.innerHTML = frameHTML({ name: 'X', mana: '', type: '', text: '', pt: '', art: 'https://example.com/a%20b.jpg?x=1&y=2' });
       ok('…and an ordinary one still shows', box.querySelector('.fa').style.backgroundImage === 'url("https://example.com/a%20b.jpg?x=1&y=2")', box.querySelector('.fa').style.backgroundImage); }
+    // the words on the "no target" button can come from another player's browser as well
+    start(); asked.length = 0; optPick = 0; await listTarget('Which one?', [{ k: 'player', p: 0 }], '<img src=x onerror="window.__hacked=1">');
+    ok('the text of a "no target" choice is shown as text', asked.length === 1 && !/<img/.test(asked[0]) && /&lt;img/.test(asked[0]), asked.join(' / '));
     ok('no error while all of this was played', !window.__errs.length, window.__errs.join(' | ').slice(0, 200));
   } catch (e) { out.push('EXCEPTION ' + e.message + '\n' + (e.stack || '')); }
   document.body.insertAdjacentHTML('beforeend', '<pre id="testout">' + esc(out.concat(window.__errs.map(e => 'ERROR ' + e)).join('\n')) + '\nEND</pre>');
