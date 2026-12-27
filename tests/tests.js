@@ -15,12 +15,14 @@ window.addEventListener('load', () => setTimeout(async () => {
     G = buildGame(seats(2), 20, false);
     ok('2 players: first player has 7 cards (skips draw, 103.8a)', G.players[0].z.hand.length === 7, G.players[0].z.hand.length);
     G = buildGame(seats(3), 40, false);
-    ok('3 players: first player has 8 cards (103.8c)', G.players[0].z.hand.length === 8 && G.players[1].z.hand.length === 7, G.players[0].z.hand.length);
+    ok('3 players: everybody is dealt 7, the first draw is no part of the opening hand (103.8c, see tests319.js)', G.players[0].z.hand.length === 7 && G.players[1].z.hand.length === 7, G.players[0].z.hand.length);
     await doAct('mull', 1, {}, {});
     ok('free first mulligan in multiplayer (103.5c)', G.players[1].mulls === 1 && logHas(/free mulligan/) && G.players[1].z.hand.length === 7);
     await doAct('mull', 1, {}, {});
     ok('second mulligan bottoms 1', logHas(/P1 mulligans \(1 card to the bottom\)/));
     await doAct('mull', 0, {}, {});
+    ok('first player: a mulligan before the first draw gives 7', G.players[0].z.hand.length === 7, G.players[0].z.hand.length);
+    draw(0, 1); await doAct('mull', 0, {}, {});
     ok('first player keeps turn-1 draw after mulligan', G.players[0].z.hand.length === 8, G.players[0].z.hand.length);
 
     // ---- land drops

@@ -3533,9 +3533,9 @@ function buildGame(seats, life, hideHands) {
   log('Game start', 't');
   DEALING = true; try { g.players.forEach((_, p) => draw(p, 7)); } finally { DEALING = false; }
   log(`— Turn 1: ${g.players[0].name} —`, 't');
-  // Rule 103.8: only in a two-player game does whoever goes first skip their first draw
+  // Rule 103.8: only in a two-player game does whoever goes first skip their first draw. With more players that card is not dealt
+  // here with the opening hand (its box then said "8 cards"): it is drawn once everybody has kept (openMulligans, firstDraw).
   if (g.players.length === 2) log(`${g.players[0].name} goes first and skips the first draw (rule 103.8a)`);
-  else draw(0, 1);
   const humans = g.players.map((pl, i) => pl.bot ? -1 : i).filter(i => i >= 0);
   // The screen starts with the player whose turn it is, if that is a person at this screen; when a bot
   // goes first there is no hand of theirs to show, so it starts with the first person instead.
@@ -3925,7 +3925,8 @@ function takeMulligan(p) {
   const pl = G.players[p];
   pl.mulls = (pl.mulls || 0) + 1;
   pl.z.library.push(...pl.z.hand.splice(0)); shuffle(pl.z.library);
-  DEALING = true; try { draw(p, 7 + (p === G.active && G.players.length !== 2 ? 1 : 0)); } finally { DEALING = false; }      // whoever goes first keeps their turn-1 draw (rule 103.8c)
+  const turnDraw = p === G.active && G.players.length !== 2 && !!G.draws && G.draws.key === turnKey() && (G.draws.by[p] || 0) > 0;      // whoever goes first has already drawn for their first turn (rule 103.8c, firstDraw): they keep that card
+  DEALING = true; try { draw(p, 7 + (turnDraw ? 1 : 0)); } finally { DEALING = false; }
   const bottom = Math.max(0, pl.mulls - (G.players.length > 2 ? 1 : 0));
   log(bottom ? `${pl.name} mulligans (${bottom} card${bottom > 1 ? 's' : ''} to the bottom)` : `${pl.name} takes a free mulligan: in a multiplayer game the first one doesn't cost a card (rule 103.5c)`, 't');
   return bottom;
@@ -29677,7 +29678,7 @@ E3T.begin.push(() => { if (u1Need('life total as the turn began')) G.u1L = { k: 
     for (const pl of old.players) for (const z of Object.keys(pl.z)) for (const x of pl.z[z]) { if (x.token || x.copy || x.abil || x.emblem || stay.has(x.uid) || !seats[x.owner] || seats[x.owner].lost) continue; if (x.e4Gy) e4GyOff(x); seats[x.owner].entries.push({ card: u1Card(x), n: 1, cmdr: !!x.cmdr, comp: z === 'companion' }); }
     log(X.c.name + ': ' + nm(me) + ' restarts the game', 't'); T1.pend.clear(); T1.late.length = 0; const lg = old.log.slice(-60), g = buildGame(seats, old.life0 || 40, old.hideHands); for (const k of ['gid', 'online', 'tag', 'host']) if (old[k] !== undefined) g[k] = old[k]; g.seq = (old.seq || 0) + 1; g.log = [...g.log, ...lg].slice(0, 400);
     seats.forEach((s, p) => { const pl = g.players[p]; pl.z.library.push(...pl.z.hand.splice(0)); if (s.lost) { pl.lost = true; if (s.ff) pl.forfeit = true; } else shuffle(pl.z.library); }); g.active = me; delete g.draws; const on = g.players.map((_, i) => i).filter(i => !g.players[i].lost);
-    u1Deal(on, me, on.length > 2); const us = []; for (const k of keep) { const x = inst(k.card, k.owner); if (k.cmdr) x.cmdr = true; g.players[k.owner].z.exile.push(x); us.push(x.uid); } if (us.length) g.u1Karn = { p: me, us }; g.players.forEach(pl => { pl.life = pl.lost ? 0 : g.life0; }); if (!g.players[me].bot) g.viewHand = me; openMulligans(g); for (const i in g.mull) if (g.players[i].lost) g.mull[i] = 'keep'; X.stop = true; X.did = true; };
+    u1Deal(on); const us = []; for (const k of keep) { const x = inst(k.card, k.owner); if (k.cmdr) x.cmdr = true; g.players[k.owner].z.exile.push(x); us.push(x.uid); } if (us.length) g.u1Karn = { p: me, us }; g.players.forEach(pl => { pl.life = pl.lost ? 0 : g.life0; }); if (!g.players[me].bot) g.viewHand = me; openMulligans(g); for (const i in g.mull) if (g.players[i].lost) g.mull[i] = 'keep'; X.stop = true; X.did = true; };
 }
 
 /* u2 */
@@ -31600,7 +31601,7 @@ function e4Voted(me, by) { if (G && G.rules) OX.u1voted(me, by); }
 { const f = combatDamageStep; combatDamageStep = function (...a) { if (G && G.rules) OX.u1maskC(); return f.apply(this, a); }; }
 { const f = resolveTop; resolveTop = async function (...a) { const s = G && G.rules ? stackItems() : [], t = s[s.length - 1], c = t && !t.x.abil && t.x.u1ctl; if (!c || c.by === t.p || !G.players[c.by] || G.players[c.by].lost || G.e3Ctl) return f(...a); const x = t.x; delete x.u1ctl; OX.u1ctlOn(c.by, t.p, c.name); try { return await f(...a); } finally { OX.u1ctlOff(); } }; }      // Word of Command: "you control the player while that spell is resolving"
 function u1Card(x) { let c = x.base || x.card; if (x.orig && x.orig.id) c = x.orig; return Cards.byId.get(c.band || c.id) || c; }
-function u1Deal(l, first, extra) { DEALING = true; try { for (const p of l) draw(p, 7 + (extra && p === first ? 1 : 0)); } finally { DEALING = false; } }
+function u1Deal(l) { DEALING = true; try { for (const p of l) draw(p, 7); } finally { DEALING = false; } }      // the first draw comes when the hands are kept (openMulligans, firstDraw)
 // "Activate only if …" behind a loyalty ability
 const u1Only = t => { const m = String(t).match(new RegExp('^(.+?) Activate only ([^.]+)\\.$', 'i')); return m ? { effect: m[1], only: m[2] } : {}; };
 
@@ -34881,7 +34882,7 @@ const combatBeat = pl => phase() === 'block' && humansDefending() && (!pl.bot ||
 const BB = { key: '', at: 0 };
 function botBeat() { const key = `${G.gid}|${G.turn}|${G.active}|${G.seq || 0}`; if (BB.key !== key) { BB.key = key; BB.at = Date.now(); } return Date.now() - BB.at >= 700; }
 function autoStepTick() {
-  if (!$('#autoStep') || !$('#autoStep').checked || !G || G.over || mullPending() || cmdPending() || gateUp() || atkSel != null || stackItems().length) return;
+  if (!$('#autoStep') || !$('#autoStep').checked || !G || G.over || mullPending() || firstDue() || cmdPending() || gateUp() || atkSel != null || stackItems().length) return;
   if (ewOpen() && ewWaiters().length) return;                 // the others are having their say
   const p = G.active, pl = G.players[p], ph = phase(); if (!pl || pl.lost) return;
   let idle = false;
@@ -35032,7 +35033,7 @@ async function botStep(p, pl, key) {
   nextPhase();
 }
 function botTick() {
-  if (!G || !G.rules || G.over || !botDriver() || botBusy || busyHere(resolving) || mullPending() || cmdPending() || gateUp()) return;
+  if (!G || !G.rules || G.over || !botDriver() || botBusy || busyHere(resolving) || mullPending() || firstDue() || cmdPending() || gateUp()) return;
   if (G.online && (!NET || NET.busy || NET.dirty)) return;
   const p = G.active, pl = G.players[p];
   if (!pl || !pl.bot) return;
@@ -35777,6 +35778,7 @@ setInterval(() => { try { drawArrows(); } catch (e) { } }, 350);
 const mullPending = () => !!(G && G.mull && Object.values(G.mull).includes('ask'));
 function openMulligans(g) {
   g.mull = {};
+  if (g.players.filter(pl => !pl.lost).length !== 2) g.draw1 = g.turn + '/' + g.active; else delete g.draw1;      // the first draw of the game is owed (firstDraw); with two players it is skipped (rule 103.8a)
   g.players.forEach((pl, i) => {
     if (!pl.bot) { g.mull[i] = 'ask'; return; }
     const lands = pl.z.hand.filter(x => /\bLand\b/.test(x.card.type || '')).length;
@@ -35848,8 +35850,22 @@ async function mullCheck() {
   // last one asked and already have it; this catches the rest (a hand kept without being asked, a
   // game picked back up) so the screen can never be left with somebody whose turn it is not.
   if (G && !mullPending() && gateNeeded(G.active)) passGate(G.active, `${G.players[G.active].name} goes first.`);
+  firstDraw();
   render();
 }
+// The first draw of the game. Only in a two-player game does whoever goes first skip it (rule 103.8), but it is no part of the
+// opening hand: seven cards are dealt to everybody, and this card is drawn when everybody has kept, by the screen that acts for
+// whoever goes first. Until it has come nothing moves on by itself (autoStepTick, botTick). A turn that went by without it,
+// because its player was away, does not get it afterwards.
+const firstDue = () => !!(G && G.draw1 && G.draw1 === turnKey());
+function firstDraw() {
+  if (!G || !G.draw1 || G.over || mullPending() || busyHere(mullBusy) || gateUp() || asking() || (G.online && (!NET || NET.busy || NET.dirty)) || !seatMine(G.active)) return;
+  const due = firstDue(), pl = G.players[G.active];
+  delete G.draw1;
+  if (due && !pl.lost) { log(`${pl.name} draws for the first turn (rule 103.8c: only with two players is it skipped)`, 't'); draw(G.active, 1); }
+  render();
+}
+setInterval(() => { try { firstDraw(); } catch (e) { console.warn(e); } }, 150);
 
 /* ---------- Turn timer for online rooms: the host's screen moves the game on when someone is away ---------- */
 /* ---------- The Arena timer: no fixed turn clock. A player who takes long on a decision gets the rope (a burning

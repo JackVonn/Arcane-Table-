@@ -85,9 +85,10 @@ window.addEventListener('load', () => setTimeout(async () => {
     ok('Mulligan gives a new hand and asks again', await until(() => (G.players[0].mulls || 0) === 1 && !!$('#mlKeep')) && G.players[0].z.hand.length >= 7);
     ok('the next one would cost a card', /put 1 on the bottom/.test($('#mlMull').textContent), $('#mlMull') && $('#mlMull').textContent);
     $('#mlMull').click();
-    ok('the second mulligan puts one card on the bottom', await until(() => (G.players[0].mulls || 0) === 2 && !!$('#mlKeep')) && G.players[0].z.hand.length === 7, G.players[0].z.hand.length);
+    ok('the second mulligan puts one card on the bottom: six are left', await until(() => (G.players[0].mulls || 0) === 2 && !!$('#mlKeep')) && G.players[0].z.hand.length === 6, G.players[0].z.hand.length);
     $('#mlKeep').click();
     ok('Keep starts the game', await until(() => !mullPending()) && G.log.some(l => /P0 keeps their hand/.test(l.msg)));
+    ok('…and whoever goes first then draws for the first turn (tests319.js): seven', await until(() => G.players[0].z.hand.length === 7), G.players[0].z.hand.length);
 
     // ---- bots: blocks, attacks, chat
     fresh(0, 2, [1]);
