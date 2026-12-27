@@ -6596,7 +6596,7 @@ function chooseOnEnter(x, p, t) {
     if (human) Promise.resolve(qOpt(p, `${x.card.name}: choose a color`, words.map(w => w[0].toUpperCase() + w.slice(1) + (w === x.chosenCol ? ' <span class="dim">(most of your cards)</span>' : '')))).then(i => { const cur = findInst(x.uid); if (!cur) return; if (i != null) cur.x.chosenCol = words[i]; log(`${x.card.name}: ${pl.name} chooses ${cur.x.chosenCol}`, 't'); render(); });
     else log(`${x.card.name}: ${pl.name} chooses ${x.chosenCol}`, 't');
   }
-  const mm = t.match(/\b[Aa]s (?:~|this \w+|[^,.\n]{1,40}) enters(?: the battlefield)?, choose ([A-Z][a-z]+) or ([A-Z][a-z]+)\./);
+  const mm = t.match(/\b[Aa]s (?:~|this \w+|[^,.\n]{1,40}) enters(?: the battlefield)?, choose ([A-Z][A-Za-z]+) or ([A-Z][A-Za-z]+)\./);
   if (mm) {
     x.chosenMode = mm[1];
     if (human) Promise.resolve(qOpt(p, `${x.card.name}: choose`, [mm[1], mm[2]].map(esc))).then(i => { const cur = findInst(x.uid); if (!cur) return; cur.x.chosenMode = i === 1 ? mm[2] : mm[1]; log(`${x.card.name}: ${pl.name} chooses ${cur.x.chosenMode}`, 't'); render(); });
@@ -10106,10 +10106,10 @@ async function chooseTargets(prog, p, src, name, pol, paid, casting) {
       .filter(c => !sp.ox || OX.together(prog, i, out, c, p, src)).filter(OX.s1flag(p, src, out, casting));      // Flagbearers
     if (sp.oxMust && cands.length) sp = { ...sp, opt: false };
     if (!cands.length) { if (sp.opt && !sp.must) { if (sp.grp != null) stopped.add(sp.grp); out.push(null); continue; } return null; }
-    if (sp.v4n && (pl.bot || canControl(p))) { const ix = pl.bot ? cands.map((_, k) => k) : await v4Many(name, sp, cands); if (!ix) return null; for (let k = 0; k < sp.v4n; k++) out.push(ix[k] != null ? cands[ix[k]] : null); i += sp.v4n - 1; continue; }
+    if (sp.v4n && (pl.bot || canControl(p))) { const w4 = pl.bot ? tgPolarity(prog, i) || -1 : 0, ix = pl.bot ? cands.map((_, k) => k).filter(k => (w4 < 0) === (cands[k].p !== p)) : await v4Many(name, sp, cands); if (!ix) return null; for (let k = 0; k < sp.v4n; k++) out.push(ix[k] != null ? cands[ix[k]] : null); i += sp.v4n - 1; continue; }
     let pick = null;
     if (sp.ox && sp.ox.e3c) { pick = await OX.e3Pick(prog, i, cands, p, src, pol); if (!pick) return null; }
-    else if (pl.bot || !canAsk(p)) pick = botTarget(prog, i, cands, p, pol);
+    else if (pl.bot || !canAsk(p)) { pick = botTarget(prog, i, cands, p, pol); if (!pick && !casting && (!sp.opt || sp.must)) pick = botMust(prog, i, cands, p); }
     else pick = await qTarget(p, `${name}: choose ${tgWords(sp)}${sp.must ? ` (${sp.needX} of ${xv})` : sp.grp != null ? ' — or no more' : ''}${sp.loose ? ' — check the card, I could not read every restriction' : ''}${casting ? ' (Cancel = don\'t cast it)' : ''}`, cands, casting && sp.opt && !sp.must ? (sp.grp != null ? 'No more targets' : 'No target') : undefined, !casting && (!sp.opt || sp.must));      // a trigger's target: one has to be chosen
     if (pick === TG_ABORT) return null;
     if (!pick && (!sp.opt || sp.must)) return null;
@@ -34757,14 +34757,39 @@ function autoStepTick() {
 
 /* ---------- Bots that cast spells ---------- */
 // +1 = something you want on your own things, -1 = something you want on the enemy's, 0 = can't tell
+// What is bad news for its target, so that a bot aims it at an opponent ("Target player sacrifices a creature", "goad target creature", "exile target creature until this leaves the battlefield")
+const BOT_BAD = new Set(['destroy', 'exile', 'bounce', 'libtop', 'damage', 'tap', 'tapOr', 'counter', 'discard', 'mill', 'control', 'cantblock', 'exileUntil', 'goad', 'duress', 'freeze', 'edict', 'exileGyOf', 'mustBlkT', 'mustAtkT', 'peek', 'peekTop', 'loseKw', 'selfBite', 'noRegenT', 'revealHand', 'millHalf', 'discardHand', 'silence', 'poison', 'libExile', 'lose', 'lifeSet', 'chaosWarp', 'gyBottom', 'airbend', 'phaseOut']);
+const BOT_BADP = /*detect*//^(?:each )?(?:reveals? (?:their|a|an|two|three|x|the) |discards? |sacrifices? |mills? |loses? |exiles? |skips? |can't |gets? [^.]*poison|puts? [^.]*(?:from their hand|into their graveyard))/i;
+const BOT_BADT = /*detect*//^[^."]*?(?:\bcan't (?!be )|\bdoes(?:n't| not) untap|\bloses? |\bdeals? [^.]*damage[^.]* to (?:itself|its controller)|\b(?:attacks|blocks)\b[^.]* if able|\bgains? "this creature can't (?!be )|\bbase power and toughness [01]\/1\b)/i;
+const BOT_BADC = /*detect*//\bdeals? [^.]*damage[^.]* to (?:it|that|them)\b|-\d\/-\d counters? on (?:it|that|them)\b|\bdestroy (?:it|that|them|one of them)\b|\bto the chosen (?:player|creature)\b|\bgain control of (?:it|that)\b/i;
+function tgBad(prog, i) {      // …by its words, for what the newer reader carries out
+  const raw = String((prog.T[i] || {}).raw || ''), all = prog.steps.map(s => String(s.text || '')).join('. '), k = raw ? all.toLowerCase().indexOf('target ' + raw.toLowerCase()) : -1;
+  if (k < 0 || OX_MINE(raw) || OX_THEIRS(raw)) return false;
+  const rest = all.slice(k + 7 + raw.length).trim(), before = all.slice(0, k).split(/[.\n]/).pop();
+  if (/*detect*//\bdeals? [^.]*damage to (?:up to \w+ )?$/i.test(before) || /*detect*//^and gain control of it\b/i.test(rest)) return true;
+  if (/^players?$/i.test(raw)) return BOT_BADP.test(rest) || (/*detect*//\bchoose\b/i.test(before) && BOT_BADC.test(rest)) || /*detect*//^'s (?:hand|graveyard) to that player/i.test(rest);
+  return BOT_BADT.test(rest) || (/*detect*//\bchoose\b/i.test(before) && BOT_BADC.test(rest));
+}
+const OX_MINE = raw => /*detect*//\b(?:you control|you own|your)\b/i.test(raw) && !OX_THEIRS(raw), OX_THEIRS = raw => /*detect*//\bopponents?\b|\byou don't control\b|\bthat player\b|\bdefending player\b/i.test(raw);
 function tgPolarity(prog, i) {
-  if (prog.ox) return OX.pol(prog, i);
+  if (prog.ox) {
+    if (tgBad(prog, i)) return -1;
+    const raw = String((prog.T[i] || {}).raw || ''), all = prog.steps.map(s => String(s.text || '')).join('. '), k = raw ? all.toLowerCase().search('(?:(?:an)?other )?target ' + raw.toLowerCase().replace(/[^a-z0-9 ']/g, '.')) : -1, before = k < 0 ? '' : all.slice(0, k).split(/[.\n]/).pop();
+    if (/*detect*//\+1\/\+1 counters? (?:[^.]* )?on(?:to)? $/i.test(before)) return 1;                      // modular: its counters go to a creature of your own…
+    if (/*detect*//\bmove [^.]*\+1\/\+1 counters? from $/i.test(before)) return -1;      // …and are taken from somebody else's
+    return OX.pol(prog, i);
+  }
   for (const s of prog.steps) {
     if (s.op === 'fight') { if (s.A.tg === i) return 1; if (s.B.tg === i) return -1; continue; }
-    if (!(s.tg === i || (s.who && s.who.tg === i))) continue;
-    if (['destroy', 'exile', 'bounce', 'libtop', 'damage', 'tap', 'counter', 'discard', 'mill', 'control', 'cantblock'].includes(s.op)) return -1;
+    if (!(s.tg === i || s.allTg === i || (s.who && s.who.tg === i))) continue;
+    if (BOT_BAD.has(s.op)) return -1;
+    if (s.op === 'asP') { const q = String(s.sub || ''); return /*detect*//^(?:discard|sacrifice|exile|mill|skip|you lose|put a card from your hand|put [^.]* into your graveyard)/i.test(q) ? -1 : 1; }
+    if (s.op === 'become') return s.noAb ? -1 : 1;
+    if (s.op === 'noDamage') return -1;
+    if (s.op === 'ctrOff') return /-1\/-1/.test(s.text || '') ? 1 : -1;
+    if (s.op === 'role') return /*detect*//\bcursed\b/i.test(s.text || '') ? -1 : 1;
     if (s.op === 'pump') return (String(s.a)[0] === '-' || String(s.b)[0] === '-') ? -1 : 1;
-    if (s.op === 'ctr') return s.kind === '-1/-1' ? -1 : 1;
+    if (s.op === 'ctr') return s.kind === '-1/-1' || s.kind === 'stun' ? -1 : 1;
     if (s.op === 'life') return s.sign;
     return 1;
   }
@@ -34792,6 +34817,21 @@ function botTarget(prog, i, cands, p, pol) {
     return kill || players[0] || walk.find(t => (findInst(t.uid).x.counters.loyalty || 0) <= n) || walk[0] || null;
   }
   return perm[0] || players[0] || null;
+}
+// A triggered ability has to take a target when there is a legal one (rule 603.3d), also when a bot can't tell what is good for it or only the
+// "wrong" side has one ("exile target permanent an opponent controls until…", "target opponent creates a Spirit", "put a -1/-1 counter on target creature you control").
+// "You may…" stays a choice: a bot leaves out what would only hurt it.
+function botMust(prog, i, cands, p) {
+  const raw = String((prog.T[i] || {}).raw || ''), all = prog.steps.map(s => String(s.text || '')).join('. '), k = raw ? all.toLowerCase().indexOf('target ' + raw.toLowerCase()) : -1;
+  const may = prog.steps.some(s => s.may && (s.tg === i || s.allTg === i || (s.who && s.who.tg === i))) || /\byou may\b/i.test(k < 0 ? '' : all.slice(0, k).split(/[.\n]/).pop()), want = tgPolarity(prog, i);
+  const val = t => { if (t.k === 'player') return -G.players[t.p].life; const f = findInst(t.uid); return !f ? 0 : cmcOf(f.x) + (t.k === 'perm' && isCreature(f.x) ? pt(f.x, f.p)[0] * 2 + pt(f.x, f.p)[1] : 0); };
+  const pick = (l, best) => l.slice().sort((a, b) => ((a.k === 'player') - (b.k === 'player')) || (best ? val(b) - val(a) : val(a) - val(b)))[0] || null;
+  const own = cands.filter(t => t.p === p), opp = cands.filter(t => t.p !== p), gy = t => t.uid != null && (findInst(t.uid) || {}).zone === 'graveyard';
+  if (OX_MINE(raw)) return want < 0 && !cands.every(gy) ? (may ? null : pick(cands, false)) : pick(cands, true);
+  if (OX_THEIRS(raw)) return pick(opp.length ? opp : cands, want <= 0);
+  if (may && (!want || !(want < 0 ? opp : own).length || (prog.steps.some(s => s.op === 'damage' && s.tg === i) && /\bif you do\b/i.test(all)))) return null;
+  const good = want > 0 ? own : opp;
+  return good.length ? pick(good, true) : pick(want > 0 ? opp : own, false);
 }
 // Would a bot cast this instant or sorcery now? Only when the engine understands all of it and it has something good to do.
 function botWants(x, p) {

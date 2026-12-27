@@ -1,7 +1,7 @@
 // @memory-storage
 // Cards found by playing the whole library: "Tap those creatures" after damage to each creature (Thundermaw Hellkite), "Those creatures are Vampires" (Shilgengar),
 // a fused split card whose second half names itself (Toil // Trouble), a sorcery with nothing but keywords (Throes of Chaos), a flashback cost with X cards (Conflagrate), and a creature that takes a
-// name (Tenth District Hero). Real Oracle text. Nothing may be left to do by hand. A picture address is escaped. So is the text of a "no target" choice. A bot can hit a planeswalker. Expected: 17 checks.
+// name (Tenth District Hero). Real Oracle text. Nothing may be left to do by hand. A picture address is escaped. So is the text of a "no target" choice. A bot can hit a planeswalker, and its triggers always take a legal target. Expected: 22 checks.
 window.addEventListener('load', () => setTimeout(async () => {
   const out = [];
   const ok = (name, cond, extra = '') => out.push((cond ? 'PASS ' : 'FAIL ') + name + (extra !== '' ? ' :: ' + extra : ''));
@@ -93,6 +93,15 @@ window.addEventListener('load', () => setTimeout(async () => {
     // a bot whose damage may only go to a planeswalker (Questing Beast) used to choose nothing at all
     { start(); const pw = mk('Test Walker', 'Legendary Planeswalker — Jace', '{3}', '+1: Draw a card.', '', 3, { loy: '5' }), w1 = put(pw, 1, { counters: { loyalty: 5 } }), pr2 = effectProgram('it deals 4 damage to target planeswalker an opponent controls.'), c2 = candidates(pr2.T[0], 0, null), t2 = botTarget(pr2, 0, c2, 0, 0);
       ok('a bot deals the damage to a planeswalker when only that can be hit', c2.length === 1 && !!t2 && t2.uid === w1.uid, c2.length + ' ' + JSON.stringify(t2)); }
+    // a bot's trigger always takes a legal target (rule 603.3d), and what hurts is aimed at an opponent
+    { start(); const w1 = put(beast, 1), mine = put(bear, 0), tgOf = (t, p = 0) => { const q = effectProgram(t), c = candidates(q.T[0], p, null); return botTarget(q, 0, c, p, 0) || botMust(q, 0, c, p); }, un = t => (tgOf(t) || {}).uid;
+      ok('a bot exiles an opponent\'s permanent "until this leaves the battlefield"', un('exile target nonland permanent an opponent controls until this enchantment leaves the battlefield.') === w1.uid && un('exile another target nonland permanent until this enchantment leaves the battlefield.') === w1.uid);
+      ok('a bot goads, and makes discard, an opponent and not itself', un('goad target creature.') === w1.uid && (tgOf('target player reveals their hand. You choose a nonland card from it. That player discards that card.') || {}).p === 1 && (tgOf('target player sacrifices a creature of their choice.') || {}).p === 1);
+      ok('a bot takes the only legal target, also when it would rather not', un('put two -1/-1 counters on target creature you control.') === mine.uid && (tgOf('target opponent creates two 3/3 green Centaur creature tokens.') || {}).p === 1);
+      ok('…but leaves out a "you may" that would only hurt', tgOf('you may return target creature you control to its owner\'s hand.') === null); }
+    // "choose NCR or Legion": a side whose name is all capitals was not remembered, so neither side ever triggered
+    { start(); const dam = mk('Battle of Hoover Dam', 'Enchantment', '{3}{W}', "As this enchantment enters, choose NCR or Legion.\n• NCR — At the beginning of your end step, return target creature card with mana value 3 or less from your graveyard to the battlefield with a finality counter on it.\n• Legion — Whenever a creature you control dies, put two +1/+1 counters on target creature you control.", '', 4); optPick = 0; const d1 = await cast(dam); await wait(100);
+      ok('Battle of Hoover Dam remembers the side that was chosen', (cur(d1) || {}).chosenMode === 'NCR' || (findInst(d1.uid) || { x: {} }).x.chosenMode === 'NCR', JSON.stringify((findInst(d1.uid) || { x: {} }).x.chosenMode)); }
     ok('no error while all of this was played', !window.__errs.length, window.__errs.join(' | ').slice(0, 200));
   } catch (e) { out.push('EXCEPTION ' + e.message + '\n' + (e.stack || '')); }
   document.body.insertAdjacentHTML('beforeend', '<pre id="testout">' + esc(out.concat(window.__errs.map(e => 'ERROR ' + e)).join('\n')) + '\nEND</pre>');
