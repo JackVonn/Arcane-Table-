@@ -34788,7 +34788,8 @@ function botTarget(prog, i, cands, p, pol) {
     const n = amt(dmg.n, { x: 0 });
     const lethal = players.find(t => G.players[t.p].life <= n); if (lethal) return lethal;
     const kill = perm.find(t => { const f = findInst(t.uid); return isCreature(f.x) && pt(f.x, f.p)[1] - (f.x.dmg || 0) <= n; });
-    return kill || players[0] || null;
+    const walk = perm.filter(t => /\bPlaneswalker\b/.test(typeOf(findInst(t.uid).x)));      // only a planeswalker can be hit (Questing Beast): one that dies of it first
+    return kill || players[0] || walk.find(t => (findInst(t.uid).x.counters.loyalty || 0) <= n) || walk[0] || null;
   }
   return perm[0] || players[0] || null;
 }

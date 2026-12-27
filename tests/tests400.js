@@ -1,7 +1,7 @@
 // @memory-storage
 // Cards found by playing the whole library: "Tap those creatures" after damage to each creature (Thundermaw Hellkite), "Those creatures are Vampires" (Shilgengar),
 // a fused split card whose second half names itself (Toil // Trouble), a sorcery with nothing but keywords (Throes of Chaos), a flashback cost with X cards (Conflagrate), and a creature that takes a
-// name (Tenth District Hero). Real Oracle text. Nothing may be left to do by hand. A picture address is escaped. So is the text of a "no target" choice. Expected: 16 checks.
+// name (Tenth District Hero). Real Oracle text. Nothing may be left to do by hand. A picture address is escaped. So is the text of a "no target" choice. A bot can hit a planeswalker. Expected: 17 checks.
 window.addEventListener('load', () => setTimeout(async () => {
   const out = [];
   const ok = (name, cond, extra = '') => out.push((cond ? 'PASS ' : 'FAIL ') + name + (extra !== '' ? ' :: ' + extra : ''));
@@ -90,6 +90,9 @@ window.addEventListener('load', () => setTimeout(async () => {
     // the words on the "no target" button can come from another player's browser as well
     start(); asked.length = 0; optPick = 0; await listTarget('Which one?', [{ k: 'player', p: 0 }], '<img src=x onerror="window.__hacked=1">');
     ok('the text of a "no target" choice is shown as text', asked.length === 1 && !/<img/.test(asked[0]) && /&lt;img/.test(asked[0]), asked.join(' / '));
+    // a bot whose damage may only go to a planeswalker (Questing Beast) used to choose nothing at all
+    { start(); const pw = mk('Test Walker', 'Legendary Planeswalker — Jace', '{3}', '+1: Draw a card.', '', 3, { loy: '5' }), w1 = put(pw, 1, { counters: { loyalty: 5 } }), pr2 = effectProgram('it deals 4 damage to target planeswalker an opponent controls.'), c2 = candidates(pr2.T[0], 0, null), t2 = botTarget(pr2, 0, c2, 0, 0);
+      ok('a bot deals the damage to a planeswalker when only that can be hit', c2.length === 1 && !!t2 && t2.uid === w1.uid, c2.length + ' ' + JSON.stringify(t2)); }
     ok('no error while all of this was played', !window.__errs.length, window.__errs.join(' | ').slice(0, 200));
   } catch (e) { out.push('EXCEPTION ' + e.message + '\n' + (e.stack || '')); }
   document.body.insertAdjacentHTML('beforeend', '<pre id="testout">' + esc(out.concat(window.__errs.map(e => 'ERROR ' + e)).join('\n')) + '\nEND</pre>');
