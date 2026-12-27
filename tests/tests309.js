@@ -54,7 +54,7 @@ window.addEventListener('load', () => setTimeout(async () => {
       ok('the bar stands in the column at the right, under the button and above the Chat corner', $('#tgBar').classList.contains('rail') && br.left >= bo.right - 1 && br.right <= tm.right + 1 && br.bottom <= tm.bottom - 50 && br.top >= R('#nextBtn').bottom - 1 && br.width > 120, JSON.stringify([br.left, br.top, br.right, br.bottom].map(Math.round)) + ' boards end ' + Math.round(bo.right) + ' table ' + Math.round(tm.right) + 'x' + Math.round(tm.bottom) + ' button ' + Math.round(R('#nextBtn').bottom));
       ok('…where it covers no card, no life total and no name', !all('#boards .ci, #boards .lv, #boards .oppLife, #boards .oppTab, #myLife, #handbar .ci').some(e => vis(e) && hit(R(e), br)));
       ok('…and all of its words and buttons are inside it', $('#tgBar').scrollWidth <= $('#tgBar').clientWidth + 1 && all('#tgBar button').every(b => R(b).right <= br.right + 1 && R(b).bottom <= br.bottom + 1)); }
-    ok('…and that a card or a life total can be clicked', /Click a card or a life total that is ringed in gold/.test(bar()), bar());
+    ok('…and that a card or a life total can be clicked', /Click a card or a life total ringed in gold/.test(bar()), bar());
     ok('every creature that can be chosen is ringed in gold without the mouse on it', [t.mine, t.theirs, t.their2].every(x => ringed(el(x))));
     ok('the ring is quiet: no glow until the mouse is on a card or it is chosen', getComputedStyle(el(t.theirs)).boxShadow === getComputedStyle(el(t.ghost)).boxShadow && getComputedStyle(el(t.mine)).outlineWidth === '2px', getComputedStyle(el(t.theirs)).boxShadow);
     ok('…and so is every player\'s life total, mine too', [0, 1, 2].every(p => ringed(lifeEl(p))), [0, 1, 2].map(p => lifeEl(p) && lifeEl(p).className).join());
@@ -66,7 +66,7 @@ window.addEventListener('load', () => setTimeout(async () => {
     // ---------- target creature ----------
     t = table(3); c = await cast(doom);
     ok('"Destroy target creature": the bar says "choose target creature"', /Test Doom: choose target creature/.test(bar()) && !/any target/.test(bar()), bar());
-    ok('…and only speaks of cards', /Click a card that is ringed in gold/.test(bar()) && !/life total/.test(bar()), bar());
+    ok('…and only speaks of cards', /Click a card ringed in gold/.test(bar()) && !/life total/.test(bar()), bar());
     ok('creatures are ringed, life totals are not', [t.mine, t.theirs, t.their2].every(x => ringed(el(x))) && [0, 1, 2].every(p => !ringed(lifeEl(p))) && !ringed(el(t.ghost)));
     lifeEl(1).dispatchEvent(new MouseEvent('click', { bubbles: true })); await wait(150);
     ok('a click on a life total chooses nothing', !!$('#tgBar') && !stackItems().length);
@@ -75,7 +75,7 @@ window.addEventListener('load', () => setTimeout(async () => {
 
     // ---------- target player ----------
     t = table(3); c = await cast(gift);
-    ok('"Target player draws a card": the bar says "choose target player" and speaks of life totals only', /Test Gift: choose target player/.test(bar()) && /Click the life total, ringed in gold, of the player you choose/.test(bar()) && !/Click a card/.test(bar()), bar());
+    ok('"Target player draws a card": the bar says "choose target player" and speaks of life totals only', /Test Gift: choose target player/.test(bar()) && /Click a life total ringed in gold/.test(bar()) && !/Click a card/.test(bar()), bar());
     ok('the three life totals are ringed and no card is', [0, 1, 2].every(p => ringed(lifeEl(p))) && !all('#boards .ci').some(ringed));
     lifeEl(0).dispatchEvent(new MouseEvent('click', { bubbles: true })); await wait(300);
     ok('I can choose myself by my own life total', stackItems().length === 1 && stackItems()[0].x.tg[0].k === 'player' && stackItems()[0].x.tg[0].p === 0);

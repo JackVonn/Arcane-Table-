@@ -96,7 +96,8 @@ window.addEventListener('load', () => setTimeout(async () => {
     lifeEl.click(); await wait(30);
     ok('…a click on their life chooses them', got && got.k === 'player' && got.p === 1, JSON.stringify(got));
     got = 'waiting'; boardTarget('Test: optional', cands, 'No target').then(v => got = v); await wait(50);
-    $('#tgNone').click(); await wait(30);
+    ok('…"No target" is on the button beside the stack, not a second time in the bar', /No target/.test($('#nextBtn').textContent) && !$('#tgNone') && !!$('#tgNo'), $('#nextBtn').textContent);
+    $('#nextBtn').click(); await wait(30);
     ok('"No target" chooses none', got === null);
     got = 'waiting'; boardTarget('Test: cancel', cands, 'No target').then(v => got = v); await wait(50);
     $('#tgNo').click(); await wait(30);

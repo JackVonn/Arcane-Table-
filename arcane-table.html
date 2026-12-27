@@ -458,9 +458,16 @@ body.tgpick #table .tgok:hover{outline-width:3px;box-shadow:0 0 18px 6px #ffd24a
 @keyframes tgFade{0%,60%{outline-color:#ffd24a;box-shadow:0 0 18px 6px #ffd24aaa}100%{outline-color:#ffd24a00;box-shadow:0 0 0 0 #ffd24a00}}
 body.tgpick #table .ci:not(.tgok){filter:brightness(.5)}
 body.tgpick #table .ci.tgok{filter:none}
+/* targets chosen so far for the spell or ability being aimed: they stay lit, and a click takes one back */
+.ci.tgsel,.tgsel{outline:3px solid #ffd24a;outline-offset:2px;box-shadow:0 0 18px 6px #ffd24aaa;cursor:pointer}
+body.tgpick #table .ci.tgsel,body.tgpick #table .stkc.pend .ci,body.tgpick #table .stkc.tgsrc .ci{filter:none}
+.stkc.pend .ci{outline-style:dashed}
+#handbar .ci.casting{opacity:.3}
+#goBox #nextBtn.tgidle{cursor:default}
+#tgBar .tgn{color:var(--gold);font-weight:600}
 #tgBar{position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:70;max-width:min(760px,94vw);padding:9px 14px;border:1px solid #ffd24a;border-radius:10px;background:var(--panel,#1b1b24);box-shadow:0 6px 24px #000a;display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:13px}
-#tgBar.rail{top:auto;transform:none;max-width:none;box-sizing:border-box;padding:9px 10px;gap:7px;z-index:901;font-size:12.5px}      /* in the column at the right, on top of an open chat: a choice that is waiting must be seen */
-#tgBar.rail button{font-size:12px;padding:3px 9px}
+#tgBar.rail{transform:none;max-width:none;box-sizing:border-box;padding:7px 9px;gap:5px;z-index:901;font-size:12px;line-height:1.25;overflow:auto;align-content:flex-start;scrollbar-width:thin}      /* in the column at the right, under the button and on top of an open chat: a choice that is waiting must be seen */
+#tgBar.rail button{font-size:11.5px;padding:2px 7px}
 body.atkpick .oppLife .lv,body.atkpick .oppTab{box-shadow:0 0 0 3px #ff5a4d,0 0 18px 6px #ff5a4d88;cursor:crosshair}
 body.atkpick .opp,body.atkpick .opp .ci{cursor:crosshair}
 #tmain{--peek:52px}
@@ -859,7 +866,7 @@ function toast(msg, ms = 1800) {
    Now a question says what closing it means: onDismiss settles it the same way its Cancel would.
    A question opened with { must: true } cannot be dismissed at all, because the only sensible answer
    is the player's own: the opening hand, and choosing which cards to discard. */
-const asking = () => $('#overlay').style.display === 'flex' || (typeof TGT !== 'undefined' && !!TGT) || farBusy();      // a question is open on this screen
+const asking = () => $('#overlay').style.display === 'flex' || (typeof TGT !== 'undefined' && (!!TGT || !!tsNow())) || farBusy();      // a question is open on this screen (also between two targets of one spell)
 let ovDismiss = null;
 function overlay(html, opts = {}) {
   const o = $('#overlay');
@@ -10001,29 +10008,103 @@ function tgName(t) {
 // What is being chosen, in words: "target creature you control", "up to one target artifact", "any target (a creature, …)"
 const tgWords = sp => { const lead = sp.must ? '' : sp.opt ? 'up to one ' : ''; return /^any( target)?$/.test(sp.raw || '') ? (lead ? 'up to one target' : 'any target') + ' (a creature, planeswalker, battle or player)' : lead + 'target ' + String(sp.raw || '').replace(/^target /, ''); };
 // …and where to click for it, going by what can be chosen
+const tgHowShort = cands => { const cards = cands.some(c => c.k !== 'player'), pls = cands.some(c => c.k === 'player'); return cards && pls ? 'Click a card or a life total ringed in gold.' : pls ? 'Click a life total ringed in gold.' : 'Click a card ringed in gold.'; };
+const TG_FULL = 'That is as many as it can take. Click a chosen one to take it back, or press Done.';
 const tgHow = cands => { const cards = cands.some(c => c.k !== 'player'), pls = cands.some(c => c.k === 'player'); return cards && pls ? 'Click a card or a life total that is ringed in gold.' : pls ? 'Click the life total, ringed in gold, of the player you choose.' : 'Click a card that is ringed in gold (the rest of the table is dimmed).'; };
 const TG_ABORT = { abort: true };                             // Cancel pressed while choosing targets for a spell being cast
-function pickTarget(title, cands, noneLabel, must) {
+const TG_REDO = { redo: true };                               // a chosen target was taken back: the targets are asked again from the first
+function pickTarget(title, cands, noneLabel, must, slot) {
   const onTable = t => t.k === 'player' || ((t.k === 'perm' || t.k === 'spell') && !!document.querySelector(`#table .ci[data-uid="${t.uid}"]`));
   // (window.__listTargets: the older tests answer targets through the list)
-  if (G && !window.__listTargets && cands.length && cands.every(onTable) && $('#overlay').style.display !== 'flex' && !TGT && document.getElementById('table')) return boardTarget(title, cands, noneLabel, must);
+  if (G && !window.__listTargets && cands.length && cands.every(onTable) && $('#overlay').style.display !== 'flex' && !TGT && document.getElementById('table')) return boardTarget(title, cands, noneLabel, must, slot);
   return listTarget(title, cands, noneLabel, must);
 }
 /* Choosing a target the way Arena does it: what may be chosen lights up on the table, and a click on the card (or on a
    player's life) chooses it. A bar at the top says what is being chosen and holds Cancel, "No target" when one is
    optional, and "Show as list" for anything hard to see (a card tucked under another). */
 let TGT = null;
-function boardTarget(title, cands, noneLabel, must) {
+/* The targets of one spell or ability, while a person chooses them at this screen. As in Arena the spell is shown on the stack
+   from the moment it is cast, with an arrow to each target chosen so far; a click on a chosen target takes it back; and the
+   button beside the stack says what a press does (tgBtn). The targets are still asked one place at a time by chooseTargets0:
+   when one is taken back they are asked again from the first, and the ones still chosen (q) answer for themselves.
+   None of this changes the game: the card stays where it is until it is cast, so no other screen sees any of it. */
+let TS = null;
+const TS_BEAT = 700;                                           // how long a trigger stays on the stack after its target was chosen as it resolves
+function tsNow() { return TS && G && TS.game === gameKey(G) ? TS : null; }
+const tgSame = (a, b) => !!a && !!b && a.k === b.k && (a.k === 'player' ? a.p === b.p : a.uid === b.uid);
+const abilCard = (sc, text, what) => ({ id: 'abil-' + sc.id + '-' + strHash(text), name: `${sc.name} (${what})`, mana: '', cmc: 0, type: 'Ability', text: nameIt(r2show(text), sc), pt: '', loy: '', img: '', sm: '', back: '' });
+function tsOpen(prog, p, src, paid, casting, ui) {
+  const pl = G && G.players[p];
+  if (tsNow() || !pl || pl.bot || !canControl(p) || !prog.T.length || window.__listTargets || !document.getElementById('table')) return null;
+  const at = src && src.uid != null ? findInst(src.uid) : null, plain = !prog.T.some(sp => sp.grp != null || sp.needX || sp.paid || sp.unpaid || sp.e1c || sp.v4n);
+  const ts = { game: gameKey(G), p, n: plain ? prog.T.length : 0, sel: [], q: [], skip: false, clicks: 0, pend: null, stk: null, act0: ACT && ACT.live ? ACT.asked : null };
+  if (at && at.zone === 'stack') ts.stk = src.uid;             // it is on the stack already (a copy, or a trigger whose source is gone)
+  else if (casting) { if (src && src.card) ts.pend = { uid: src.uid, p, abil: !!(ui && ui.abil != null), card: ui && ui.abil != null ? abilCard(src.card, ui.abil, 'ability') : src.card }; }
+  else { const it = paid && paid.ab ? stackItems().find(f => f.x.abil === paid.ab) : busyHere(resolving) ? stackItems().slice(-1)[0] : null; if (it) ts.stk = it.x.uid; }
+  TS = ts; tgRail(); return ts;
+}
+function tsClose(ts) { if (TS !== ts) return; TS = null; tgRail(); }
+// One place of its targets is about to be asked: is it answered already? (undefined = no, ask)
+function tsPre(ts, out, sp, cands) {
+  if (sp.opt && !sp.must && ts.skip) return null;             // "Done" was pressed: none of the optional ones that are left
+  const k = ts.q.findIndex(t => cands.some(c => tgSame(c, t)));
+  if (k >= 0) { const t = ts.q.splice(k, 1)[0]; return cands.find(c => tgSame(c, t)); }
+  ts.sel = [...out.filter(Boolean), ...ts.q];
+  return undefined;
+}
+// The marks, the column at the right (the stack and the button) and the arrows, drawn again at once: a target was chosen or taken back
+function tgRail() {
+  tgMark();
+  if (!G || !G.rules || !$('#play').classList.contains('on') || $('#table').style.display === 'none') return;
+  try { renderRulesUI(); drawArrows(); tgPlace(); } catch (e) { console.warn(e); }      // (the bar again: the button's words, and with them the height of what it stands under, may have changed)
+}
+// What the button beside the stack says and does while a target is chosen on the table: "Done" (or "No target") when the place
+// being asked may stay empty, Cancel when the spell or ability can still be called off, and else only what is wanted.
+function tgBtn() {
+  if (!TGT || !G) return null;
+  const n = TGT.ts ? TGT.ts.sel.length : 0, opt = TGT.slot ? !!TGT.slot.opt : !!TGT.noneLabel;
+  if (TGT.full) return { k: 'none', text: `Done: ${n} target${n === 1 ? '' : 's'} ▶`, title: 'Go on with these. A click on a chosen card takes it back.' };
+  if (opt) return { k: 'none', text: n ? `Done: ${n} target${n === 1 ? '' : 's'} ▶` : 'No target ▶', title: n ? 'Go on with what is chosen. A click on a chosen card takes it back.' : 'Go on without a target' };
+  if (!TGT.must) return { k: 'cancel', text: '✕ Cancel', title: TGT.undo ? TAKE_BACK : TGT.slot && TGT.slot.cast ? 'Call it off: nothing is cast or used' : 'Cancel' };
+  return { k: 'wait', text: 'Choose a target', title: tgHow(TGT.cands) };
+}
+function tgBtnShow() {
+  const nb = document.getElementById('nextBtn'), b = tgBtn(); if (!nb) return;
+  nb.classList.toggle('tgidle', !!b && b.k === 'wait');
+  if (!b) return;
+  nb.textContent = b.text; nb.title = b.title; nb.disabled = false; nb.classList.remove('waiting'); nb.dataset.act = 'tgbtn';
+}
+function tgBtnPress() { const b = tgBtn(); if (!b) return; if (b.k === 'none') TGT.none(); else if (b.k === 'cancel') TGT.cancel(); else toast(tgHow(TGT.cands), 2400); }
+function boardTarget(title, cands, noneLabel, must, slot) {
   if (actGone()) return Promise.resolve(null);
   const undo = actAsk();
   return new Promise(res => {
-    const me = { title, cands, noneLabel, must: !!must, undo, game: gameKey(G) };
-    const fin = v => { if (TGT !== me) return; TGT = null; tgMark(); res(v); };
-    me.pick = t => { tgFlash(t); fin(t); };
-    me.none = () => fin(null);
-    me.cancel = () => { if (me.must) return; if (undo && ACT) ACT.cancelled = true; fin(noneLabel ? TG_ABORT : null); };
-    me.list = async () => { if (TGT !== me) return; TGT = null; tgMark(); if (undo && ACT) ACT.asked--; res(await listTarget(title, cands, noneLabel, must)); };
-    TGT = me; tgMark();
+    const ts = slot && slot.ts && slot.ts === tsNow() ? slot.ts : null;
+    const me = { title, cands, noneLabel, must: !!must, undo, game: gameKey(G), slot: slot || null, ts };
+    const fin = v => { if (TGT !== me) return; TGT = null; tgRail(); res(v); };
+    me.pick = t => { if (ts) ts.clicks++; tgFlash(t); fin(t); };
+    me.none = () => { if (ts) ts.skip = true; fin(null); };
+    me.cancel = () => { if (me.must) return; if (slot && slot.opt && !noneLabel && !undo) return me.none(); if (undo && ACT) ACT.cancelled = true; fin(noneLabel ? TG_ABORT : null); };      // (a trigger's "up to one target": backing out is "no target")
+    me.redo = t => { if (!ts) return; tsBack(ts, t); fin(TG_REDO); };
+    me.list = async () => { if (TGT !== me) return; TGT = null; tgRail(); if (undo && ACT) ACT.asked--; res(await listTarget(title, cands, noneLabel, must)); };
+    TGT = me; tgRail();
+  });
+}
+// One of the chosen targets is taken back: the places are asked again from the first, and the ones still chosen answer for themselves
+function tsBack(ts, t) { ts.q = ts.sel.filter(o => !tgSame(o, t)); ts.sel = ts.q.slice(); ts.skip = false; if (ACT && ACT.live && ts.act0 != null) ACT.asked = ts.act0; }
+// Every place of a spell or ability with several targets is filled: it waits for the button ("Done"), so the one chosen last can
+// still be taken back. Nothing more can be chosen; a spell or ability that is being cast or used can still be called off.
+function tgFull(ts, name, casting) {
+  if (actGone()) return Promise.resolve(null);
+  return new Promise(res => {
+    const me = { title: `${name}: ${ts.sel.length} targets chosen`, cands: [], noneLabel: null, must: !casting, undo: false, game: gameKey(G), slot: { opt: false, cast: !!casting, ts }, ts, full: true };
+    const fin = v => { if (TGT !== me) return; TGT = null; tgRail(); res(v); };
+    me.pick = () => { };
+    me.none = () => fin(true);
+    me.cancel = () => { if (!me.must) fin(TG_ABORT); };
+    me.redo = t => { tsBack(ts, t); fin(TG_REDO); };
+    me.list = () => { };
+    TGT = me; tgRail();
   });
 }
 // The target just chosen glows for a moment, so it is clear what was picked
@@ -10040,17 +10121,23 @@ function tgPlace() {
   const bar = document.getElementById('tgBar'), tm = $('#tmain'), gb = $('#goBox'); if (!bar) return;
   const ok = !!G && !!tm && !!gb && gb.offsetWidth > 0 && tm.offsetHeight > 0;
   bar.classList.toggle('rail', ok);
-  if (!ok) { for (const k of ['left', 'width', 'bottom']) bar.style.removeProperty(k); return; }
-  const g = gb.getBoundingClientRect(), t = tm.getBoundingClientRect();
-  bar.style.left = g.left + 'px'; bar.style.width = g.width + 'px'; bar.style.bottom = (document.documentElement.clientHeight - t.bottom + 60) + 'px';
+  if (!ok) { for (const k of ['left', 'width', 'top', 'max-height']) bar.style.removeProperty(k); return; }
+  const g = gb.getBoundingClientRect(), t = tm.getBoundingClientRect(), top = g.bottom + 6;      // under the button and what stands with it, never over them, and down to the Chat corner at most
+  bar.style.left = g.left + 'px'; bar.style.width = g.width + 'px'; bar.style.top = top + 'px'; bar.style.maxHeight = Math.max(48, t.bottom - 60 - top) + 'px';
 }
 function tgMark() {
-  const on = !!(G && TGT);
+  const on = !!(G && TGT), ts = tsNow();
   document.body.classList.toggle('tgpick', on);
   for (const el of document.querySelectorAll('.tgok')) el.classList.remove('tgok');
+  for (const el of document.querySelectorAll('.tgsel')) el.classList.remove('tgsel');
+  for (const el of document.querySelectorAll('.ci.casting')) el.classList.remove('casting');
+  if (ts) {                                                   // what is chosen so far for the spell or ability being aimed, and its card in the hand
+    for (const t of ts.sel) for (const el of tgEls(t)) el.classList.add('tgsel');
+    if (ts.pend && !ts.pend.abil) for (const el of document.querySelectorAll(`#handbar .ci[data-uid="${ts.pend.uid}"]`)) el.classList.add('casting');
+  }
   const fl = TG_FLASH && Date.now() < TG_FLASH.until ? TG_FLASH.t : null;
-  for (const el of document.querySelectorAll('.tgchosen')) if (!fl || !tgEls(fl).includes(el)) el.classList.remove('tgchosen');
-  if (fl && G) for (const el of tgEls(fl)) el.classList.add('tgchosen');
+  for (const el of document.querySelectorAll('.tgchosen')) if (!fl || !tgEls(fl).includes(el) || el.classList.contains('tgsel')) el.classList.remove('tgchosen');
+  if (fl && G) for (const el of tgEls(fl)) if (!el.classList.contains('tgsel')) el.classList.add('tgchosen');      // (a chosen one that stays lit needs no flash, and the flash would fade its ring)
   let bar = document.getElementById('tgBar');
   if (!on) { if (bar) bar.remove(); return; }
   for (const t of TGT.cands) {
@@ -10058,31 +10145,38 @@ function tgMark() {
   }
   if (!bar) { bar = document.createElement('div'); bar.id = 'tgBar'; document.body.appendChild(bar); }
   tgPlace();
-  const key = TGT.title + '|' + TGT.cands.length;
+  const b = tgBtn(), main = !!G.rules && !!document.getElementById('nextBtn'), n = TGT.ts ? TGT.ts.sel.length : 0;      // main: the button beside the stack carries the first choice, so the bar does not repeat it
+  const rail = bar.classList.contains('rail'), full = !!TGT.full, key = TGT.title + '|' + TGT.cands.length + '|' + n + '|' + main + '|' + rail;
   if (bar.dataset.key !== key) {
     bar.dataset.key = key;
-    bar.innerHTML = `<b>🎯 ${esc(TGT.title)}</b><span class="dim">${tgHow(TGT.cands)}</span>${TGT.noneLabel ? `<button id="tgNone">${esc(TGT.noneLabel)}</button>` : ''}<button id="tgList">Show as list</button>${TGT.must ? '' : `<button id="tgNo">${TGT.undo ? esc(TAKE_BACK) : 'Cancel'}</button>`}`;
-    const b = id => bar.querySelector('#' + id);
-    if (b('tgNone')) b('tgNone').onclick = () => TGT && TGT.none();
-    b('tgList').onclick = () => TGT && TGT.list();
-    if (b('tgNo')) b('tgNo').onclick = () => TGT && TGT.cancel();
+    const cnt = TGT.ts && TGT.ts.n > 1 ? `<span class="tgn">${n} of ${TGT.ts.n} chosen.</span> ` : n ? `<span class="tgn">${n} chosen.</span> ` : '';
+    const none = !!TGT.noneLabel && !(main && b.k === 'none'), no = !TGT.must && (full || !(main && (b.k === 'cancel' || (b.k === 'none' && !TGT.noneLabel && !TGT.undo))));
+    const title = rail ? TGT.title.replace(/ \(Cancel = don't cast it\)$/, '') : TGT.title;      // (in the narrow column the words are short: Cancel is a button there)
+    const how = full ? 'Press Done to go on.' : rail ? tgHowShort(TGT.cands) : tgHow(TGT.cands), back = !n ? '' : rail ? ' Click a chosen one to take it back.' : ' A click on a chosen one takes it back.';
+    bar.innerHTML = `<b>🎯 ${esc(title)}</b><span class="dim">${cnt}${how}${back}</span>${none ? `<button id="tgNone">${esc(TGT.noneLabel)}</button>` : ''}${full ? '' : '<button id="tgList">Show as list</button>'}${no ? `<button id="tgNo">${TGT.undo ? esc(TAKE_BACK) : 'Cancel'}</button>` : ''}`;
+    const q = id => bar.querySelector('#' + id);
+    if (q('tgNone')) q('tgNone').onclick = () => TGT && TGT.none();
+    if (q('tgList')) q('tgList').onclick = () => TGT && TGT.list();
+    if (q('tgNo')) q('tgNo').onclick = () => TGT && TGT.cancel();
   }
 }
 document.addEventListener('click', e => {
   if (!TGT || !G) return;
   const el = e.target;
+  if (el.closest && el.closest('#nextBtn')) { e.stopImmediatePropagation(); e.preventDefault(); tgBtnPress(); return; }      // the button beside the stack: Done, Cancel, or only what is wanted
   if (!el.closest || el.closest('#tgBar') || el.closest('#overlay') || el.closest('#ctx') || el.closest('#tside') || el.closest('#sideBtn') || el.closest('#chat')) return;
   if (!el.closest('#table')) return;
-  e.stopPropagation(); e.preventDefault();
+  e.stopImmediatePropagation(); e.preventDefault();      // (no other click handler sees it: the one that says "a player is choosing" would tell the player who just chose)
   const ci = el.closest('.ci[data-uid]');
-  let t = null;
+  let t = null, seat = null;
   if (ci) t = TGT.cands.find(c => c.k !== 'player' && c.uid === +ci.dataset.uid);
   else {
     const h = el.closest('[data-opp]') || el.closest('.oppLife[data-p]') || el.closest('[data-life]') || el.closest('.phead');
-    const seat = !h ? null : h.dataset.opp != null ? +h.dataset.opp : h.dataset.life != null ? +h.dataset.life : h.dataset.p != null ? +h.dataset.p : (h.closest('.pboard[data-p]') ? +h.closest('.pboard[data-p]').dataset.p : null);
+    seat = !h ? null : h.dataset.opp != null ? +h.dataset.opp : h.dataset.life != null ? +h.dataset.life : h.dataset.p != null ? +h.dataset.p : (h.closest('.pboard[data-p]') ? +h.closest('.pboard[data-p]').dataset.p : null);
     if (seat != null) t = TGT.cands.find(c => c.k === 'player' && c.p === seat);
   }
-  if (t) TGT.pick(t); else toast(ci ? "That can't be chosen for this" : tgHow(TGT.cands), 2400);
+  if (!t && TGT.ts) { const u = TGT.ts.sel.find(o => (ci ? o.k !== 'player' && o.uid === +ci.dataset.uid : seat != null && o.k === 'player' && o.p === seat)); if (u) return TGT.redo(u); }      // a click on one that is chosen takes it back
+  if (t) TGT.pick(t); else toast(TGT.full ? TG_FULL : ci ? "That can't be chosen for this" : tgHow(TGT.cands), 2400);
 }, true);
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && TGT) TGT.cancel(); });
 function listTarget(title, cands, noneLabel, must) {
@@ -10103,7 +10197,26 @@ function whereX(prog, p, src, xv) {
   const o = (prog.steps || []).find(q => q.op === 'ox'), k = o ? OX.letX(o, prog, p, src) : null;
   return k != null ? k : xv;
 }
-async function chooseTargets(prog, p, src, name, pol, paid, casting) {
+async function chooseTargets(prog, p, src, name, pol, paid, casting, ui) {
+  const ts = tsOpen(prog, p, src, paid, casting, ui);          // a person at this screen: the spell is shown on the stack while it is aimed (ui.abil: the text of an ability being activated)
+  if (!ts) return chooseTargets0(prog, p, src, name, pol, paid, casting, null);
+  try {
+    for (;;) {
+      ts.dry = false;
+      const out = await chooseTargets0(prog, p, src, name, pol, paid, casting, ts);
+      if (out === TG_REDO) continue;                           // one was taken back: asked again, and the ones still chosen answer for themselves
+      if (out && ts.clicks && !ts.skip && !ts.dry && out.filter(Boolean).length > 1) {      // several targets, the last place just filled by a click: it goes on when the button is pressed
+        ts.sel = out.filter(Boolean);                          // (not when "Done" was pressed already, and not when nothing more could have been chosen: then it goes on by itself)
+        const go = await tgFull(ts, name, casting);
+        if (go === TG_REDO) continue;
+        if (go !== true) return null;
+      }
+      if (out && !casting && ts.clicks && ts.stk != null && out.some(Boolean)) { ts.sel = out.filter(Boolean); tgRail(); await new Promise(r => setTimeout(r, TS_BEAT)); }      // chosen as it resolves: it stays a moment with its arrows, or nobody would see what it hits
+      return out;
+    }
+  } finally { tsClose(ts); }
+}
+async function chooseTargets0(prog, p, src, name, pol, paid, casting, ts) {
   const out = [], pl = G.players[p], stopped = new Set(), xvE = prog.T.some(t => t.needX || t.mvX) && OX.e4TgX ? OX.e4TgX(prog, p, src, paid) : null, xv = xvE != null ? xvE : whereX(prog, p, src, paid && paid.x != null ? Math.max(0, Math.floor(+paid.x) || 0) : null);
   OX_TX = xv; const tp2 = prog.T.length > 1 && (prog.steps || []).some(s => /\b(?:two|three|four|five) target (?:players|opponents)\b/i.test(s.text || ''));
   for (let i = 0; i < prog.T.length; i++) {
@@ -10117,12 +10230,13 @@ async function chooseTargets(prog, p, src, name, pol, paid, casting) {
       .filter(c => !sp.mvX || xv == null || (() => { const f = c.uid != null ? findInst(c.uid) : null; if (!f) return false; const v = cmcOf(f.x); return sp.mvX === 'le' ? v <= xv : v === xv; })())      // "…with mana value X"
       .filter(c => !sp.ox || OX.together(prog, i, out, c, p, src)).filter(OX.s1flag(p, src, out, casting));      // Flagbearers
     if (sp.oxMust && cands.length) sp = { ...sp, opt: false };
-    if (!cands.length) { if (sp.opt && !sp.must) { if (sp.grp != null) stopped.add(sp.grp); out.push(null); continue; } return null; }
+    if (!cands.length) { if (sp.opt && !sp.must) { if (sp.grp != null) stopped.add(sp.grp); if (ts) ts.dry = true; out.push(null); continue; } return null; }
     if (sp.v4n && (pl.bot || canControl(p))) { const ix = pl.bot ? cands.map((_, k) => k) : await v4Many(name, sp, cands); if (!ix) return null; for (let k = 0; k < sp.v4n; k++) out.push(ix[k] != null ? cands[ix[k]] : null); i += sp.v4n - 1; continue; }
     let pick = null;
     if (sp.ox && sp.ox.e3c) { pick = await OX.e3Pick(prog, i, cands, p, src, pol); if (!pick) return null; }
     else if (pl.bot || !canAsk(p)) pick = botTarget(prog, i, cands, p, pol);
-    else pick = await qTarget(p, `${name}: choose ${tgWords(sp)}${sp.must ? ` (${sp.needX} of ${xv})` : sp.grp != null ? ' — or no more' : ''}${sp.loose ? ' — check the card, I could not read every restriction' : ''}${casting ? ' (Cancel = don\'t cast it)' : ''}`, cands, casting && sp.opt && !sp.must ? (sp.grp != null ? 'No more targets' : 'No target') : undefined, !casting && (!sp.opt || sp.must));      // a trigger's target: one has to be chosen
+    else { const pre = ts ? tsPre(ts, out, sp, cands) : undefined; pick = pre !== undefined ? pre : await qTarget(p, `${name}: choose ${tgWords(sp)}${sp.must ? ` (${sp.needX} of ${xv})` : sp.grp != null ? ' — or no more' : ''}${sp.loose ? ' — check the card, I could not read every restriction' : ''}${casting ? ' (Cancel = don\'t cast it)' : ''}`, cands, casting && sp.opt && !sp.must ? (sp.grp != null ? 'No more targets' : 'No target') : undefined, !casting && (!sp.opt || sp.must), { opt: !!sp.opt && !sp.must, cast: !!casting, ts }); }      // a trigger's target: one has to be chosen (the last argument: what the button beside the stack is to say)
+    if (pick === TG_REDO) return TG_REDO;
     if (pick === TG_ABORT) return null;
     if (!pick && (!sp.opt || sp.must)) return null;
     if (!pick && sp.grp != null) stopped.add(sp.grp);
@@ -31191,7 +31305,7 @@ function qArrange(p, title, cards, rows, start) {
   if (canControl(p)) return arrangeCards(title, cards, rows, start);
   return farAsk(p, { k: 'arr', t: farPlain(title), us: cards.map(x => x.uid), rows: rows.map(r => ({ label: r.label, hint: r.hint, num: r.num })) }).then(v => { const same = [cards, ...rows.slice(1).map(() => [])]; if (!Array.isArray(v) || v.length !== rows.length) return same; const out = v.map(r => (Array.isArray(r) ? r : []).map(u => cards.find(x => x.uid === u)).filter(Boolean)), l = out.flat(); return l.length === cards.length && new Set(l).size === l.length ? out : same; });
 }
-function qTarget(p, title, cands, noneLabel, must) { return canControl(p) ? pickTarget(title, cands, noneLabel, must) : farAsk(p, { k: 'tgt', t: farPlain(title), l: cands.map(t => ({ k: t.k, uid: t.uid, p: t.p, t: tgName(t) })), none: noneLabel || '', must: !!must }).then(v => { const i = v == null ? null : farInt(v, cands.length); return i == null ? (must ? cands[0] : null) : cands[i]; }); }
+function qTarget(p, title, cands, noneLabel, must, slot) { return canControl(p) ? pickTarget(title, cands, noneLabel, must, slot) : farAsk(p, { k: 'tgt', t: farPlain(title), l: cands.map(t => ({ k: t.k, uid: t.uid, p: t.p, t: tgName(t) })), none: noneLabel || '', must: !!must, ...(slot ? { s: { opt: slot.opt ? 1 : 0, cast: slot.cast ? 1 : 0 } } : {}) }).then(v => { const i = v == null ? null : farInt(v, cands.length); return i == null ? (must ? cands[0] : null) : cands[i]; }); }
 // the reader's own questions (ask.* in OX): undefined = nobody can be asked there, the game chooses
 function oxRemoteAsk(p, q) {
   if (!farOK(p)) return undefined;
@@ -31246,7 +31360,7 @@ async function farShow(q) {
   if (q.k === 'num') { const v = parseInt(await askText(q.t + ' (' + q.lo + ' to ' + q.hi + ')', String(q.hi)), 10); return isNaN(v) ? q.lo : v; }
   if (q.k === 'cards') return pickCards(q.t, (q.us || []).map((u, i) => ({ uid: u, card: card(u), note: (q.nt || [])[i] || '' })), q.need ? { need: q.need } : { max: q.max });
   if (q.k === 'arr') { const r = await arrangeCards(q.t, (q.us || []).map(u => (findInst(u) || {}).x).filter(Boolean), q.rows || []); return r.map(l => l.map(x => x.uid)); }
-  if (q.k === 'tgt') { const l = (Array.isArray(q.l) ? q.l : []).filter(t => t && (t.k === 'player' ? !!G.players[t.p] : !!findInst(t.uid))); if (!l.length) return null; const t = await pickTarget(q.t, l.map(t => ({ ...t })), q.none ? String(q.none).slice(0, 120) : undefined, !!q.must), at = !t || t === TG_ABORT ? -1 : q.l.findIndex(o => o && o.k === t.k && (t.k === 'player' ? o.p === t.p : o.uid === t.uid)); return at < 0 ? null : at; }
+  if (q.k === 'tgt') { const l = (Array.isArray(q.l) ? q.l : []).filter(t => t && (t.k === 'player' ? !!G.players[t.p] : !!findInst(t.uid))); if (!l.length) return null; const t = await pickTarget(q.t, l.map(t => ({ ...t })), q.none ? String(q.none).slice(0, 120) : undefined, !!q.must, q.s && typeof q.s === 'object' ? { opt: !!q.s.opt, cast: !!q.s.cast } : undefined), at = !t || t === TG_ABORT ? -1 : q.l.findIndex(o => o && o.k === t.k && (t.k === 'player' ? o.p === t.p : o.uid === t.uid)); return at < 0 ? null : at; }
   return null;
 }
 async function farWatch() {
@@ -32417,7 +32531,7 @@ function pushAbility(src, q, text, extra = {}) {
     if (src.onceT[k] === now) return null;
     src.onceT[k] = now;
   }
-  const card = { id: 'abil-' + sc.id + '-' + strHash(text), name: `${sc.name} (${what})`, mana: '', cmc: 0, type: 'Ability', text: nameIt(r2show(text), sc), pt: '', loy: '', img: '', sm: '', back: '' };
+  const card = abilCard(sc, text, what);
   const a = inst(card, q, true); delete a.sick;
   a.abil = { src: src.uid, srcName: sc.name, text, ...extra };
   if (src.wasCast) a.abil.cfs = { cf: src.wasCf || {}, from: src.wasCast, kicked: src.kickN || src.wasKicked || 0, x: src.wasX || 0, ent: src.e1from };
@@ -33864,7 +33978,7 @@ async function activate(f0, ab, by) {
   if (!here()) return false;
   { const gc = prog.steps.find(q => q.op === 'gycast'); if (gc && G.rules && !pl.z.graveyard.some(q => fitsCard(gc.filter, q.card) && (gc.mv == null || cmcOf(q) <= gc.mv))) return no(`${c.name}: there is no ${gc.what} card${gc.mv != null ? ` with mana value ${gc.mv} or less` : ''} in your graveyard to target`); }
   let tg = [];
-  if (prog.T.length) { tg = await chooseTargets(prog, p, x0, c.name, ab.kind === 'equip' ? 1 : 0, { x: xv }, true); if (tg === null) return no(`${c.name}: no target was chosen, so the ability wasn't used`); mana.generic += wardTax(tg, p); }
+  if (prog.T.length) { tg = await chooseTargets(prog, p, x0, c.name, ab.kind === 'equip' ? 1 : 0, { x: xv }, true, { abil: ab.effect }); if (tg === null) return no(`${c.name}: no target was chosen, so the ability wasn't used`); mana.generic += wardTax(tg, p); }
   { const s2n = OX.abFix(mana, x0, p, ab, tg); if (s2n) log(c.name + ': this ability ' + s2n, 't'); }
   { const k = G.rules && tg.length ? Math.min(mana.generic, OX.e1AbCut(ab, x0, p, tg)) : 0; if (k > 0) { mana.generic -= k; log(`${c.name}: this ability costs {${k}} less to activate (its targets)`, 't'); } }
   if (ab.lessColors && tg[0] && tg[0].uid != null) { const tf = findInst(tg[0].uid); if (tf) { const nc = colorsOf(tf.x.card).size, was = mana.generic; mana.generic = Math.max(0, mana.generic - ab.lessColors * nc); if (mana.generic !== was) log(`${c.name}: this ability costs {${was - mana.generic}} less to activate (${nc} colour${nc === 1 ? '' : 's'} on ${tf.x.card.name})`, 't'); } }      // Dragonfire Blade
@@ -34656,6 +34770,7 @@ function renderRulesUI() {
     nb.textContent = G.over ? 'Game over' : trg >= 0 ? `${G.players[trg].name}: ordering triggers` : stkN ? (prio >= 0 ? `${G.players[prio].name} has priority` : 'Resolving…') : `${apN ? apN.name : ''} · ${STEP[ph] || ph}`;
     nb.title = G.over ? '' : trg >= 0 ? `Several of ${G.players[trg].name}'s triggers happened at the same time: they choose which happens first` : stkN ? 'Something is on the stack: it has to resolve before the game moves on' : `It is ${apN ? apN.name : 'another player'}'s turn`;
   } else nb.title = 'Go on to the next step';
+  tgBtnShow();      // while a target is chosen on the table the button belongs to that choice
   $('#phaseHint').textContent = {
     upkeep: 'Upkeep. Instants and abilities can be used here.', draw: 'Draw step.',
     main1: 'Double-click a card in hand to play it. Right-click a permanent for its abilities. Click lands for mana, or let casting tap them for you.',
@@ -34670,20 +34785,22 @@ function renderRulesUI() {
     : `${ap.name} (bot) is playing…`;
   // The stack sits at the top of the column at the right of the table, as cards: oldest on the left, the one that resolves next in
   // front on the right. What it targets and who has priority are written under it, and the buttons under that.
-  const stk = stackItems(), s = prioSeat(), box = $('#stackBox');
-  box.classList.toggle('on', !!stk.length);
-  if (!stk.length) { box.innerHTML = ''; return; }
-  const top = stk[stk.length - 1], tx = top.x;
-  const tg = tx.tg || (tx.abil && tx.abil.tg) || [];
-  const cards = stk.map((f, i) => `<div class="stkc ${i === stk.length - 1 ? 'top' : ''}" data-stk="${f.x.uid}" title="${esc(f.x.card.name)} (${esc(G.players[f.p].name)})"><div class="ci" data-prev="${esc(f.x.card.id)}">${faceHTML(f.x.card, false)}</div><div class="who">${esc(G.players[f.p].name)}</div></div>`).join('');
+  const stk = stackItems(), s = prioSeat(), box = $('#stackBox'), ts = tsNow();
+  const pend = ts && ts.pend && !stk.some(f => f.x.uid === ts.pend.uid) ? ts.pend : null;      // a spell or ability whose targets are being chosen at this screen: shown as it will stand on the stack
+  box.classList.toggle('on', !!stk.length || !!pend);
+  if (!stk.length && !pend) { box.innerHTML = ''; return; }
+  const top = pend ? { p: pend.p, x: { card: pend.card, abil: pend.abil } } : stk[stk.length - 1], tx = top.x, nStk = stk.length + (pend ? 1 : 0);
+  const tg = pend || (ts && ts.stk === tx.uid) ? ts.sel : tx.tg || (tx.abil && tx.abil.tg) || [];
+  const one = (f, cls, attr) => `<div class="stkc ${cls}" ${attr} title="${esc(f.x.card.name)} (${esc(G.players[f.p].name)})"><div class="ci" data-prev="${esc(f.x.card.id)}">${faceHTML(f.x.card, false)}</div><div class="who">${esc(G.players[f.p].name)}</div></div>`;
+  const cards = stk.map((f, i) => one(f, (!pend && i === stk.length - 1 ? 'top' : '') + (ts && ts.stk === f.x.uid ? ' tgsrc' : ''), `data-stk="${f.x.uid}"`)).join('') + (pend ? one(top, 'top pend', 'data-pend="1"') : '');
   const info = `<div class="stkinfo"><b style="color:var(--gold)">${esc(tx.card.name)}</b> <span class="dim">· ${esc(G.players[top.p].name)}</span>` +
     (tx.abil ? `<br><span class="dim">${esc(oneLine(tx.card.text, 110))}</span>` : '') +
     (tg.some(Boolean) ? `<br><span style="color:var(--gold)">→ ${esc(tg.filter(Boolean).map(tgName).join(', '))}</span>` : '') +
     (tx.paid ? `<br><small class="dim">paid ${esc(tx.paid)}</small>` : '') +
-    (stk.length > 1 ? `<br><small class="dim">Stack: ${stk.length} — this one resolves first</small>` : '') +
-    `<br>${trigSeat() >= 0 ? `<b>${esc(G.players[trigSeat()].name)}</b> is putting their triggers in order` : s >= 0 ? `Priority: <b>${esc(G.players[s].name)}</b>` : '<span class="dim">Everyone has passed: resolving…</span>'}</div>`;
+    (nStk > 1 ? `<br><small class="dim">Stack: ${nStk} — this one resolves first</small>` : '') +
+    `<br>${pend ? '<span class="dim">Choosing its targets…</span>' : trigSeat() >= 0 ? `<b>${esc(G.players[trigSeat()].name)}</b> is putting their triggers in order` : s >= 0 ? `Priority: <b>${esc(G.players[s].name)}</b>` : '<span class="dim">Everyone has passed: resolving…</span>'}</div>`;
   const btns = '';      // passing priority is the button beside the stack (the next-step button)
-  box.innerHTML = `<div class="stkcards" style="--n:${Math.max(1, stk.length - 1)}">${cards}</div>${info}${btns}`;
+  box.innerHTML = `<div class="stkcards" style="--n:${Math.max(1, nStk - 1)}">${cards}</div>${info}${btns}`;
 }
 function attackBoxHTML() {
   const p = G.active, pl = G.players[p];
@@ -35624,10 +35741,12 @@ function drawArrows() {
   if (on) {
     const mid = r => r ? [r.left + r.width / 2, r.top + r.height / 2] : null;
     const tgRect = t => !t ? null : t.k === 'player' ? fxLifeRect(t.p) : (fxRect(`#table [data-stk="${t.uid}"]`) || fxCardRect(t.uid));
+    const ts = tsNow();                                       // targets being chosen at this screen: an arrow to each one chosen so far
     for (const f of stackItems()) {
-      const from = fxRect(`#table [data-stk="${f.x.uid}"]`), tg = f.x.tg || (f.x.abil && f.x.abil.tg) || [];
+      const from = fxRect(`#table [data-stk="${f.x.uid}"]`), tg = ts && ts.stk === f.x.uid ? ts.sel : f.x.tg || (f.x.abil && f.x.abil.tg) || [];
       for (const t of tg) { const a = mid(from), b = mid(tgRect(t)); if (a && b) lines.push([a, b, '#ffd166']); }
     }
+    if (ts && ts.pend) { const a = mid(fxRect('#table .stkc.pend')); for (const t of ts.sel) { const b = mid(tgRect(t)); if (a && b) lines.push([a, b, '#ffd166']); } }
     // one arrow for each group of attackers going at the same player or planeswalker, from the middle of the group
     const groups = new Map();
     for (const a of attackers()) { const k = a.p + '>' + (a.x.atkPW != null ? 'pw' + a.x.atkPW : 'p' + a.x.atkP); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(a); }

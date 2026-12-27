@@ -47,6 +47,8 @@ tests313.js 1
 tests314.js 14
 tests315.js 94
 tests316.js 1
+tests317.js 75
+tests318.js 1
 tests32.js 74
 tests33.js 6
 tests34.js 54
@@ -122,7 +124,7 @@ tests98.js 51
 tests99.js 8
 tests108.js 11
 tests109.js 29
-tests110.js 20
+tests110.js 21
 tests111.js 10
 tests112.js 28
 tests113.js 33
