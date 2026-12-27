@@ -165,7 +165,7 @@ window.addEventListener('load', () => setTimeout(async () => {
     ok('the Firebrand −2: the next Lightning Bolt is copied', life(1) === l - 6, life(1) - l + ' ' + tell(8));
     start(); w = walkR("Chandra, Flame's Catalyst", 0, 4); a = give(C['Fiery Confluence'], 0, 'graveyard'); b = put(bear, 1); l = life(1); optPick = 0; want = [{ p: 1 }]; await use(w, /cast target red instant/i, 'RRRR');
     ok("Flame's Catalyst −2: Fiery Confluence is cast again from the graveyard (the choice of modes is asked), then exiled", where(a) === 'exile' || where(a) === 'stack', where(a) + ' ' + tell(8));
-    start(); w = walkR('Chandra, Acolyte of Flame', 0, 4); a = give(C['Lightning Bolt'], 0, 'graveyard'); b = give(C['Boltwave'], 0, 'graveyard'); l = life(1); optPick = 0; want = [{ p: 1 }]; await use(w, /cast target instant or sorcery/i, 'R');
+    start(); w = walkR('Chandra, Acolyte of Flame', 0, 4); a = give(C['Lightning Bolt'], 0, 'graveyard'); b = give(C['Boltwave'], 0, 'graveyard'); l = life(1); optPick = 0; want = [{ uid: a.uid }, { p: 1 }]; await use(w, /cast target instant or sorcery/i, 'R');
     ok('Acolyte of Flame −2: the Bolt or Boltwave (mana value 1) is cast for its cost', life(1) < l, life(1) - l + ' ' + tell(8));
     start(3); w = walkR('Chandra, Awakened Inferno', 0, 4); await use(w, /emblem/i, '');
     ok('Awakened Inferno +2: an emblem for each opponent', P(1).z.battlefield.some(q => q.emblem) && P(2).z.battlefield.some(q => q.emblem) && !P(0).z.battlefield.some(q => q.emblem), '');

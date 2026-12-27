@@ -54,6 +54,7 @@ window.addEventListener('load', () => setTimeout(async () => {
     confirmBox = async (msg) => typeof yes === 'function' ? yes(String(msg)) : yes;
     pickOption = async (t, opts) => typeof optPick === 'function' ? optPick(String(t), opts) : optPick;
     pickMany = async () => many;
+    pickCards = async (t, items, o) => items.slice(0, (o && o.max) || 1).map(i => i.uid);
     pickPlayer = async (t, opts, d) => d != null ? d : opts[0];
     askText = async () => text;
     const POOL = 'WWWWUUUUBBBBRRRRGGGGCCCCCCCC';

@@ -157,7 +157,7 @@ window.addEventListener('load', () => setTimeout(async () => {
 
     // ---------- what is not understood is said ----------
     ok('a sentence the game does not know after the top card is left to the players', /dance/.test(man(spellText(dance).pre.join('\n'))), man(spellText(dance).pre.join('\n')));
-    ok('"put it into your hand" with no card looked at is not guessed at', man('Put it into your hand.') === 'Put it into your hand' && /Reveal it/.test(man('Reveal it. Draw a card.')), `${man('Put it into your hand.')} :: ${man('Reveal it. Draw a card.')}`);
+    ok('"put it into your hand" with no card looked at is not guessed at', await (async () => { start(); const y = mk('Test Nothing', 'Sorcery', '{U}', 'Put it into your hand.', '', 1), n1 = P(0).z.library.length; await cast(y, 0, 'U'); await drain(); return P(0).z.library.length === n1; })(), `${man('Put it into your hand.')} :: ${man('Reveal it. Draw a card.')}`);
   } catch (e) { out.push('THREW ' + (e && e.stack || e)); }
   const pre = document.createElement('pre'); pre.id = 'testout';
   pre.textContent = out.join('\n') + '\n' + (window.__errs || []).map(e => 'ERROR ' + e).join('\n') + '\nEND';

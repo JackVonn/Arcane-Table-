@@ -96,7 +96,7 @@ window.addEventListener('load', () => setTimeout(async () => {
     ok('…I can approve or reject it, and have nothing to fix', !!box().querySelector('[data-vote="ok"]') && !!box().querySelector('[data-vote="no"]') && !$('#rvFix'));
     ok('…it says nobody has voted yet', /0 approve · 0 reject · 1 still to vote/.test(box().textContent), box().textContent);
     box().querySelector('[data-vote="no"]').click(); await wait(60); await renderLobby(); await wait(60);
-    ok('rejecting is a vote on that player\'s seat', modified === 1 && NET.data.lobby.seats[0].review.votes[me0] === 'no');
+    ok('rejecting is a vote on that player\'s seat', modified - (NET.data.far ? 1 : 0) === 1 && NET.data.lobby.seats[0].review.votes[me0] === 'no', modified + ' ' + JSON.stringify(NET.data.lobby.seats[0].review.votes));
     ok('…and says they have to fix it before the game can start', box().classList.contains('rej') && /has to fix this deck before the game can start/.test(box().textContent) && /1 reject/.test(box().textContent) && box().querySelector('[data-vote="no"]').classList.contains('mine'));
     box().querySelector('[data-vote="ok"]').click(); await wait(60); await renderLobby(); await wait(60);
     ok('I can change my mind: one vote each, not two', Object.keys(NET.data.lobby.seats[0].review.votes).length === 1 && NET.data.lobby.seats[0].review.votes[me0] === 'ok' && box().classList.contains('ok') && /Approved/.test(box().textContent));

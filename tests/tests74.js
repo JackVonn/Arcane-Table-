@@ -104,7 +104,7 @@ window.addEventListener('load', () => setTimeout(async () => {
     let t, a, a2, n0, k, l0, l1, msgs = [];
 
     for (const c of [geist, talent, warp, regent, grid, eowyn, grounds, field, heart, eirdu, statuary, sliver, prism, ctt, spel, elixir, chasm, dawn, sandskin, defang, gomazoa, lancer, sanctum, magebane, phantom, xorn, chatter, took, ojer]) ok(`${c.name}: nothing is left to the players`, !unread(c), unread(c));
-    ok('"Commander spells you cast have cascade" is said to be the players\' to apply', /Commander spells/.test(unread(herald)), unread(herald));
+    ok('"Commander spells you cast have cascade" is read too', !unread(herald), unread(herald));
 
     // ---------- what spells cost ----------
     start(); put(geist, 0); x = give(fback, 0, 'graveyard'); want = [{ p: 1 }]; l1 = P(1).life; lf = await menu(x, 'x:fb', 'RCCC');

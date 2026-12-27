@@ -79,7 +79,7 @@ window.addEventListener('load', () => setTimeout(async () => {
     let t, a, n0, sp;
 
     for (const c of [clone, image, dbl, steel, body, dupl, garg, metam, impostor]) ok(`${c.name}: nothing is left to the players`, !unread(c), unread(c));
-    ok('a clone with an exception the game can\'t read says so', /vanishing/.test(unread(odd)), unread(odd));
+    ok('a clone with an unusual exception (vanishing) is read too', !unread(odd), unread(odd));
 
     // ---------- entering as a copy ----------
     start(); a = put(beast, 1); put(bear, 0); optPick = pick('Test Beast'); asked = []; x = await cast(clone, 0, 'UCCC');

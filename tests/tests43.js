@@ -137,7 +137,7 @@ window.addEventListener('load', () => setTimeout(async () => {
     playCard(findInst(x.uid)); await wait(300);
     ok('so two lands are not enough', where(x) === 'hand');
     start('RRR', [], [thalia]);
-    x = hold(bolt); playCard(findInst(x.uid));
+    x = hold(bolt); playCard(findInst(x.uid)); await wait(100);      // the question of the cast before this one is replaced first
     await until(() => ovOpen() || where(x) === 'stack', 2500);
     if (ovOpen()) { const t = $$('#ovBox [data-i], #ovBox [data-tg], #ovBox button').find(b => /Botty/.test(b.textContent)); if (t) t.click(); else $$('#ovBox button')[0].click(); await wait(300); }
     await until(() => where(x) === 'stack', 2500);

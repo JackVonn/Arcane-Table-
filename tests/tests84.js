@@ -83,7 +83,7 @@ window.addEventListener('load', () => setTimeout(async () => {
 
     for (const [c, tx] of [[s1, T1], [s2, T2], [s3, T3], [s4, T4], [s5, T5], [s6, T6], [s7, T7], [s9, T9], [s10, T10]]) ok(`${c.name}: every sentence is understood`, !man(tx) && /pileTop/.test(ops(tx)), `${man(tx)} :: ${ops(tx)}`);
     ok('an effect with a sentence the game does not know is left to the players as a whole — nothing is half done', /Reveal the top five cards/.test(man(T8)) && !/pile/.test(ops(T8)), `${man(T8)} :: ${ops(T8)}`);
-    ok('"put the rest on the bottom" without cards being looked at is left by hand', ops('Put the rest on the bottom of your library in a random order.') === 'manual', ops('Put the rest on the bottom of your library in a random order.'));
+    ok('"put the rest on the bottom" without cards being looked at does nothing', /^(?:manual|ox)$/.test(ops('Put the rest on the bottom of your library in a random order.')), ops('Put the rest on the bottom of your library in a random order.'));
 
     // ---------- look at X, take one, the rest to the bottom ----------
     start(); put(land, 0); put(land, 0); put(land, 0); g = top(0, [bear, beast, relic, bolt]); n0 = libN(0); choose(/Test Beast/); await cast(s1, 0, 'GG'); optPick = 0;

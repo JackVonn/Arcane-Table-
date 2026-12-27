@@ -87,7 +87,7 @@ window.addEventListener('load', () => setTimeout(async () => {
 
     for (const c of [hunt, twoLands, wild, burn, call, old]) ok(`${c.name}: every sentence is understood`, !man(spellText(c).pre.join('\n')), man(spellText(c).pre.join('\n')));
     ok('Test Scout: the trigger is carried out in full', trigLines(mayLand).filter(isTrigLine).every(ln => trigWatched(ln) && !effectProgram(trigEffectOf(ln)).manual.length), trigLines(mayLand).filter(isTrigLine).map(ln => man(trigEffectOf(ln))).join(' ## '));
-    ok('a kind of card the game cannot test leaves the whole search to the players, once', effectProgram('Reveal cards from the top of your library until you reveal a creature card with greater mana value. Put that card onto the battlefield and the rest on the bottom of your library in a random order.').manual.length === 2, man('Reveal cards from the top of your library until you reveal a creature card with greater mana value. Put that card onto the battlefield and the rest on the bottom of your library in a random order.'));
+    ok('"…a creature card with greater mana value" is understood', effectProgram('Reveal cards from the top of your library until you reveal a creature card with greater mana value. Put that card onto the battlefield and the rest on the bottom of your library in a random order.').manual.length === 0, man('Reveal cards from the top of your library until you reveal a creature card with greater mana value. Put that card onto the battlefield and the rest on the bottom of your library in a random order.'));
 
     // ---------- reveal until, into the hand ----------
     start(); n0 = L(0).length; [c1, c2, c3, c4] = top(0, bear, land, shock, beast); await cast(hunt, 0, 'UC'); await drain();
@@ -157,7 +157,7 @@ window.addEventListener('load', () => setTimeout(async () => {
     ok('an ability handed out by an Equipment keeps the Equipment\'s name', /Sacrifice Test Torch: Test Torch deals 2 damage/.test(cardNow(a).text), cardNow(a).text);
     want = [{ p: 1 }]; await use(a, /Sacrifice Test Torch/, ''); await drain();
     ok('"{T}, Sacrifice Test Torch: …": the Equipment is sacrificed, not the creature that has the ability', where(g) === 'graveyard' && where(a) === 'battlefield' && a.tapped === true, `${where(g)} ${where(a)} ${a.tapped} ${tail()}`);
-    ok('…"Test Torch deals 2 damage to any target."', P(1).life === 38 && said(/Test Torch: deals 2 damage/), `${P(1).life} ${tail()}`);
+    ok('…"Test Torch deals 2 damage to any target."', P(1).life === 38 && said(/Test Torch:? deals 2 damage/), `${P(1).life} ${tail()}`);
     start(); a = put(viper, 0); g = put(torch, 0, { att: a.uid }); c1 = put(beast, 1); G.seq++; checkState(); want = [c1]; await use(a, /Sacrifice Test Torch/, ''); await drain();
     ok('…the Equipment deals the damage: the creature\'s deathtouch and lifelink play no part', where(c1) === 'battlefield' && c1.dmg === 2 && P(0).life === 40, `${where(c1)} ${c1.dmg} ${P(0).life} ${tail()}`);
     start(); a = put(bear, 0); g = put(seeker, 0, { att: a.uid }); c1 = put(beast, 1); G.seq++; checkState();

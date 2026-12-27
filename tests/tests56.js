@@ -141,7 +141,7 @@ window.addEventListener('load', () => setTimeout(async () => {
     ok('"spell with mana value 2 or less": a spell that costs four is not a legal target', where(y) === 'hand' && toasts.some(t => /no legal target/.test(t)), where(y) + ' ' + where(x)); await settle();
     start(); x = await hold(think, 1); want = [{ uid: x.uid }]; await cast(snip, 0);
     ok('…a spell that costs two is countered', where(x) === 'graveyard', where(x));
-    start(); G.active = 1; x = await hold(saga, 1); want = [{ uid: x.uid }]; await cast(icy, 0);
+    start(); G.active = 1; put(mk('Test Queen', 'Legendary Creature — Elf Noble', '{G}', '', '1/1', 1), 1); x = await hold(saga, 1); want = [{ uid: x.uid }]; await cast(icy, 0);      // a legendary sorcery needs a legendary creature
     ok('"creature or legendary spell": a legendary sorcery is countered', where(x) === 'graveyard' && P(1).life === 40, where(x) + ' ' + P(1).life);
     start(); x = await hold(think, 1); toasts = []; y = await hold(icy, 0);
     ok('…a plain instant is not a legal target', where(y) === 'hand' && toasts.some(t => /no legal target/.test(t)), where(y)); await settle();

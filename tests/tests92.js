@@ -62,6 +62,7 @@ window.addEventListener('load', () => setTimeout(async () => {
     confirmBox = async (msg) => typeof yes === 'function' ? yes(String(msg)) : yes;
     pickOption = async (t, opts) => { asked.push(String(t) + ' :: ' + opts.join(' | ')); return typeof optPick === 'function' ? optPick(String(t), opts) : optPick; };
     pickMany = async () => many;
+    arrangeCards = async (t, cards, rows, start) => rows.map((r, i) => (start && start[i] ? start[i] : i === 0 ? cards : []).slice());      // the order offered
     pickPlayer = async (t, opts, d) => d != null ? d : opts[0];
     pickCards = async (t, items, o) => items.slice(0, (o && o.need) || 1).map(i => i.uid);
     askText = async () => text;
@@ -109,7 +110,7 @@ window.addEventListener('load', () => setTimeout(async () => {
 
     // ---------- Bow of Nylea ----------
     start(); g = give(relic, 0, 'graveyard'); g2 = give(bear, 0, 'graveyard'); g3 = give(beast, 0, 'graveyard'); n0 = P(0).z.library.length;
-    pickCards = async (t2, its) => [g.uid, g3.uid]; await cast(bow, 0, 'G'); await drain(); pickCards = pickCards0;
+    strict(); want = [g, g3]; await cast(bow, 0, 'G'); await drain(); loose();
     z = P(0).z.library.slice(-2).map(q => q.uid);
     ok('Bow of Nylea: the cards chosen go to the bottom of the library, the other stays', where(g) === 'library' && where(g3) === 'library' && where(g2) === 'graveyard' && z.includes(g.uid) && z.includes(g3.uid) && P(0).z.library.length === n0 + 2, `${where(g)} ${where(g2)} ${where(g3)} ${tail()}`);
 
@@ -150,7 +151,7 @@ window.addEventListener('load', () => setTimeout(async () => {
     ok('…on another player\'s turn: indestructible only', !(a.counters['+1/+1'] > 0) && kws(a, 0).has('indestructible') && !kws(a, 0).has('vigilance'), `${JSON.stringify(a.counters)} ${[...kws(a, 0)].join(',')} ${tail()}`);
 
     // ---------- Mizzix's Mastery ----------
-    start(); g = give(shock, 0, 'graveyard'); t = give(mastery, 0); want = [{ p: 1 }]; optPick = 0; await play(t, 'RCCC'); await drain();
+    start(); g = give(shock, 0, 'graveyard'); t = give(mastery, 0); want = [g, { p: 1 }]; optPick = 0; await play(t, 'RCCC'); await drain();
     ok("Mizzix's Mastery: the instant is cast from the graveyard for nothing and ends up exiled, like the Mastery", P(1).life === 38 && where(g) === 'exile' && where(t) === 'exile', `${P(1).life} ${where(g)} ${where(t)} ${tail(8)}`);
 
     // ---------- Odric, Lunarch Marshal ----------

@@ -92,7 +92,7 @@ window.addEventListener('load', () => setTimeout(async () => {
     let a, t, n0, g1, g2, g3, z;
 
     for (const c of [fow, fon, daze, snuff, flare, gush, foil, massacre, solitude, post, commandeer, pitcher]) ok(`${c.name}: nothing is left to the players`, !manC(c) && !unread(c), manC(c) + ' / ' + unread(c));
-    ok('a cost the game can\'t charge ("…with mana value X") is still said to be left to the players', !!(manC(shoal) || unread(shoal)), manC(shoal) + ' / ' + unread(shoal));
+    ok('…and so is a cost with X in it ("…with mana value X")', !manC(shoal) && !unread(shoal), manC(shoal) + ' / ' + unread(shoal));
 
     // ---------- Force of Will ----------
     start(); G.active = 1; z = await onStack(ogre, 1, 'RCC'); y = give(fow, 0); g1 = give(ponder, 0); l = P(0).life; await pitch(y, 0, /instead/, [{ uid: z.uid }]);

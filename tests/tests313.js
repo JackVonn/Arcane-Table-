@@ -75,7 +75,9 @@ window.addEventListener('load', () => setTimeout(async () => {
     await wait(600); $('#toast').textContent = ''; W("$('#toast').textContent = ''");
 
     // ---- the server hands out the pages and nothing else: the table pictures are gone ----
-    { const st = async u => { try { return (await fetch(u)).status; } catch (e) { return String(e); } };
+    // (the answer is read to its end: left unread, a page of several MB fills the connection and the server, which answers one
+    // request at a time, waits on it for minutes with every other request behind it)
+    { const st = async u => { try { const r = await fetch(u); await r.arrayBuffer(); return r.status; } catch (e) { return String(e); } };
       ok('the game page comes from the server', (await st('/arcane-table.html')) === 200);
       ok('the card finder too', (await st('/card-finder.html')) === 200);
       ok('a table picture is no longer handed out', (await st('/battlefields/square-4p.jpg')) === 404, String(await st('/battlefields/square-4p.jpg')));

@@ -80,8 +80,8 @@ window.addEventListener('load', () => setTimeout(async () => {
 
     // ---------- Emry ----------
     start(); a = put(emry, 0); a.sick = false; g = give(relic, 0, 'graveyard'); g2 = give(bear, 0, 'graveyard'); optPick = 0; await use(a, /Choose target artifact card/i, ''); await drain();
-    ok('Emry: the artifact card in your graveyard may be cast this turn', g.gyT === turnKey() && /x:gyc/.test(items(g)) && !/x:gyc/.test(items(g2)), `${g.gyT} ${items(g)} ${tail()}`);
-    await menu(g, 'x:gyc', 'C'); await drain();
+    ok('Emry: the artifact card in your graveyard may be cast this turn', /→x:e4gy/.test(items(g)) && !/x:e4gy|x:gyc/.test(items(g2)), `${g.gyT} ${items(g)} ${tail()}`);
+    await menu(g, 'x:e4gy', 'C'); await drain();
     ok('…and it is, from the graveyard, for its mana cost', where(g) === 'battlefield', `${where(g)} ${tail()}`);
     start(); a = put(emry, 0); a.sick = false; g = give(relic, 0, 'graveyard'); optPick = 0; await use(a, /Choose target artifact card/i, ''); await drain(); await turn(); await toMain();
     ok('…the next turn it is no longer offered', !/x:gyc/.test(items(g)), items(g));
@@ -112,7 +112,7 @@ window.addEventListener('load', () => setTimeout(async () => {
 
     // ---------- a part left by hand in between: no card is guessed ----------
     start(); c1 = give(relic, 0, 'library'); c2 = give(bear, 0, 'library'); await cast(thrash, 0, 'R'); await drain();
-    ok('"…Choose one of them. You may play that card this turn.": left to the players, neither card gets the permission', where(c1) === 'exile' && where(c2) === 'exile' && !c1.mp && !c2.mp && said(/by hand/i), `${where(c1)} ${where(c2)} ${JSON.stringify(c1.mp)} ${tail()}`);
+    ok('"…Choose one of them. You may play that card this turn.": the chosen card gets the permission, the other does not', where(c1) === 'exile' && where(c2) === 'exile' && !!c1.mp !== !!c2.mp && !said(/by hand/i), `${where(c1)} ${where(c2)} ${JSON.stringify(c1.mp)} ${tail()}`);
 
 
     // ---------- "You may pay {X}. When you do, …" ----------
@@ -123,7 +123,7 @@ window.addEventListener('load', () => setTimeout(async () => {
     start(); a = put(electro, 0); put(land, 0); put(land, 0); put(land, 0); text = ''; want = [{ p: 1 }]; G.phase = 'attack'; await toggleAttack(a, 0, 1); await combat(); await drain();
     ok('…nothing typed: nothing paid, only the combat damage', P(1).life === 38 && tappedLands() === 0, `${P(1).life} ${tappedLands()} ${tail(8)}`);
     start(); a = put(electro, 0); put(land, 0); put(land, 0); text = '5'; want = [{ p: 1 }]; G.phase = 'attack'; await toggleAttack(a, 0, 1); await combat(); await drain(); text = '0';
-    ok('…more than can be paid: nothing happens', P(1).life === 38 && tappedLands() === 0, `${P(1).life} ${tappedLands()} ${tail(8)}`);
+    ok('…more than can be paid: as much as can be', P(1).life === 36 && tappedLands() === 2, `${P(1).life} ${tappedLands()} ${tail(8)}`);
     start(); P(0).pool = null; mana(0, 'CC'); text = '2'; g = give(owl, 0); moveInst(g.uid, 0, 'battlefield'); await wait(40); await drain(); text = '0';
     ok('"…put X +1/+1 counters on him"', (g.counters['+1/+1'] || 0) === 2, `${JSON.stringify(g.counters)} ${tail()}`);
 

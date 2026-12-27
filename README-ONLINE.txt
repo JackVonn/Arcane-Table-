@@ -368,7 +368,9 @@ THE TABLE
   at someone else.
 - Dragging a card over a name tab opens that board so you can drop on it.
 - The Draw, Shuffle, Mulligan and similar buttons on each board are hidden
-  unless "Allow changes by hand" is ticked.
+  unless "Allow changes by hand" is ticked. Clicking the library draws a card
+  only with that box ticked too: the game draws your cards in your draw step
+  and by what cards say.
 - During a match the Cards, Decks, Play and Rules tabs are put away. They
   come back when the game is won or lost, or when you end it from the
   game menu.
@@ -695,8 +697,13 @@ YOUR COMMANDER
   like in Arena. Double-click it (or drag it onto your battlefield) to cast
   it. It is still in the command zone: it is not a card in your hand, so it
   never counts towards the 7-card hand size and is never discarded.
-- When it dies or is exiled it goes back there, and a "tax +2" tag shows how
-  much more it costs each time.
+- When it dies, is exiled, or goes to a hand or a library, you are asked
+  whether it goes back to the command zone instead: "Command zone" or "Leave
+  it in your graveyard" (or exile, hand, library). Whatever you pick, a "tax +2"
+  tag shows how much more it costs each time it is cast from the command zone.
+  A bot always puts its commander back. Cards you move yourself (right-click,
+  dragging) are not asked about.
+- It is also in the COMMAND slot at the left of your battlefield.
 
 YOUR COMPANION
 - A companion is not a commander. Mark it with the knight button next to the crown

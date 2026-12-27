@@ -6,7 +6,7 @@ window.addEventListener('load', () => setTimeout(async () => {
   const ok = (name, cond, extra = '') => out.push((cond ? 'PASS ' : 'FAIL ') + name + (extra !== '' ? ' :: ' + extra : ''));
   const wait = ms => new Promise(r => setTimeout(r, ms));
   try {
-    const mk = (name, type, mana, text, pt) => ({ id: 'tst-' + name.toLowerCase().replace(/\W+/g, '-'), name, mana: mana || '', cmc: 0, type, text: text || '', pt: pt || '', loy: '', img: '', sm: '', back: '' });
+    const mk = (name, type, mana, text, pt) => ({ id: 'tst-' + name.toLowerCase().replace(/\W+/g, '-'), name, mana: mana || (/Land/.test(type) ? '' : '{0}'), cmc: 0, type, text: text || '', pt: pt || '', loy: '', img: '', sm: '', back: '' });
     const land = mk('Wastes', 'Basic Land', '', '{T}: Add {C}.');
     const bruvac = mk('Bruvac the Grandiloquent', 'Legendary Creature — Human Advisor', '{2}{U}', 'If an opponent would mill one or more cards, they mill twice that many cards instead. (To mill a card, a player puts the top card of their library into their graveyard.)', '1/4');
     const skinner = mk('The Mindskinner', 'Legendary Enchantment Creature — Nightmare', '{U}{U}{U}', "The Mindskinner can't be blocked.\nIf a source you control would deal damage to an opponent, prevent that damage and each opponent mills that many cards.", '10/1');

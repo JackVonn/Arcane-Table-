@@ -126,6 +126,12 @@ window.addEventListener('load', () => setTimeout(async () => {
       ok('…the damage is dealt', r.life === 18, String(r.life));
       ok('…after a beat, so the attack is seen before it lands (nobody pressed anything)', r.ms >= 600 && r.ms < 2500, r.ms + ' ms');
     }
+    {      // the bot has a clock of its own (every 900 ms). It must keep the same beat, whenever it happens to tick: it used to
+      // move the combat on the moment it ticked, so the damage came early or late by chance
+      let least = 1e9;
+      for (const off of [0, 150, 300, 450, 600, 750]) { await wait(off); const r = await atkCase('no creatures, empty hand, bot clock ' + off + ' ms later', 'pass', () => lands(3)); least = Math.min(least, r.ms); }
+      ok('…and the beat holds whenever the bot\'s own clock ticks', least >= 600, 'shortest ' + least + ' ms');
+    }
     await atkCase('only a tapped creature', 'pass', () => { lands(3); put(bear, 0, { tapped: true }); });
     await atkCase('a flyer attacks, only a ground creature', 'pass', () => { lands(3); put(bear); }, flyer);
     await atkCase('only a creature that cannot block', 'pass', () => { lands(3); put(wall); });
@@ -214,6 +220,10 @@ window.addEventListener('load', () => setTimeout(async () => {
     await ownCase('CONTROL that flashback spell with a creature to aim at', 'waits in main1', () => { lands(2); give(flashKill, 0, 'graveyard'); put(bear, 1); });
     await ownCase('CONTROL a creature card only a Treasure could pay for', 'waits in main1', () => { put(treasure); put(treasure); give(bear); });
     await ownCase('CONTROL a cycling card and mana for it', 'waits in main1', () => { lands(2); give(cycler); });
+    // what the card library reads: "you may cast … from your graveyard this turn" (also from another player's graveyard)
+    await ownCase('a sorcery in the graveyard that nothing lets you cast from there', 'walks on', () => { lands(2); give(sorc, 0, 'graveyard'); });
+    await ownCase('CONTROL that sorcery when a card lets you cast it from there this turn', 'waits in main1', () => { lands(2); const x = give(sorc, 0, 'graveyard'); P(0).e4GyP = [{ k: turnKey(), n: 1, u: [x.uid], o: 0, by: 'Test' }]; });
+    await ownCase("CONTROL the same for a card in another player's graveyard", 'waits in main1', () => { lands(2); const x = give(sorc, 1, 'graveyard'); P(0).e4GyP = [{ k: turnKey(), n: 1, u: [x.uid], o: 1, by: 'Test' }]; });
     {
       start(); G.active = 0; G.phase = 'main1'; P(0).landsPlayed = 1; lands(2, 0, forest, { tapped: true }); put(bear); render();
       await wait(1500);
