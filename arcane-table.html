@@ -3923,6 +3923,9 @@ function takeMulligan(p) {
   log(bottom ? `${pl.name} mulligans (${bottom} card${bottom > 1 ? 's' : ''} to the bottom)` : `${pl.name} takes a free mulligan: in a multiplayer game the first one doesn't cost a card (rule 103.5c)`, 't');
   return bottom;
 }
+// Whose turn-button this screen can press: online only your own seat, on one shared screen the seat whose hand is showing. Nobody, not even the host,
+// moves another person's turn along. (A person who has to block or to pass before damage is another matter: that button is theirs and is lit for them, see doAct.)
+const nextHere = p => !!G && canControl(p) && (G.online || G.viewHand === p);
 const OWN_ONLY = new Set(['life', 'poison', 'draw', 'untap', 'shuffle', 'mull', 'viewlib', 'look', 'pool']);
 async function doAct(act, p, el, ev) {
   if (G) {
@@ -3934,9 +3937,9 @@ async function doAct(act, p, el, ev) {
       const ap = G.players[G.active];
       // Only the player whose turn it is can move it along or end it. Online that is their own computer; on one
       // shared screen it is whoever's hand is showing. Nobody, not even the host, can do it for another person.
-      const here = p => canControl(p) && (G.online || G.viewHand === p);
+      const here = nextHere;
       const mine = here(G.active) || (!G.rules && ap.bot && actor() >= 0)
-        || (act === 'nextphase' && G.rules && phase() === 'block' && attackers().some(a => here(a.x.atkP)));   // defenders finish their own blocks
+        || (act === 'nextphase' && G.rules && phase() === 'block' && (attackers().some(a => here(a.x.atkP)) || blockWaiters().some(d => canControl(d)) || dmgWaiters().some(d => canControl(d))));   // defenders finish their own blocks; whoever has to pass before damage does so too, also somebody who is not attacked or whose attacker has gone (the button is lit for them)
       if (!mine) return toast(`It is ${ap.name}'s turn. Only ${ap.name} can ${act === 'endturn' ? 'end it' : 'move it along'}.`, 2800);
     }
     if (act === 'resolve') {
@@ -34591,8 +34594,8 @@ function renderRulesUI() {
   const nAtk = attackers().length;
   nb.textContent = { upkeep: 'Draw step ▶', draw: 'Main phase ▶', main1: 'Go to combat ▶', attack: nAtk ? `Attack with ${nAtk} ▶` : 'No attack ▶', block: 'Deal combat damage ▶', damage: 'Second main ▶', main2: 'End step ▶', end: 'Pass the turn ▶' }[ph];
   // When the button is not yours to press it turns grey and says what is going on instead: whose step it is, or who has priority
-  const apN = G.players[G.active], myTurn = !!apN && !apN.bot && canControl(G.active);
-  const blockingBot = !!apN && apN.bot && ph === 'block' && attackers().some(a => { const d = G.players[a.x.atkP]; return d && !d.bot && !d.lost && canControl(a.x.atkP); });
+  const apN = G.players[G.active], myTurn = !!apN && !apN.bot && nextHere(G.active);
+  const blockingBot = !!apN && apN.bot && ph === 'block' && attackers().some(a => { const d = G.players[a.x.atkP]; return d && !d.bot && !d.lost && nextHere(a.x.atkP); });
   const stkN = stackItems().length, prio = prioSeat(), trg = stkN ? trigSeat() : -1;      // trg: the seat putting its triggers in order
   const bw = ph === 'block' ? blockWaiters() : [], bwMine = bw.find(d => canControl(d));
   const dp = ph === 'block' && !bw.length && !G.blkDone ? dmgPeople() : [], dw = dp.length ? dmgWaiters() : [], dwMine = dw.find(d => canControl(d));
