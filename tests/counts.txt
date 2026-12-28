@@ -186,3 +186,4 @@ tests178.js 1
 tests179.js 8
 tests400.js 16
 tests320.js 23
+tests345.js 30
