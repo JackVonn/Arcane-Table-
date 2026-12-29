@@ -1,0 +1,1 @@
+S.table({0:{battlefield:[],hand:['Lost in the Spirit World']},1:{battlefield:['Hill Giant']}}); S.say(null); await S.cast('Lost in the Spirit World'); await S.settle(); await S.turn(0,'main1'); await S.attack([['Spirit',1]],[['Hill Giant','Spirit']]); S.eq('unblocked', G.players[1].life, 39); S.eq('by hand', S.byHand(), []);

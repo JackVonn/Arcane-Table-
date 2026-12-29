@@ -1,0 +1,44 @@
+// what mana is made by, what it may be spent on, and how long it stays
+const pool = p => { const pl = G.players[p]; return Object.entries(pl.pool || {}).filter(e => e[1]).map(e => e[0] + e[1]).join('') + '|' + (pl.rpool || []).map(e => e.c).join(''); };
+const dry = () => { S.mana = false; for (const q of G.players) { q.pool = null; q.rpool = null; } };
+const run = async (t, o) => { pushAbility(o.src || S.put('Sol Ring'), 0, t, { kind: 'trig', ctx: {} }); await S.settle(); };
+// Karn: six colourless, not for nonartifact spells
+S.table({ 0: { battlefield: ['Karn, Living Legacy'], hand: ['Hill Giant', 'Sol Ring', 'Icy Manipulator'] } });
+dry(); G.players[0].rpool = ['C', 'C', 'C', 'C'].map(c => ({ c, only: 'not to cast a nonartifact spell' }));
+S.ok('a creature spell can\'t use it', !planPayment(0, castCost(S.x('Hill Giant').card, 0, 'hand')));
+S.ok('an artifact spell can', !!planPayment(0, castCost(S.x('Icy Manipulator').card, 0, 'hand')));
+await S.play('Icy Manipulator'); S.eq('four of it paid', S.at('Icy Manipulator') + ' ' + pool(0), 'P0 battlefield |');
+// Cavern of Souls: the chosen type only, and the spell can't be countered
+S.table({ 0: { battlefield: ['Cavern of Souls'], hand: ['Llanowar Elves', 'Birds of Paradise', 'Lightning Bolt'] } }); dry(); S.x('Cavern of Souls').chosen = 'Elf';
+S.ok('not for a Bird', !planPayment(0, castCost(S.x('Birds of Paradise').card, 0, 'hand'))); S.ok('not for Lightning Bolt', !planPayment(0, castCost(S.x('Lightning Bolt').card, 0, 'hand')));
+await S.cast('Llanowar Elves'); S.eq('for an Elf, not to be countered', (S.x('Llanowar Elves') || {}).unc, true);
+// Eldrazi Temple: what is left over keeps its rule
+S.table({ 0: { battlefield: ['Eldrazi Temple', 'Eldrazi Temple'], hand: ['Matter Reshaper', 'Mind Stone'] } }); dry(); await S.play('Matter Reshaper'); S.eq('one left, still kept', S.at('Matter Reshaper') + ' ' + pool(0), 'P0 battlefield 3/2 |C'); S.ok('not for Mind Stone', !planPayment(0, castCost(S.x('Mind Stone').card, 0, 'hand')));
+// Castle Garenbrig, Omen Hawker: abilities
+S.table({ 0: { battlefield: ['Omen Hawker', 'Walking Ballista'], hand: ['Ornithopter', 'Sol Ring'] } }); dry(); S.x('Omen Hawker').sick = false; await tapForMana(S.x('Omen Hawker'), 0); S.eq('kept', pool(0), '|CU'); S.ok('no spell', !planPayment(0, castCost(S.x('Sol Ring').card, 0, 'hand')));
+// what the mana does as it is spent
+S.table({ 0: { battlefield: ['Path of Ancestry', 'Path of Ancestry'], hand: ['Llanowar Elves', 'Sol Ring'], library: ['Hill Giant', 'Craw Wurm'] } }); dry(); S.x('Path of Ancestry').cmdr = false; const cm = S.put('Ezuri, Renegade Leader', 0, 'command'); cm.cmdr = true; for (const x of G.players[0].z.battlefield) x.tapped = false;
+const la = LOGS.length; await S.cast('Llanowar Elves'); S.eq('an Elf for an Elf commander: scry', S.stack().length, 2);
+S.table({ 0: { battlefield: ['Hall of the Bandit Lord', 'Mountain'], hand: ['Goblin Piker'] } }); dry(); S.x('Hall of the Bandit Lord').tapped = false; await tapForMana(S.x('Hall of the Bandit Lord'), 0); S.eq('three life', G.players[0].life, 37); await S.play('Goblin Piker'); S.eq('haste', kws(S.x('Goblin Piker'), 0).has('haste'), true);
+S.table({ 0: { battlefield: ['Hall of the Bandit Lord', 'Mountain'], hand: ['Shock'] }, 1: {} }); dry(); S.x('Hall of the Bandit Lord').tapped = false; await tapForMana(S.x('Hall of the Bandit Lord'), 0); S.ok('it still pays for generic costs of anything', !!planPayment(0, parseCost('{1}')));
+S.table({ 0: { battlefield: ['Biophagus'], hand: ['Llanowar Elves'] } }); dry(); S.x('Biophagus').sick = false; await S.play('Llanowar Elves'); S.eq('an additional counter', S.at('Llanowar Elves'), 'P0 battlefield 2/2');
+S.table({ 0: { battlefield: ["Pyromancer's Goggles"], hand: ['Lightning Bolt'] } }); dry(); S.say('P1', 'no'); await S.play('Lightning Bolt'); S.eq('copied', G.players[1].life, 34);
+S.table({ 0: { battlefield: ["Pyromancer's Goggles"], hand: ['Raging Goblin'] } }); dry(); await S.cast('Raging Goblin'); S.eq('not for a creature', S.stack().length, 1);
+// effects that add such mana
+S.table({ 0: { battlefield: ['Thran Turbine'], hand: ['Sol Ring', 'Grizzly Bears'] } }); dry(); await run('Add {C}{C}. This mana can\'t be spent to cast spells.', { src: S.x('Thran Turbine') }); S.eq('kept with its rule', pool(0), '|CC'); S.ok('no spell', !planPayment(0, castCost(S.x('Sol Ring').card, 0, 'hand'))); S.ok('an ability', !!planPayment(0, e1For(parseCost('{2}'), { k: 'abil', x: S.x('Thran Turbine'), ab: { label: '' } })));
+S.table({ 0: { hand: ['Divination', 'Coat of Arms', 'Shock'] } }); dry(); S.say('Red'); await run('Add two mana of any one color. Spend this mana only to cast spells with mana value 4 or greater.', {}); S.eq('two kept', pool(0).length, 3); S.ok('not for Shock', !planPayment(0, castCost(S.x('Shock').card, 0, 'hand')));
+// Jegantha: not for generic costs
+S.table({ 0: { battlefield: ['Jegantha, the Wellspring'], hand: ['Grizzly Bears', 'Atarka\'s Command'] } }); dry(); S.x('Jegantha, the Wellspring').sick = false; await tapForMana(S.x('Jegantha, the Wellspring'), 0); S.eq('five kept', pool(0), '|WUBRG'); S.ok('not {1}{G}', !planPayment(0, castCost(S.x('Grizzly Bears').card, 0, 'hand'))); S.ok('but {R}{G}', !!planPayment(0, castCost(S.x("Atarka's Command").card, 0, 'hand')));
+// Steps end: such mana goes too, and mana an effect keeps stays
+S.table({ 0: {} }); dry(); G.players[0].pool = { W: 0, U: 0, B: 0, R: 3, G: 2, C: 0 }; await run('Until end of turn, you don\'t lose unspent red mana as steps and phases end.', {}); emptyPools(); S.eq('only the red mana stays', pool(0), 'R3|');
+// which mana paid for an ability
+const tre = async n => { for (let i = 0; i < n; i++) await run('Create a Treasure token.', { src: S.x('Sol Ring') || S.put('Sol Ring') }); for (const x of G.players[0].z.battlefield) if (x.card.name === 'Treasure') await tapForMana(x, 0); };
+S.table({ 0: { battlefield: ['Mr. House, President and CEO', 'Mountain', 'Mountain', 'Mountain'] } }); dry(); S.x('Mr. House').sick = false; await tre(1); S.eq('a Treasure floats', Object.values(G.players[0].pool).reduce((a, b) => a + b, 0) + ' ' + G.players[0].z.battlefield.filter(x => x.card.name === 'Treasure').length, '1 0'); await S.act('Mr. House'); await S.settle(); S.eq('one Treasure: two dice', S.said(/rolls 2 d6/).length, 1);
+S.table({ 0: { battlefield: ['Mr. House, President and CEO', 'Mountain', 'Mountain', 'Mountain', 'Mountain'] } }); dry(); S.x('Mr. House').sick = false; const l0 = LOGS.length; await S.act('Mr. House'); await S.settle(); S.eq('lands only: one die', LOGS.slice(l0).filter(l => /rolls a d6/.test(l)).length, 1);
+S.table({ 0: { battlefield: ['Forsworn Paladin', 'Swamp', 'Swamp', 'Swamp', 'Swamp'] } }); dry(); S.say('Forsworn Paladin'); await S.act('Forsworn Paladin', 1); await S.settle(); S.eq('no Treasure: no deathtouch', S.at('Forsworn Paladin') + S.kw('Forsworn Paladin').includes('deathtouch'), 'P0 battlefield 3/1false');
+S.table({ 0: { battlefield: ['Forsworn Paladin', 'Swamp', 'Swamp', 'Swamp', 'Swamp'] } }); dry(); await tre(1); S.say('Forsworn Paladin'); await S.act('Forsworn Paladin', 1); await S.settle(); S.eq('a Treasure: deathtouch', S.at('Forsworn Paladin') + S.kw('Forsworn Paladin').includes('deathtouch'), 'P0 battlefield 3/1true');
+S.table({ 0: { battlefield: ["Jetmir's Fixer", 'Mountain', 'Forest'] } }); dry(); await S.act("Jetmir's Fixer"); await S.settle(); S.eq('lands: until end of turn', JSON.stringify(S.x("Jetmir's Fixer").counters || {}) + S.at("Jetmir's Fixer"), '{}P0 battlefield 3/3');
+S.table({ 0: { battlefield: ["Jetmir's Fixer", 'Mountain'] } }); dry(); S.say('Green', '{G}', 'G'); await tre(1); if (!G.players[0].pool || !G.players[0].pool.G) G.players[0].pool = { W: 0, U: 0, B: 0, R: 0, G: 1, C: 0 }, (G.players[0].e1src || []).forEach(e => { e.c = 'G'; }); await S.act("Jetmir's Fixer"); await S.settle(); S.eq('a Treasure: a counter instead', JSON.stringify(S.x("Jetmir's Fixer").counters || {}), '{"+1/+1":1}');
+S.table({ 0: { battlefield: ['Paragon of Modernity', 'Mountain', 'Forest', 'Island'] } }); dry(); await S.act('Paragon of Modernity'); await S.settle(); S.eq('three colours: a counter', JSON.stringify(S.x('Paragon of Modernity').counters || {}), '{"+1/+1":1}');
+S.table({ 0: { battlefield: ['Paragon of Modernity', 'Mountain', 'Mountain', 'Island'] } }); dry(); await S.act('Paragon of Modernity'); await S.settle(); S.eq('two colours: until end of turn', JSON.stringify(S.x('Paragon of Modernity').counters || {}), '{}');
+S.table({ 0: { battlefield: ['Jeweled Amulet', 'Island'] } }); dry(); await S.act('Jeweled Amulet'); await S.settle(); S.x('Jeweled Amulet').tapped = false; S.eq('noted', manaNow(S.x('Jeweled Amulet')).flatMap(a => a.opts).join(), 'U'); await tapForMana(S.x('Jeweled Amulet'), 0); S.eq('blue again, once', pool(0) + ' ' + JSON.stringify(S.x('Jeweled Amulet').counters), 'U1| {}');

@@ -1,0 +1,10 @@
+// "Sacrifice a creature." inside an effect: what was sacrificed, with the power it had
+const T = (l, o, l1) => S.table({ 0: { battlefield: l, library: ['Forest', 'Shock', 'Forest', 'Forest', 'Forest', 'Forest', 'Forest'], ...(o || {}) }, 1: { battlefield: l1 || ['Hill Giant', 'Air Elemental'], library: ['Forest', 'Forest', 'Forest', 'Forest'] } });
+T(['Minsc & Boo, Timeless Heroes', 'Hill Giant']); S.x('Minsc & Boo, Timeless Heroes').counters = { loyalty: 5 }; S.say('Air Elemental'); { S.x('Hill Giant').counters = { '+1/+1': 1 }; const i = usableAbilities(S.x('Minsc & Boo, Timeless Heroes'), 0).findIndex(a => /[-−–]2/.test(a.label)); await S.act('Minsc & Boo, Timeless Heroes', i); await S.settle(); S.eq('Minsc & Boo: four damage from a 4/4 Giant, no Hamster, no cards', S.at('Air Elemental') + ' ' + G.players[0].z.hand.length, 'P1 graveyard 0'); }
+T(['Craw Wurm']); S.say('yes', 'P1'); await S.play('Heart-Piercer Manticore'); S.eq('Heart-Piercer Manticore: six damage', G.players[1].life, 34);
+T(['Craw Wurm']); await S.play('Disciple of Bolas'); S.eq('Disciple of Bolas: six life, six cards', G.players[0].life + ' ' + G.players[0].z.hand.length, '46 6');
+T([], {}, ['Hill Giant']); S.say('P1'); await S.play('Tribute to Hunger'); S.eq('Tribute to Hunger: three life', G.players[0].life + ' ' + S.at('Hill Giant'), '43 P1 graveyard');
+T([], {}, ['Hill Giant']); S.say('P1'); await S.play('Twisted Justice'); S.eq('Twisted Justice: three cards', G.players[0].z.hand.length, 3);
+T(['Craw Wurm']); await S.play('Rupture'); S.eq('Rupture: six to each creature without flying and each player', G.players[0].life + ' ' + G.players[1].life + ' ' + S.zone('battlefield', 1), '34 34 Air Elemental');
+T([], {}, ['Hill Giant']); S.say('P1'); await S.play('Consuming Vapors'); S.eq('Consuming Vapors: three life', G.players[0].life, 43);
+T(['Ziatora, the Incinerator', 'Craw Wurm']); S.say('yes', 'P1'); await S.to('end'); await S.settle(); S.ok('Ziatora: six damage and Treasures', G.players[1].life === 34 && G.players[0].z.battlefield.filter(x => x.token).length === 3, G.players[1].life + ' ' + S.zone('battlefield', 0));

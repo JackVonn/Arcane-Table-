@@ -1,0 +1,9 @@
+  /* ====================== v2 ====================== */
+  EXP.v2No = (src, q, t, text) => { let c = null; try { const st = text ? effectProgram(text).steps[0] : null, n = st && st.op === 'ox' && st.l && st.l[0]; if (n && n.a === 'if') c = n.c; } catch (e) {} c = c || COND(t);      /* read as the ability itself reads it */ return !!c && !cond(newX({ p: q, src, srcUid: src.uid, name: src.card.name, x: 0, tg: [] }, { T: [] }), c); };
+  // "If target player has fewer than nine poison counters, they get …": they = that target (Vraska, Betrayal's Sting)
+  const v2IfTg = (X, c) => { const m = JSON.stringify(c || 0).match(rx('"p":"target"[^{}]*"ti":(\\d+)')), t = m ? (X.c.tg || [])[+m[1]] : null; if (t && t.k === 'player') X.thatP = t.p; };
+  // the "if" of a trigger is false: the whole ability does nothing
+  { const f = A.if; A.if = async (X, n) => { v2IfTg(X, n.c); if (n.c && n.c.c === 'zoneAny' && n.c.z && !n.c.not) for (const k of ['those', 'it']) if (Array.isArray(X[k]) && X[k].length > 1) X[k] = X[k].filter(u => (ref(u) || {}).zone === n.c.z);      /* "if any of those cards remain exiled, put them …": them = those that do (Glimpse the Impossible) */ const no = X.c.v2If && !X.v2n && !n.els && !TEST.force && !cond(X, n.c); X.v2n = 1; await f(X, n); if (no) X.stop = 1; }; }
+  // "Each of them searches their library for a card, then shuffles and puts that card on top": one player after the other does all of it ("that card" = the player's own)
+  const v2By = n => { const l = n.l || [], by = q => q && q.a === 'by' && q.p && q.p.p === 'those' && !q.p.f; if (!l.some((q, i) => i && by(q) && by(l[i - 1]) && l[i - 1].s.a === 'search')) return n; const out = []; for (const q of l) { const p = out[out.length - 1]; if (by(q) && by(p)) out[out.length - 1] = { ...p, s: { a: 'seq', l: [...(p.s.a === 'seq' ? p.s.l : [p.s]), q.s] } }; else out.push(q); } return { ...n, l: out }; };
+  { const f = A.seq; A.seq = (X, n) => f(X, v2By(n)); }

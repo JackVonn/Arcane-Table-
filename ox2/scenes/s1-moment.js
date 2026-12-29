@@ -1,0 +1,18 @@
+const X = (n, p, z = 'battlefield') => (typeof n === 'string' ? S.x(n, p, z) : n), W = x => findInst(x.uid).p;
+const P = (n, p) => { const x = X(n, p); return x ? pt(x, W(x)).join('/') : 'gone'; }, K = (n, k, p) => kws(X(n, p), W(X(n, p))).has(k), TY = (n, p) => typeOf(X(n, p)), CO = (n, p) => [...colorsOf(cardNow(X(n, p)))].join('');
+const TXT = (n, p, z) => cardNow(X(n, p, z)).text, UP = () => { G.seq++; checkState(); };
+const E = S.eq, OK = S.ok;
+{ const l0 = log; log = (...a) => { if (G) G.seq = (G.seq || 0) + 1; return l0(...a); }; }      // the harness's log forgets this; the game's own counts every line
+
+// conditions about this turn, counted things, copies, quoted abilities
+S.table({ 0: { battlefield: ['Swordsworn Cavalier'], hand: ['Benalish Knight'] } }); OK('Cavalier alone', !K('Swordsworn Cavalier', 'first strike')); await S.play('Benalish Knight'); UP(); OK('Cavalier with another Knight', K('Swordsworn Cavalier', 'first strike'));
+S.table({ 0: { battlefield: ["Kumena's Speaker", 'Forest'] } }); E('Speaker alone', P("Kumena's Speaker"), '1/1'); S.put('Island', 0); UP(); E('Speaker, Island', P("Kumena's Speaker"), '2/2');
+S.table({ 0: { battlefield: ['Draconic Destiny', 'Grizzly Bears'] } }); X('Draconic Destiny').att = X('Grizzly Bears').uid; UP(); E('Destiny', P('Grizzly Bears') + K('Grizzly Bears', 'flying') + K('Grizzly Bears', 'haste') + TY('Grizzly Bears'), '3/3truetrueCreature — Bear Dragon'); await S.act('Grizzly Bears', 0); await S.settle(); E('firebreathing', P('Grizzly Bears'), '4/3');
+S.table({ 0: { battlefield: ["Volrath's Shapeshifter"], graveyard: ['Shock', 'Serra Angel'] } }); { const v = G.players[0].z.battlefield[0]; UP(); E("Volrath's Shapeshifter", P(v) + K(v, 'flying') + cardNow(v).name, '4/4trueSerra Angel'); OK('its own ability too', abilitiesOf(cardNow(v)).some(a => /discard a card/i.test(a.label))); G.players[0].z.graveyard.pop(); UP(); E('Shock on top', P(v) + K(v, 'flying') + cardNow(v).name, "0/1falseVolrath's Shapeshifter"); }
+S.table({ 0: { battlefield: ['Alpine Moon', 'Forest'] }, 1: { battlefield: ['Ancient Tomb', "Gaea's Cradle"] } }); X('Alpine Moon').chosenName = "Gaea's Cradle"; UP(); E('Alpine Moon', manaNow(X("Gaea's Cradle")).flatMap(a => a.opts).sort().join('') + manaNow(X('Ancient Tomb')).flatMap(a => a.opts).join(''), 'BGRUWCC');
+S.table({ 0: { battlefield: ['Lithoform Blight'] }, 1: { battlefield: ['Island'] } }); X('Lithoform Blight').att = X('Island').uid; UP(); E('Blight', TY('Island') + [...new Set(manaNow(X('Island')).flatMap(a => a.opts))].sort().join(''), 'Basic LandBCGRUW');
+S.table({ 0: { battlefield: ['Toxicrene', 'Forest'] }, 1: { battlefield: ['Ancient Tomb'] } }); E('Toxicrene', [...new Set(manaNow(X('Ancient Tomb')).flatMap(a => a.opts))].sort().join(), 'B,C,G,R,U,W'.replace('C,', '').split(',').sort().join());
+S.table({ 0: { battlefield: ['Anavolver'] } });
+// what happened this turn
+S.table({ 0: { battlefield: ['Triumphant Adventurer', 'Grizzly Bears'] } }); OK('own turn', K('Triumphant Adventurer', 'first strike')); await S.turn(1); OK('their turn', !K('Triumphant Adventurer', 'first strike'));
+S.table({ 0: { battlefield: ['Seasoned Hallowblade', 'Vengeful Bloodwitch'], hand: ['Soulflayer'], graveyard: ['Serra Angel', 'Vampire Nighthawk', 'Shock', 'Forest'] } }); X('Seasoned Hallowblade'); S.say(4); await S.cast('Soulflayer'); await S.settle(); UP(); E('Soulflayer', ['flying', 'vigilance', 'lifelink', 'deathtouch', 'haste'].map(k => K('Soulflayer', k)).join(), G.players[0].z.exile.length ? 'true,true,true,true,false' : 'nothing delved');

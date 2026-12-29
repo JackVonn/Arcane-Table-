@@ -1,0 +1,2 @@
+S.table({ 0: { battlefield: ['Grizzly Bears', 'Rancor', 'Hill Giant'] , hand: ['Murder'] } }); S.x('Rancor').att = S.x('Grizzly Bears').uid; S.say('Grizzly Bears'); await S.play('Murder'); S.eq('RANCOR', S.at('Rancor') + ' ' + __errs.join('|'), 'P0 hand ');
+S.table({ 0: { battlefield: ['Ball Lightning', 'Hill Giant'] } }); S.x('Hill Giant').abP = ['At the beginning of the end step, sacrifice this creature.']; G.seq++; await S.to('end'); await S.settle(); S.eq('granted', S.at('Hill Giant'), 'P0 graveyard');

@@ -1,0 +1,20 @@
+// what a spell cost, what waits for the next spell, what is said to a countered spell
+S.table({ 0: { hand: ['Reflector Mage'] }, 1: { battlefield: ['Hill Giant'] } });
+await S.play('Reflector Mage'); S.eq('bounced', S.at('Hill Giant'), 'P1 hand'); await S.turn(1); await S.play(S.x('Hill Giant', 1)); S.eq('its owner cannot cast it', S.at('Hill Giant'), 'P1 hand'); await S.turn(0); await S.turn(1); await S.play(S.x('Hill Giant', 1)); S.eq('a turn later they can', S.at('Hill Giant'), 'P1 battlefield 3/3');
+S.table({ 0: { hand: ['Savage Summoning', 'Grizzly Bears'] }, 1: { hand: ['Counterspell'] } });
+await S.play('Savage Summoning'); await S.cast('Grizzly Bears'); await S.idle(); await S.settle(); S.eq('enters with a counter', S.at('Grizzly Bears'), 'P0 battlefield 3/3');
+S.table({ 0: { hand: ['Savage Summoning', 'Grizzly Bears'] }, 1: { hand: ['Counterspell'] } });
+await S.play('Savage Summoning'); await S.cast('Grizzly Bears'); await S.play(S.x('Counterspell', 1)); S.eq('cannot be countered', S.at('Grizzly Bears'), 'P0 battlefield 3/3');
+S.table({ 0: { hand: ['Saw in Half'] }, 1: { battlefield: ['Hill Giant'] } });
+await S.play('Saw in Half'); S.eq('two halves', G.players[1].z.battlefield.map(x => pt(x, 1).join('/')).join(' '), '2/2 2/2');
+S.table({ 0: { battlefield: ['Goblin Welder'] }, 1: { battlefield: ['Mind Stone'], graveyard: ['Sol Ring'] }, 2: { graveyard: ['Hedron Archive'] } });
+await S.act('Goblin Welder'); await S.settle(); S.eq('welded', S.zone('battlefield', 1) + ' | ' + S.zone('graveyard', 1), 'Sol Ring | Mind Stone');
+S.table({ 0: { hand: ['Saproling Migration'] } }); S.say('no'); await S.play('Saproling Migration'); S.eq('not kicked', G.players[0].z.battlefield.length, 2);
+S.table({ 0: { hand: ['Saproling Migration'] } }); S.say('yes'); await S.play('Saproling Migration'); S.eq('kicked', G.players[0].z.battlefield.length, 4);
+S.table({ 0: { hand: ['Memory Lapse'] }, 1: { hand: ['Shock'] } }); S.say('P0'); await S.cast(S.x('Shock', 1)); await S.play('Memory Lapse'); S.eq('on top of the library', G.players[1].z.library[0].card.name, 'Shock');
+S.table({ 0: { hand: ['Remand'] }, 1: { hand: ['Shock'] } }); S.say('P0'); await S.cast(S.x('Shock', 1)); await S.play('Remand'); S.eq('back in hand', S.at('Shock'), 'P1 hand'); S.eq('and a card', G.players[0].z.hand.length, 1);
+S.table({ 0: { hand: ['Desertion'] }, 1: { hand: ['Hill Giant'] } }); await S.cast(S.x('Hill Giant', 1), { now: true }); await S.play('Desertion'); S.eq('comes to me', S.at('Hill Giant'), 'P0 battlefield 3/3');
+S.table({ 0: { battlefield: ['Siren Stormtamer'] }, 1: { hand: ['Shock'] } }); S.say('Siren Stormtamer'); await S.cast(S.x('Shock', 1)); await S.act('Siren Stormtamer'); await S.settle(); S.eq('Shock is countered', S.at('Shock') + ' ' + S.life(), 'P1 graveyard 40/40/40');
+S.table({ 0: { battlefield: ['Strionic Resonator'], hand: ['Elvish Visionary'] } }); await S.cast('Elvish Visionary'); await resolveTop(); await S.idle(); await S.act('Strionic Resonator'); await S.settle(); S.eq('the trigger twice', G.players[0].z.hand.length, 2);
+S.table({ 0: { hand: ['Epic Experiment'], library: ['Shock', 'Lightning Bolt', 'Forest'] } }); S.say(3, 'Shock', 'P1', null); await S.play('Epic Experiment'); S.eq('the rest is in the graveyard', S.life() + ' ' + G.players[0].z.exile.length + ' ' + G.players[0].z.graveyard.length, '40/38/40 0 4');
+S.eq('nothing by hand', S.byHand().join(' ; '), '');

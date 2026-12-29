@@ -1,0 +1,21 @@
+const hand = i => G.players[i].z.hand.length, ctr = (n, k) => ((S.x(n) || {}).counters || {})[k] || 0, gyN = i => G.players[i].z.graveyard.length, nb = (n, p) => G.players.reduce((a, q, i) => a + (p == null || p === i ? q.z.battlefield.filter(x => x.card.name.startsWith(n)).length : 0), 0);
+const att = (n, host, p = 0, more = {}) => S.put(n, p, 'battlefield', { att: S.x(host).uid, ...more }), by = async (n, p, ...say) => { const x = S.put(n, p, 'hand'); S.say(...say); await S.play(x); return x; };
+const end = () => { S.eq('nothing by hand', S.byHand().join(' / '), ''); S.eq('no errors', (window.__s3err || []).join(' / '), ''); S.eq('no answers left', ANSWERS.length, 0); ANSWERS.length = 0; };
+
+// Abilities that trigger not at all or once more, and cards discarded because of an opponent
+const drew = async f => { const h = hand(0); await f(); await S.settle(); return hand(0) - h; };
+S.table({ 0: { battlefield: ['Torpor Orb', 'Soul Warden'] } }); await by('Elvish Visionary', 0); S.eq('Torpor Orb', hand(0) + ' ' + G.players[0].life, '0 40'); await S.kill('Torpor Orb'); await by('Elvish Visionary', 0); S.eq('Torpor Orb gone', hand(0) + ' ' + G.players[0].life, '1 41');
+S.table({ 0: { battlefield: ['Torpor Orb'] } }); await by('Ichor Wellspring', 0); S.eq('Torpor Orb: an artifact', hand(0), 1);
+S.table({ 0: { battlefield: ['Hushbringer', 'Doomed Traveler'] } }); await S.kill('Doomed Traveler'); await S.settle(); S.eq('Hushbringer', nb('Spirit'), 0); await S.kill('Hushbringer'); S.put('Doomed Traveler', 0); await S.kill('Doomed Traveler'); await S.settle(); S.eq('Hushbringer gone', nb('Spirit'), 1);
+S.table({ 0: { battlefield: ['Doorkeeper Thrull'] } }); await by('Ichor Wellspring', 0); await by('Omen of the Sea', 0); S.eq('Doorkeeper Thrull', hand(0), 1);
+S.table({ 0: { battlefield: ['Elesh Norn, Mother of Machines'] }, 1: { battlefield: ['Soul Warden'] } }); await by('Elvish Visionary', 0); S.eq('Elesh Norn', hand(0) + ' ' + G.players[1].life, '2 40'); G.active = 1; await by('Elvish Visionary', 1); S.eq('an opponent', hand(1), 0);
+S.table({ 0: { battlefield: ['Gandalf the White', 'Ichor Wellspring'] } }); await S.kill('Ichor Wellspring'); await S.settle(); S.eq('Gandalf: leaving', hand(0), 2); await by('Ichor Wellspring', 0); S.eq('Gandalf: entering', hand(0), 4); await by('Elvish Visionary', 0); S.eq('Gandalf: not a plain creature', hand(0), 5);
+S.table({ 0: { battlefield: ['Dr. Beverly Crusher', "Ajani's Pridemate"] } }); await by('Healing Salve', 0, 'You gain', 'P0'); await S.settle(); S.eq('Dr. Beverly Crusher', ctr("Ajani's Pridemate", '+1/+1'), 2);
+S.table({ 0: { battlefield: ['Krang, the All-Powerful', 'Psychosis Crawler'], hand: ['Shock', 'Shock'] } }); await by('Divination', 0); await S.settle(); S.eq('Krang', G.players[1].life + ' ' + ctr('Krang', '+1/+1'), '36 2');
+S.table({ 0: { battlefield: ['Felix Five-Boots', ['Stealer of Secrets', {}]] }, 1: { battlefield: ['Stealer of Secrets'] } }); await S.attack([['Stealer of Secrets', 1]]); await S.settle(); S.eq('Felix Five-Boots', hand(0), 2);
+S.table({ 0: { battlefield: ['Wayta, Trainer Prodigy', 'Ripjaw Raptor'] } }); await by('Shock', 0, 'Ripjaw Raptor'); await S.settle(); S.eq('Wayta', hand(0), 2);
+S.table({ 0: { battlefield: ['Hama Pashar, Ruin Seeker'] } }); await by('Veteran Dungeoneer', 0); await S.settle(); S.eq('Hama Pashar', S.said(/Hama Pashar.*additional time/).length, 1);
+S.table({ 0: { battlefield: ['Sanctum of All', 'Sanctum of Stone Fangs', 'Sanctum of Tranquil Light', 'Sanctum of Calm Waters', 'Sanctum of Fruitful Harvest', 'Sanctum of Shattered Heights'] } }); await S.turn(0, 'attack'); const life6 = G.players[1].life; S.table({ 0: { battlefield: ['Sanctum of All', 'Sanctum of Stone Fangs'] } }); S.ok('Sanctum of All', life6 === 28, life6);
+S.table({ 0: { hand: ['Loxodon Smiter', 'Dodecapod'] } }); G.active = 1; await by('Mind Rot', 1, 'P0'); await S.settle(); S.eq('Loxodon Smiter', S.at('Loxodon Smiter') + ' ' + S.at('Dodecapod'), 'P0 battlefield 4/4 P0 battlefield 5/5');
+S.table({ 0: { hand: ['Loxodon Smiter', 'Hill Giant'] } }); await by('Faithless Looting', 0, ['Loxodon Smiter', 'Hill Giant']); await S.settle(); S.eq('your own spell', S.at('Loxodon Smiter'), 'P0 graveyard');
+end();

@@ -1,0 +1,14 @@
+// Slice v2, cards 1-20: what the full table could not show
+S.table({ 0: { battlefield: ['Command Tower', 'Temple of the False God'], command: [['Kess, Dissident Mage', { cmdr: true }]], hand: [] } });
+S.eq('Command Tower: only the colours of the commander', manaNow(S.x('Command Tower')).flatMap(a => a.opts).join(''), 'UBR');
+await tapForMana(S.x('Temple of the False God'), 0); S.ok('Temple of the False God: no mana with two lands', !S.x('Temple of the False God').tapped);
+S.table({ 0: { battlefield: ["Garruk's Uprising", 'Forest'], hand: ['Serra Angel', 'Grizzly Bears', "Garruk's Uprising"], library: ['Opt', 'Opt', 'Opt'] } });
+await S.play('Grizzly Bears'); S.eq("Garruk's Uprising: a 2/2 draws nothing", S.zone('library').split(', ').filter(n => n === 'Opt').length, 3);
+await S.play('Serra Angel'); S.eq("Garruk's Uprising: a 4/4 draws one", S.zone('library').split(', ').filter(n => n === 'Opt').length, 2);
+S.table({ 0: { battlefield: ['Grizzly Bears'], hand: ["Garruk's Uprising"], library: ['Opt'] } }); await S.play("Garruk's Uprising"); S.eq("Garruk's Uprising: enters without a creature of power 4", S.zone('hand'), '');
+S.table({ 0: { battlefield: ['Serra Angel'], hand: ["Garruk's Uprising"], library: ['Opt'] } }); await S.play("Garruk's Uprising"); S.eq("Garruk's Uprising: enters with one", S.zone('hand'), 'Opt');
+S.table({ 0: { battlefield: [], hand: ['Glacial Fortress'] } }); await S.play('Glacial Fortress'); S.eq('Glacial Fortress alone enters tapped', S.at('Glacial Fortress'), 'P0 battlefield tapped');
+S.table({ 0: { battlefield: ['Forest', 'Forest'], hand: ['Fabled Passage'], library: ['Island'] } }); await S.play('Fabled Passage'); await S.act('Fabled Passage', 0); await S.settle(); S.eq('Fabled Passage with three lands: stays tapped', S.at('Island'), 'P0 battlefield tapped');
+S.table({ 0: { battlefield: ['Myriad Landscape'], library: ['Island', 'Forest', 'Island', 'Snow-Covered Forest'] } }); S.say('Forest'); await S.act('Myriad Landscape', 0); await S.settle(); S.ok('Myriad Landscape: two that share a type', S.zone('battlefield') === 'Forest, Snow-Covered Forest' || S.zone('battlefield') === 'Snow-Covered Forest, Forest', S.zone('battlefield'));
+S.table({ 0: { battlefield: ['Isamaru, Hound of Konda', ['Boseiju, Who Endures', {}]], hand: ['Boseiju, Who Endures'] }, 1: { battlefield: ['Sol Ring'], library: ['Swamp'] } }); S.mana = false; G.players[0].pool = { W: 0, U: 0, B: 0, R: 0, G: 1, C: 0 };
+{ const b = S.x('Boseiju', 0, 'hand'), items = []; ctxExtra(items, findInst(b.uid)); await ctxExtraAct(items.find(i => /^x:ab/.test(i[1]))[1], findInst(b.uid)); await S.settle(); } S.mana = true; S.eq('Boseiju: channel costs one less with a legendary creature', S.at(S.zone('graveyard', 1) ? 'Sol Ring' : 'x'), 'P1 graveyard'); S.eq('Boseiju: that player finds a land with a basic type', S.zone('battlefield', 1), 'Swamp');

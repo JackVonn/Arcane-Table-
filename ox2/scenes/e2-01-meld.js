@@ -1,0 +1,8 @@
+
+S.table({ 0: { battlefield: ['Hanweir Battlements', ['Hanweir Garrison', { counters: { '+1/+1': 2 } }]] }, 1: { battlefield: ['Grizzly Bears'], hand: ['Swords to Plowshares'] } });
+await S.act('Hanweir Battlements', 'meld'); await S.settle(); const m = G.players[0].z.battlefield; S.eq('one permanent', m.map(x => x.card.name + ' ' + pt(x, 0).join('/') + ' ' + typeOf(x)).join(' | '), 'Hanweir, the Writhing Township 7/4 Legendary Creature — Eldrazi Ooze'); S.ok('its abilities', S.kw(m[0]).includes('trample') && S.kw(m[0]).includes('haste'), S.kw(m[0])); S.eq('mana value of both', cmcOf(m[0]), 3);
+await S.attack([[m[0], 1]]); S.ok('its trigger', S.zone('battlefield').includes('Eldrazi Horror'), S.zone('battlefield'));
+S.say(m[0].uid); await S.play('Swords to Plowshares'); S.eq('both cards leave', S.zone('exile').split(', ').sort().join(), 'Hanweir Battlements,Hanweir Garrison');
+S.table({ 0: { battlefield: ['Hanweir Battlements'] }, 1: { battlefield: ['Hanweir Garrison'] } }); await S.act('Hanweir Battlements', 'meld'); await S.settle(); S.eq('not with one that is not mine', S.at('Hanweir Battlements') + ' / ' + S.at('Hanweir Garrison'), 'P0 battlefield tapped / P1 battlefield 2/3');
+S.table({ 0: { battlefield: ['Mishra, Claimed by Gix', 'Phyrexian Dragon Engine'] }, 1: {} }); await S.attack([['Mishra, Claimed by Gix', 1], ['Phyrexian Dragon Engine', 1]], [], { stop: 'block' }); const q = S.x('Mishra'); S.eq('Mishra melds, tapped and attacking', q ? q.card.name + ' ' + S.at(q) + ' attacks ' + q.atkP : 'none', 'Mishra, Lost to Phyrexia P0 battlefield 9/9 tapped attacks 1');
+S.table({ 0: { battlefield: ['Graf Rats', 'Midnight Scavengers'] }, 1: {} }); await S.to('attack'); S.eq('Graf Rats', S.zone('battlefield'), 'Chittering Host');

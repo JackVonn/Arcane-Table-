@@ -1,0 +1,23 @@
+// "Each other creature you control enters with … additional … counters on it"
+const T = (l, o, l1) => S.table({ 0: { battlefield: l, library: ['Forest', 'Shock', 'Forest', 'Forest', 'Forest', 'Forest'], ...(o || {}) }, 1: { battlefield: l1 || ['Hill Giant', 'Air Elemental'], library: ['Forest', 'Forest', 'Forest', 'Forest'] } });
+const C = (n, k = '+1/+1') => { const x = S.x(n, 0, 'battlefield'); return x ? (x.counters || {})[k] || 0 : 'gone'; };
+T(['Bloodspore Thrinax']); S.x('Bloodspore Thrinax').counters = { '+1/+1': 3 }; await S.play('Craw Wurm'); S.eq('Bloodspore Thrinax', C('Craw Wurm'), 3);
+T(['Master Biomancer']); await S.play('Craw Wurm'); S.eq('Master Biomancer', C('Craw Wurm') + ' ' + /Mutant/.test(typeOf(S.x('Craw Wurm'))), '2 true');
+T(['Arwen, Weaver of Hope']); await S.play('Craw Wurm'); S.eq('Arwen', C('Craw Wurm'), 1);
+T(['Curator Beastie']); await S.play('Myr Enforcer'); await S.play('Craw Wurm'); S.eq('Curator Beastie: only colorless', C('Myr Enforcer') + ' ' + C('Craw Wurm'), '2 0');
+T(['Bioengineered Future']); { const a = S.put('Forest', 0, 'hand'); await playCard(findInst(a.uid), {}); await S.settle(); } await S.play('Craw Wurm'); S.eq('Bioengineered Future: one land', C('Craw Wurm'), 1);
+T(['Gev, Scaled Scorch']); { const a = S.put('Shock', 0, 'hand'); S.say('P1'); await S.cast(a); await S.settle(); } await S.play('Craw Wurm'); S.eq('Gev: one opponent lost life', C('Craw Wurm'), 1);
+T(['Tayam, Luminous Enigma']); await S.play('Craw Wurm'); S.eq('Tayam', C('Craw Wurm', 'vigilance'), 1);
+T(['Thunderous Velocipede']); await S.play('Hill Giant'); await S.play('Craw Wurm'); S.eq('Thunderous Velocipede: one, or three when it costs more than four', C('Hill Giant') + ' ' + C('Craw Wurm'), '1 3');
+T(['Slinza, the Spiked Stampede']); await S.play('Craw Wurm'); await S.play('Garruk\'s Packleader'); S.eq('Slinza: Beasts', C('Craw Wurm') + ' ' + C('Garruk\'s Packleader'), '0 1');
+T(['Combine Guildmage']); await S.act('Combine Guildmage', 0); await S.settle(); await S.play('Craw Wurm'); S.eq('Combine Guildmage: this turn', C('Craw Wurm'), 1); await S.turn(0, 'main1'); await S.play('Hill Giant'); S.eq('… and not the next', C('Hill Giant'), 0);
+T(['Arlinn, Voice of the Pack']); await S.play('Craw Wurm'); await S.play('Young Wolf'); S.eq('Arlinn, Voice of the Pack', C('Craw Wurm') + ' ' + C('Young Wolf'), '0 1');
+T(['Gorma, the Gullet', 'Llanowar Elves']); { const a = S.put('Shock', 0, 'hand'); S.say('Llanowar Elves'); await S.cast(a); await S.settle(); } await S.play('Craw Wurm'); S.eq('Gorma: one creature died', C('Craw Wurm'), 1);
+T(['Deanna Troi, Psychic Counsel']); await S.play('Craw Wurm'); S.eq('Deanna Troi', C('Craw Wurm'), 1);
+T(['Oath of Gideon']); await S.play('Chandra, Novice Pyromancer'); S.eq('Oath of Gideon', C('Chandra, Novice Pyromancer', 'loyalty'), 6);
+T(['Tromell, Seymour\'s Butler']); await S.play('Craw Wurm'); S.eq('Tromell', C('Craw Wurm'), 1);
+T(['Venser, Visionary Traveler'], { graveyard: ['Craw Wurm'] }); await S.play('Hill Giant'); await runProgram(effectProgram('Return target creature card from your graveyard to the battlefield.'), { p: 0, src: null, srcUid: -1, name: 'Test', x: 0, tg: [{ k: 'card', uid: S.x('Craw Wurm').uid, p: 0 }] }); await S.settle(); S.eq('Venser: not cast from hand', C('Hill Giant') + ' ' + C('Craw Wurm'), '0 2');
+T(['Mysterious Pathlighter']); await S.play('Craw Wurm'); await S.play('Bonecrusher Giant // Stomp').catch(() => 0); S.eq('Mysterious Pathlighter: Adventures', C('Craw Wurm') + ' ' + C('Bonecrusher Giant // Stomp'), '0 1');
+T([], { graveyard: ['Dearly Departed'] }); await S.play('Elite Vanguard'); await S.play('Craw Wurm'); S.eq('Dearly Departed: Humans, from the graveyard', C('Elite Vanguard') + ' ' + C('Craw Wurm'), '1 0');
+T(['Oona\'s Blackguard', 'Grumgully, the Generous']); await S.play('Craw Wurm'); await S.play('Elite Vanguard'); S.eq('Grumgully: non-Humans', C('Craw Wurm') + ' ' + C('Elite Vanguard'), '1 0');
+T(['Kalain, Reclusive Painter']); await S.play('Craw Wurm'); S.eq('Kalain: no Treasure mana', C('Craw Wurm'), 0);
