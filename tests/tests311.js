@@ -48,7 +48,7 @@ window.addEventListener('load', () => setTimeout(async () => {
     showTab('decks'); await wait(150);
     const dm = $('#deckMain').textContent;
     ok('the empty Decks page says how many built-in decks there are, and it is the real number', STARTERS.length >= 10 && dm.includes('adds the ' + STARTERS.length + ' ready-made ones') && !/three ready-made/.test(dm), dm.slice(-120));
-    ok('…which is what the button\'s own description adds up to', STARTERS.length === 10 && /one for each colour, four in two colours, and Hylda/.test($('#reStarters').title), STARTERS.length + ' ' + $('#reStarters').title);
+    ok('…which is what the button\'s own description adds up to', STARTERS.length === 15 && /one for each colour, eight in two colours, a colourless one, and Hylda/.test($('#reStarters').title), STARTERS.length + ' ' + $('#reStarters').title);
 
     // ---------- the header ----------
     html.style.width = '1600px'; html.style.height = '900px';

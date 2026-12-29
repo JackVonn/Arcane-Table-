@@ -78,7 +78,7 @@ DECKS
     Commander. None of those stop you playing on this computer.
   - Decks set to another format (casual, modern...) are not checked.
 - "+ Add the built-in decks" on the Decks tab adds the built-in Commander decks:
-  one for each colour and four in two colours, if you want them. Nothing is added unless you press it.
+  one for each colour, eight in two colours and one with no colour, if you want them. Nothing is added unless you press it.
     Blue   Bruvac the Grandiloquent  (mill, with The Mindskinner)
     Red    Hawkeye, Young Avenger    (pings: a little damage to a lot of targets and
                                       ten Chandras; every point of it gets bigger)
@@ -90,6 +90,13 @@ DECKS
     White-Blue   Inniaz, the Gale Force       (flyers)
     Black-Green  High Perfect Morcant         (Elves and blight)
     Green-White  Sovereign Okinec Ahau        (cats, with Kaheera as companion)
+    White-Black  Drana and Linvala            (Angels, 35 of them)
+    Blue-Black   Runo Stromkirk // Krothuss   (sea monsters)
+    Black-Red    Rakdos, Lord of Riots        (Demons)
+    Black-Red    Rakdos, Lord of Riots        (huge creatures: Eldrazi with annihilator,
+                                              Platinum Angel, cast for almost nothing,
+                                              and cheap ones that make opponents lose life)
+    Colourless   Omnath, Locus of the Void    (Eldrazi and big mana)
   If an earlier version had put Freedom Fire, The Ur-Dragon or Soverpain in
   your list, they were taken off once and set aside; the same button brings
   those back exactly as they were (a Soverpain set aside that way counts as the
